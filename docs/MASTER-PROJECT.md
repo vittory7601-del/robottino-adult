@@ -128,15 +128,15 @@ Da validare nella Sessione 1:
 Questo stack è una proposta di baseline, non una scelta irreversibile: ogni decisione tecnica deve essere motivata e registrata.
 
 ## 14. Multi-IA e responsabilità
-Le IA collaborano tramite documenti, issue, branch e pull request. GitHub è il centro di coordinamento, ma non collega automaticamente agenti diversi: ogni agente/provider deve essere collegato e autorizzato separatamente.
+GitHub è il centro di coordinamento e la memoria ufficiale del progetto: ospita documenti, issue, branch, pull request e cronologia. Non collega automaticamente agenti diversi; ogni agente/provider deve essere connesso e autorizzato separatamente.
 
-Ruoli proposti:
-1. Coordinatrice/architetto: requisiti, architettura, assegnazioni, revisione e integrazione.
-2. Frontend: React/TypeScript, PWA e interfaccia.
-3. 3D: Three.js, asset, rig, animazioni e prestazioni.
-4. Cervello IA: conversazione, memoria, ragionamento e proattività.
-5. Backend/sicurezza: API, gateway, account, sincronizzazione e backup.
-6. Collaudatore: test indipendenti, compatibilità, sicurezza e regressioni.
+Assegnazione operativa attuale:
+1. **ChatGPT:** coordinamento generale, lettura della documentazione, preparazione degli incarichi, supervisione e integrazione.
+2. **Claude:** supporto alla progettazione tecnica, analisi e revisione del codice.
+3. **Grok:** collaudo indipendente, analisi critica, ricerca di difetti, regressioni e casi limite.
+4. **GitHub:** archivio centrale, tracciabilità e protocollo comune di collaborazione.
+
+Grok sostituisce Gemini nel ruolo di collaudatore. La disponibilità di collegamenti diretti e permessi GitHub per ciascun servizio deve essere verificata; non si presume che un semplice URL garantisca accesso o possibilità di scrittura.
 
 Il proprietario del progetto approva visione, cambiamenti sostanziali e rilasci.
 
