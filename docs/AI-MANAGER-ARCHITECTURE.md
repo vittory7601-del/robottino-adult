@@ -202,3 +202,32 @@ Da risolvere con ricerca e ADR prima dell'implementazione:
 ## 13. Regola di rilascio
 
 Questa specifica è una proposta tecnica. La sua presenza nel repository non equivale ad approvazione dell'architettura definitiva né autorizza codice, attivazione di Actions, connessione di provider, creazione di segreti, spese, merge o pubblicazione. Tali passaggi richiedono revisione e approvazione esplicita del proprietario.
+
+
+## 14. Regola iniziale dei permessi GitHub (decisione del proprietario)
+
+**Stato attuale dichiarato dal proprietario:** ChatGPT è l'unica IA autorizzata a scrivere nel repository. Claude, Meta Muse, Gemini e Grok non devono ricevere permessi di scrittura per questa fase.
+
+Conseguenze operative:
+- ChatGPT può creare/aggiornare documenti, Issues e branch tramite l'integrazione autorizzata.
+- Gli altri modelli sono considerati revisori in sola lettura, soltanto se il loro accesso di lettura è effettivamente disponibile.
+- I loro rapporti devono essere restituiti attraverso un canale supportato; non presumere che possano pubblicare commenti o file su GitHub.
+- Se un modello non può essere invocato automaticamente tramite un'API o integrazione ufficiale, non è un agente automatizzato: il suo stato nel registro è `MANUAL/READ_ONLY` o `NOT_CONNECTED`.
+- Nessun agente diverso da ChatGPT riceve token, GitHub App write permission o credenziali di scrittura.
+- Questa regola resta in vigore fino a una modifica esplicita del proprietario.
+
+**Limite importante:** la sola scrittura di ChatGPT non rende possibile, da sola, una collaborazione asincrona autonoma tra tutti i modelli. Per automatizzare la loro partecipazione occorrono canali ufficiali di invocazione e condizioni d'uso compatibili. Fino a quando non sono verificati, il coordinatore può automatizzare registro, pianificazione e controlli locali, ma non deve fingere di aver interrogato gli altri modelli.
+
+## 15. Stato di implementazione
+
+Alla versione 0.1:
+- specifica documentale: presente;
+- branch separato: presente;
+- coordinatore eseguibile: non realizzato;
+- workflow GitHub Actions: non creati né attivati;
+- provider API: non configurate;
+- segreti: non creati;
+- notifiche automatiche: non configurate;
+- collaborazione asincrona tra i cinque modelli: non disponibile/verificata.
+
+Questa sezione registra il modello di permessi iniziale e non autorizza alcuna implementazione o collegamento.
