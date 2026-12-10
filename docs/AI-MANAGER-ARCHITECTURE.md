@@ -210,9 +210,9 @@ Questa specifica è una proposta tecnica. La sua presenza nel repository non equ
 
 Conseguenze operative:
 - ChatGPT può creare/aggiornare documenti, Issues e branch tramite l'integrazione autorizzata.
-- Gli altri modelli sono considerati revisori in sola lettura, soltanto se il loro accesso di lettura è effettivamente disponibile.
+- Gli altri modelli sono destinati alla revisione in sola lettura. Il proprietario riferisce che Grok riesce a leggere il repository e ritiene possibile che anche Claude e Meta Muse possano farlo; l'accesso di ciascuno va verificato concretamente prima di considerarlo operativo.
 - I loro rapporti devono essere restituiti attraverso un canale supportato; non presumere che possano pubblicare commenti o file su GitHub.
-- Se un modello non può essere invocato automaticamente tramite un'API o integrazione ufficiale, non è un agente automatizzato: il suo stato nel registro è `MANUAL/READ_ONLY` o `NOT_CONNECTED`.
+- La capacità di leggere il repository non equivale alla possibilità di essere invocato automaticamente. Per ogni modello vanno verificati separatamente accesso in lettura, modalità di invocazione e possibilità di restituire un rapporto. Se manca un'invocazione automatica ufficiale, il suo stato nel registro è `MANUAL/READ_ONLY` o `NOT_CONNECTED`.
 - Nessun agente diverso da ChatGPT riceve token, GitHub App write permission o credenziali di scrittura.
 - Questa regola resta in vigore fino a una modifica esplicita del proprietario.
 
