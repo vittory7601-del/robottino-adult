@@ -1,10 +1,13 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AvatarFrame, {
   type AvatarHandle,
   type AvatarView,
   type Expression,
   type Motion,
 } from './avatar/AvatarFrame';
+import AssistantPanel from './assistant/AssistantPanel';
+import { interpret } from './assistant/intents';
+import type { AssistantAction, ChatMessage } from './assistant/types';
 
 const MOTION_BUTTONS: { motion: Motion; label: string }[] = [
   { motion: 'idle', label: 'Fermo' },
@@ -37,8 +40,11 @@ export default function App() {
   const [view, setView] = useState<AvatarView>('animazioni');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
-  const [chatText, setChatText] = useState('');
-  const [messages, setMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [thinking, setThinking] = useState(false);
+  const messageId = useRef(0);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
 
   const togglePanel = (next: Exclude<Panel, null>) => {
     setSheetUi(null);
@@ -60,15 +66,40 @@ export default function App() {
     setSheetUi(next);
   };
 
-  const sendChat = () => {
-    const text = chatText.trim();
-    if (!text) return;
-    setMessages((prev) => [...prev, text]);
-    setChatText('');
-    // Chat placeholder, unchanged in Fase 3.1: react with expressions only.
-    // Real assistant replies come in a later phase; no paid services.
-    avatarRef.current?.sendExpression('parla');
-    window.setTimeout(() => avatarRef.current?.sendExpression('felice'), 1600);
+  const runAction = (action: AssistantAction) => {
+    if (action.type === 'motion') avatarRef.current?.sendMotion(action.value);
+    else if (action.type === 'expression') avatarRef.current?.sendExpression(action.value);
+    else avatarRef.current?.sendAssistantCommand(action);
+  };
+
+  const sendChat = (rawText: string) => {
+    const text = rawText.trim();
+    if (!text || thinking) return;
+    const time = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+    const userMessage: ChatMessage = { id: ++messageId.current, role: 'user', text, time };
+    setMessages((prev) => [...prev.slice(-39), userMessage]);
+    setThinking(true);
+    const result = interpret(text, messageId.current);
+    if (result.needsPersonalisation) {
+      // Backgrounds/comic live in Personalizzazione; switch there while
+      // keeping sheet controls hidden and the discreet chat panel open.
+      setView('personalizzazione');
+      setSheetUi(null);
+    }
+    avatarRef.current?.sendExpression('ascolta');
+    timers.current.push(window.setTimeout(() => {
+      const replyTime = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+      setMessages((prev) => [...prev.slice(-39),
+        { id: ++messageId.current, role: 'robot', text: result.reply, time: replyTime }]);
+      setThinking(false);
+      result.actions.forEach(runAction);
+      // Comic text is synchronised as text only. The bubble itself is shown
+      // only if Betty enabled it, or explicitly asked to show it above.
+      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: result.reply, user: text });
+      avatarRef.current?.sendExpression('parla');
+      timers.current.push(window.setTimeout(
+        () => avatarRef.current?.sendExpression(result.expression), 1500));
+    }, 450));
   };
 
   return (
@@ -82,7 +113,7 @@ export default function App() {
           view={view}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
-          panelOpen={panel !== null}
+          panelOpen={panel === 'chat' ? 'chat' : panel !== null}
         />
       </section>
 
@@ -115,27 +146,7 @@ export default function App() {
       )}
 
       {panel === 'chat' && (
-        <section className="panel chat-panel" aria-label="Chat">
-          <div className="chat-messages">
-            {messages.length === 0 ? (
-              <p className="chat-empty">Scrivi qualcosa a Robottino…</p>
-            ) : (
-              messages.map((message, index) => <p key={index}>{message}</p>)
-            )}
-          </div>
-          <div className="chat-input-row">
-            <input
-              value={chatText}
-              onChange={(event) => setChatText(event.target.value)}
-              onKeyDown={(event) => event.key === 'Enter' && sendChat()}
-              placeholder="Scrivi qui"
-              aria-label="Messaggio"
-            />
-            <button type="button" onClick={sendChat}>
-              Invia
-            </button>
-          </div>
-        </section>
+        <AssistantPanel messages={messages} thinking={thinking} onSend={sendChat} />
       )}
 
       <footer className="bottom-bar">
