@@ -9,7 +9,17 @@
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:linear-gradient(180deg,#4a7fd6 0%,#3563bd 55%,#2c55a8 100%);color:#eaf4ff;font-family:system-ui,sans-serif}
 /* Robottino sempre in primo piano: anteprima a tutto schermo */
 #preview{position:fixed;inset:0;height:100dvh;overflow:hidden;background:linear-gradient(180deg,#5b8fe0,#3a6ac4)}
-#app{position:absolute;inset:0 0 78px 0;transition:bottom .35s ease}
+#backgroundLayer,#backgroundPreset,#backgroundImage{position:absolute;inset:0;pointer-events:none}
+#backgroundLayer{z-index:0;overflow:hidden}
+#backgroundPreset,#backgroundImage{background-position:center;background-repeat:no-repeat}
+#backgroundImage{opacity:0;transition:opacity .25s ease}
+#backgroundImage.visible{opacity:1}
+.bg-azzurro{background-image:radial-gradient(circle at 18% 18%,rgba(255,255,255,.72) 0 5%,rgba(255,255,255,0) 18%),radial-gradient(circle at 82% 24%,rgba(191,219,254,.75) 0 7%,rgba(191,219,254,0) 24%),linear-gradient(180deg,#8ec5ff 0%,#5b8fe0 48%,#3563bd 100%)}
+.bg-rosa{background-image:radial-gradient(circle at 20% 20%,rgba(255,255,255,.8) 0 6%,rgba(255,255,255,0) 20%),radial-gradient(circle at 84% 72%,rgba(249,168,212,.65) 0 10%,rgba(249,168,212,0) 30%),linear-gradient(180deg,#ffe4f1 0%,#fbcfe8 48%,#f9a8d4 100%)}
+.bg-notte{background-image:radial-gradient(circle at 12% 16%,#fff 0 1.5px,transparent 2.5px),radial-gradient(circle at 78% 12%,#fef9c3 0 18px,rgba(254,249,195,.22) 19px 34px,transparent 35px),radial-gradient(circle at 34% 34%,#fff 0 1px,transparent 2px),radial-gradient(circle at 64% 42%,#bfdbfe 0 1.5px,transparent 2.5px),radial-gradient(circle at 88% 58%,#fff 0 1px,transparent 2px),linear-gradient(180deg,#071633 0%,#12295e 55%,#1e3a8a 100%);background-size:180px 180px,100% 100%,240px 240px,210px 210px,260px 260px,100% 100%}
+.bg-verde{background-image:radial-gradient(ellipse 90% 42% at 12% 108%,#4ade80 0 58%,transparent 59%),radial-gradient(ellipse 95% 48% at 92% 112%,#22c55e 0 58%,transparent 59%),radial-gradient(circle at 82% 16%,rgba(254,240,138,.95) 0 5%,rgba(254,240,138,0) 17%),linear-gradient(180deg,#bae6fd 0%,#bbf7d0 58%,#86efac 100%)}
+.bg-tramonto{background-image:radial-gradient(circle at 50% 68%,#fff7cc 0 8%,#fbbf24 9% 15%,rgba(251,191,36,0) 29%),radial-gradient(ellipse 100% 38% at 50% 112%,#7c2d12 0 58%,transparent 59%),linear-gradient(180deg,#312e81 0%,#9d4edd 38%,#fb7185 68%,#fdba74 100%)}
+#app{position:absolute;inset:0 0 78px 0;z-index:1;transition:bottom .35s ease}
 body.panel-open #app{bottom:calc(78px + 32dvh)}
 canvas{display:block;touch-action:none}
 #previewName{position:absolute;top:calc(10px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:19px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none;z-index:3}
@@ -58,6 +68,14 @@ input[type=range]{width:100%;height:32px}
 .accRow:last-child{border-bottom:0}
 .accRow .checkRow{flex:1 1 130px;padding:4px 0}
 .accRow input[type=color]{width:38px;height:32px;padding:0;border:2px solid rgba(255,255,255,.85);border-radius:999px;background:transparent;cursor:pointer}
+.backgroundGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.backgroundChoice{display:flex;align-items:center;gap:9px;text-align:left;padding:8px 10px;border:2px solid transparent;background:rgba(29,53,87,.78)}
+.backgroundChoice.on{border-color:#fff;box-shadow:0 0 0 2px rgba(16,35,63,.75)}
+.backgroundPreview{flex:0 0 42px;width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.75);background-position:center;background-repeat:no-repeat;background-size:cover}
+.backgroundChoice span:last-child{font-size:14px;font-weight:650;line-height:1.15}
+#panel-sfondo .actions{margin-top:8px}
+#panel-sfondo button:disabled{opacity:.45;cursor:default}
+#backgroundStatus{min-height:20px}
 #sheetLink{position:fixed;left:10px;top:calc(66px + env(safe-area-inset-top));z-index:6;padding:8px 12px;border-radius:999px;background:rgba(16,35,63,.72);color:#fff;text-decoration:none;font-size:13px;font-weight:600;backdrop-filter:blur(6px)}
 @media (orientation:landscape) and (max-height:540px){#app{bottom:64px}body.panel-open #app{bottom:calc(64px + 30dvh)}#previewName{top:calc(6px + env(safe-area-inset-top));font-size:16px}#hint{top:calc(30px + env(safe-area-inset-top))}#sheetLink{top:calc(54px + env(safe-area-inset-top));padding:6px 10px;font-size:12px}section.panel{max-height:30dvh}#tabs button{padding:7px 10px;font-size:13px}} .moveGrid{display:flex;flex-wrap:wrap;gap:8px} .moveGrid button{flex:1 1 30%;padding:13px 8px;font-size:15px}
 </style>
@@ -73,6 +91,7 @@ input[type=range]{width:100%;height:32px}
 </head>
 <body>
 <div id="preview">
+  <div id="backgroundLayer" aria-hidden="true"><div id="backgroundPreset" class="bg-azzurro"></div><div id="backgroundImage"></div></div>
   <div id="app"></div>
   <div id="previewName">Robottino</div>
   <div id="hint">Gira il personaggio con il dito</div>
@@ -335,6 +354,32 @@ input[type=range]{width:100%;height:32px}
     <label class="field" for="greeting">Saluto preferito</label>
     <textarea id="greeting" maxlength="140">Ciao! Sono felice di vederti.</textarea>
   </section>
+  <section class="panel" id="panel-sfondo">
+    <label class="field">Sfondi predefiniti</label>
+    <div class="backgroundGrid" id="backgroundChoices">
+      <button type="button" class="backgroundChoice" data-background="azzurro"><span class="backgroundPreview bg-azzurro"></span><span>Azzurro morbido</span></button>
+      <button type="button" class="backgroundChoice" data-background="rosa"><span class="backgroundPreview bg-rosa"></span><span>Rosa pastello</span></button>
+      <button type="button" class="backgroundChoice" data-background="notte"><span class="backgroundPreview bg-notte"></span><span>Notte stellata</span></button>
+      <button type="button" class="backgroundChoice" data-background="verde"><span class="backgroundPreview bg-verde"></span><span>Verde natura</span></button>
+      <button type="button" class="backgroundChoice" data-background="tramonto"><span class="backgroundPreview bg-tramonto"></span><span>Tramonto caldo</span></button>
+    </div>
+    <label class="field">Immagine personale</label>
+    <div class="actions">
+      <button type="button" id="changeBackgroundBtn">Carica immagine</button>
+      <button type="button" id="restoreBackgroundBtn">Ripristina sfondo predefinito</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="removeBackgroundBtn" disabled>Rimuovi immagine personale</button>
+    </div>
+    <input type="file" id="backgroundFile" accept="image/*" hidden>
+    <label class="field">Adattamento immagine</label>
+    <div class="actions" id="backgroundFitChoices">
+      <button type="button" data-background-fit="cover">Cover</button>
+      <button type="button" data-background-fit="contain">Intera</button>
+    </div>
+    <p class="note">L’immagine resta solo su questo dispositivo: viene ridimensionata e salvata localmente, mai inviata a servizi esterni. Nelle configurazioni esportate viene salvato solo il riferimento allo sfondo personale, non l’immagine.</p>
+    <p id="backgroundStatus" class="note" role="status"></p>
+  </section>
   <section class="panel" id="panel-salva">
     <div class="actions">
       <button type="button" id="saveBtn">Salva</button>
@@ -371,7 +416,7 @@ input[type=range]{width:100%;height:32px}
       <button type="button" id="importVariantsBtn">Importa JSON</button>
     </div>
     <input type="file" id="importVariantsFile" accept=".json,application/json" hidden />
-    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata.</p>
+    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata. Lo sfondo predefinito e il riferimento all’immagine personale fanno parte della configurazione; l’immagine personale resta sul dispositivo e non viene inclusa nel JSON.</p>
     <p id="variantStatus" class="note"></p>
     
   </section>
@@ -384,6 +429,7 @@ input[type=range]{width:100%;height:32px}
   <button type="button" data-panel="panel-aspetto">Aspetto</button>
   <button type="button" data-panel="panel-accessori">Accessori</button>
   <button type="button" data-panel="panel-personalita">Personalità</button>
+  <button type="button" data-panel="panel-sfondo">Sfondo</button>
   <button type="button" data-panel="panel-salva">Salva</button>
 </nav>
 </div>
@@ -617,7 +663,8 @@ input[type=range]{width:100%;height:32px}
       scarfColor: '#14b8a6', recentColors: [],
       roundEyes: false, maskFace: false,
       maskType: 'classica', irisColor: '#2563eb', hairColor: '#241a16', mouthType: 'sorrisetto',
-      expression: 'felice'
+      expression: 'felice',
+      backgroundPreset: 'azzurro', backgroundMode: 'preset', backgroundFit: 'cover'
     };
     var custom = JSON.parse(JSON.stringify(customDefaults));
     var storageKey = 'robottino-adult-personalizzazione-v1';
@@ -672,6 +719,267 @@ input[type=range]{width:100%;height:32px}
       clearTimeout(autosaveTimer);
       autosaveTimer = setTimeout(function(){ saveNow(true); }, 500);
     }
+
+    // ===== Sfondo: predefiniti procedurali + immagine personale locale =====
+    var backgroundPresets = ['azzurro', 'rosa', 'notte', 'verde', 'tramonto'];
+    // Chiave separata: la scheda Animazioni condivide la chiave generale e
+    // riscrivendola senza i nuovi campi cancellerebbe la scelta dello sfondo
+    // a ogni riapertura dell'app. Questa chiave locale la conserva.
+    var BG_SELECTION_KEY = 'robottino-adult-sfondo-v1';
+    var backgroundSelectionReady = false;
+    try {
+      var savedBackground = JSON.parse(localStorage.getItem(BG_SELECTION_KEY) || 'null');
+      if (savedBackground) {
+        if (backgroundPresets.indexOf(savedBackground.backgroundPreset) >= 0) custom.backgroundPreset = savedBackground.backgroundPreset;
+        if (savedBackground.backgroundMode === 'personale' || savedBackground.backgroundMode === 'preset') custom.backgroundMode = savedBackground.backgroundMode;
+        if (savedBackground.backgroundFit === 'cover' || savedBackground.backgroundFit === 'contain') custom.backgroundFit = savedBackground.backgroundFit;
+      }
+    } catch (e) {}
+    function persistBackgroundSelection(){
+      if (!backgroundSelectionReady) return;
+      try {
+        localStorage.setItem(BG_SELECTION_KEY, JSON.stringify({
+          backgroundPreset: custom.backgroundPreset,
+          backgroundMode: custom.backgroundMode,
+          backgroundFit: custom.backgroundFit
+        }));
+      } catch (e) {}
+    }
+    var personalBackgroundUrl = '';
+    var personalBackgroundMeta = null;
+    function backgroundStatus(msg){
+      var el = document.getElementById('backgroundStatus');
+      if (el) el.textContent = msg || '';
+    }
+    function normalizeBackground(){
+      if (backgroundPresets.indexOf(custom.backgroundPreset) < 0) custom.backgroundPreset = 'azzurro';
+      if (custom.backgroundMode !== 'personale') custom.backgroundMode = 'preset';
+      if (custom.backgroundFit !== 'contain') custom.backgroundFit = 'cover';
+    }
+    function applyBackground(){
+      normalizeBackground();
+      var presetEl = document.getElementById('backgroundPreset');
+      var imageEl = document.getElementById('backgroundImage');
+      if (!presetEl || !imageEl) return;
+      presetEl.className = 'bg-' + custom.backgroundPreset;
+      imageEl.style.backgroundImage = personalBackgroundUrl ? 'url("' + personalBackgroundUrl + '")' : 'none';
+      imageEl.style.backgroundSize = custom.backgroundFit;
+      var showPersonal = custom.backgroundMode === 'personale' && !!personalBackgroundUrl;
+      imageEl.classList.toggle('visible', showPersonal);
+      document.querySelectorAll('#backgroundChoices button').forEach(function(b){
+        b.classList.toggle('on', custom.backgroundMode === 'preset' && b.dataset.background === custom.backgroundPreset);
+        b.setAttribute('aria-pressed', custom.backgroundMode === 'preset' && b.dataset.background === custom.backgroundPreset ? 'true' : 'false');
+      });
+      document.querySelectorAll('#backgroundFitChoices button').forEach(function(b){
+        b.classList.toggle('on', b.dataset.backgroundFit === custom.backgroundFit);
+        b.setAttribute('aria-pressed', b.dataset.backgroundFit === custom.backgroundFit ? 'true' : 'false');
+      });
+      var changeBtn = document.getElementById('changeBackgroundBtn');
+      var removeBtn = document.getElementById('removeBackgroundBtn');
+      if (changeBtn) changeBtn.textContent = personalBackgroundUrl ? 'Cambia immagine' : 'Carica immagine';
+      if (removeBtn) removeBtn.disabled = !personalBackgroundUrl;
+      if (custom.backgroundMode === 'personale' && !personalBackgroundUrl) {
+        backgroundStatus('Questa configurazione usa un’immagine personale non presente su questo dispositivo: mostro lo sfondo predefinito.');
+      } else if (showPersonal) {
+        var statusEl2 = document.getElementById('backgroundStatus');
+        if (statusEl2 && statusEl2.textContent.indexOf('non presente su questo dispositivo') >= 0) backgroundStatus('');
+      }
+      persistBackgroundSelection();
+    }
+    var BG_DB = 'robottino-adult-sfondi', BG_STORE = 'immagini', BG_ID = 'personale';
+    var BG_FALLBACK = 'robottino-adult-sfondo-personale';
+    function openBackgroundDb(){
+      return new Promise(function(res, rej){
+        if (!window.indexedDB) { rej(new Error('no-indexeddb')); return; }
+        var r = indexedDB.open(BG_DB, 1);
+        r.onupgradeneeded = function(){
+          if (!r.result.objectStoreNames.contains(BG_STORE)) r.result.createObjectStore(BG_STORE, { keyPath: 'id' });
+        };
+        r.onsuccess = function(){ res(r.result); };
+        r.onerror = function(){ rej(r.error); };
+        r.onblocked = function(){ rej(new Error('indexeddb-blocked')); };
+      });
+    }
+    function backgroundDbOp(mode, makeReq){
+      return openBackgroundDb().then(function(db){
+        return new Promise(function(res, rej){
+          var t = db.transaction(BG_STORE, mode), req = makeReq(t.objectStore(BG_STORE));
+          t.oncomplete = function(){ db.close(); res(req.result); };
+          t.onerror = function(){ db.close(); rej(t.error); };
+          t.onabort = function(){ db.close(); rej(t.error); };
+        });
+      });
+    }
+    function blobToDataUrl(blob){
+      return new Promise(function(res, rej){
+        var reader = new FileReader();
+        reader.onload = function(){ res(String(reader.result || '')); };
+        reader.onerror = function(){ rej(reader.error); };
+        reader.readAsDataURL(blob);
+      });
+    }
+    function setPersonalBackground(blob, meta){
+      if (personalBackgroundUrl) URL.revokeObjectURL(personalBackgroundUrl);
+      personalBackgroundUrl = blob ? URL.createObjectURL(blob) : '';
+      personalBackgroundMeta = meta || null;
+      applyBackground();
+    }
+    function loadPersonalBackground(){
+      return backgroundDbOp('readonly', function(st){ return st.get(BG_ID); }).then(function(row){
+        if (row && row.blob) { setPersonalBackground(row.blob, row); return row; }
+        throw new Error('empty');
+      }).catch(function(){
+        try {
+          var raw = localStorage.getItem(BG_FALLBACK);
+          if (!raw) { applyBackground(); return null; }
+          var row = JSON.parse(raw);
+          if (row && typeof row.dataUrl === 'string' && row.dataUrl.indexOf('data:image/') === 0) {
+            if (personalBackgroundUrl) URL.revokeObjectURL(personalBackgroundUrl);
+            personalBackgroundUrl = row.dataUrl;
+            personalBackgroundMeta = row;
+            applyBackground();
+            return row;
+          }
+        } catch (e) {}
+        applyBackground();
+        return null;
+      });
+    }
+    function savePersonalBackground(blob, meta){
+      var row = { id: BG_ID, blob: blob, name: meta.name, type: blob.type, size: blob.size,
+        width: meta.width, height: meta.height, updated: new Date().toISOString() };
+      return backgroundDbOp('readwrite', function(st){ return st.put(row); }).then(function(){
+        try { localStorage.removeItem(BG_FALLBACK); } catch (e) {}
+        return row;
+      }).catch(function(){
+        return blobToDataUrl(blob).then(function(dataUrl){
+          var fallback = { id: BG_ID, dataUrl: dataUrl, name: meta.name, type: blob.type, size: blob.size,
+            width: meta.width, height: meta.height, updated: row.updated };
+          localStorage.setItem(BG_FALLBACK, JSON.stringify(fallback));
+          return fallback;
+        });
+      });
+    }
+    function deletePersonalBackground(){
+      try { localStorage.removeItem(BG_FALLBACK); } catch (e) {}
+      return backgroundDbOp('readwrite', function(st){ return st.delete(BG_ID); }).catch(function(){ return null; });
+    }
+    function canvasBlob(canvas, type, quality){
+      return new Promise(function(res, rej){
+        canvas.toBlob(function(blob){ blob ? res(blob) : rej(new Error('canvas-blob')); }, type, quality);
+      });
+    }
+    function decodeBackgroundImage(file){
+      if (window.createImageBitmap) {
+        return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function(){ return createImageBitmap(file); });
+      }
+      return new Promise(function(res, rej){
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function(){ URL.revokeObjectURL(url); res(img); };
+        img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('decode')); };
+        img.src = url;
+      });
+    }
+    function prepareBackgroundImage(file){
+      return decodeBackgroundImage(file).then(function(source){
+        var sw = source.width || source.naturalWidth, sh = source.height || source.naturalHeight;
+        if (!sw || !sh) throw new Error('decode');
+        function draw(maxSide){
+          var scale = Math.min(1, maxSide / Math.max(sw, sh));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(sw * scale));
+          canvas.height = Math.max(1, Math.round(sh * scale));
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#dbeafe'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+          return canvas;
+        }
+        var canvas = draw(1600);
+        var first = file.type === 'image/png'
+          ? canvasBlob(canvas, 'image/png')
+          : canvasBlob(canvas, 'image/jpeg', 0.82);
+        return first.then(function(blob){
+          if (blob.size <= 1400 * 1024) return { blob: blob, width: canvas.width, height: canvas.height };
+          return canvasBlob(canvas, 'image/jpeg', 0.72).then(function(smaller){
+            if (smaller.size <= 1400 * 1024) return { blob: smaller, width: canvas.width, height: canvas.height };
+            var smallCanvas = draw(1200);
+            return canvasBlob(smallCanvas, 'image/jpeg', 0.68).then(function(finalBlob){
+              return { blob: finalBlob, width: smallCanvas.width, height: smallCanvas.height };
+            });
+          });
+        }).then(function(result){
+          if (source.close) source.close();
+          return result;
+        }, function(err){ if (source.close) source.close(); throw err; });
+      });
+    }
+    document.querySelectorAll('#backgroundChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundPreset = b.dataset.background;
+        custom.backgroundMode = 'preset';
+        applyBackground(); saveNow(false);
+        backgroundStatus('✓ Sfondo “' + b.textContent.trim() + '” applicato.');
+        setStatus('✓ Sfondo applicato');
+      });
+    });
+    document.querySelectorAll('#backgroundFitChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundFit = b.dataset.backgroundFit;
+        applyBackground(); saveNow(false);
+        backgroundStatus(custom.backgroundFit === 'cover'
+          ? '✓ Cover: l’immagine riempie tutto lo sfondo.'
+          : '✓ Intera: l’immagine si vede tutta, con lo sfondo predefinito intorno.');
+      });
+    });
+    document.getElementById('changeBackgroundBtn').addEventListener('click', function(){
+      document.getElementById('backgroundFile').click();
+    });
+    document.getElementById('backgroundFile').addEventListener('change', function(event){
+      var file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!file.type || file.type.indexOf('image/') !== 0) {
+        backgroundStatus('Scegli un file immagine: sfondo non modificato.'); return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        backgroundStatus('Immagine troppo grande: scegli un file fino a 10 MB. Sfondo non modificato.'); return;
+      }
+      backgroundStatus('Preparo l’immagine sul dispositivo…');
+      prepareBackgroundImage(file).then(function(prepared){
+        return savePersonalBackground(prepared.blob, {
+          name: file.name || 'Immagine personale', width: prepared.width, height: prepared.height
+        }).then(function(row){
+          custom.backgroundMode = 'personale';
+          setPersonalBackground(prepared.blob, row);
+          saveNow(false);
+          backgroundStatus('✓ Immagine personale applicata e salvata solo su questo dispositivo (' +
+            prepared.width + '×' + prepared.height + ', ' + Math.max(1, Math.round(prepared.blob.size / 1024)) + ' KB).');
+          setStatus('✓ Sfondo personale applicato');
+        });
+      }).catch(function(){
+        backgroundStatus('Non sono riuscito a leggere o salvare questa immagine: sfondo non modificato.');
+      });
+    });
+    document.getElementById('restoreBackgroundBtn').addEventListener('click', function(){
+      custom.backgroundMode = 'preset';
+      applyBackground(); saveNow(false);
+      backgroundStatus('✓ Ripristinato lo sfondo predefinito. L’immagine personale resta salvata sul dispositivo finché non la rimuovi.');
+      setStatus('✓ Sfondo predefinito ripristinato');
+    });
+    document.getElementById('removeBackgroundBtn').addEventListener('click', function(){
+      if (!personalBackgroundUrl) { backgroundStatus('Non c’è nessuna immagine personale da rimuovere.'); return; }
+      if (!window.confirm('Rimuovere l’immagine personale da questo dispositivo?')) {
+        backgroundStatus('Rimozione annullata.'); return;
+      }
+      deletePersonalBackground().then(function(){
+        custom.backgroundMode = 'preset';
+        setPersonalBackground(null, null);
+        saveNow(false);
+        backgroundStatus('✓ Immagine personale rimossa. Ora uso lo sfondo predefinito.');
+        setStatus('✓ Immagine personale rimossa');
+      });
+    });
+    loadPersonalBackground();
 
     // Accessori semplici in stile peluche, agganciati alla testa.
     function accessoryMaterial(hex){
@@ -1153,6 +1461,8 @@ input[type=range]{width:100%;height:32px}
       if (!!custom.roundEyes !== roundEyes) eyeBtn.click();
       applyMaskType();
       applyExpression(custom.expression || 'felice');
+      backgroundSelectionReady = true;
+      applyBackground();
     }
     function applyMaskType(){
       if (custom.maskType === 'umana') custom.maskType = 'dolce'; // migrazione v10 -> v11
@@ -1426,7 +1736,10 @@ input[type=range]{width:100%;height:32px}
           voice: ['Dolce', 'Allegra', 'Calma', 'Profonda'],
           maskType: ['classica', 'viso', 'dolce', 'umana'],
           mouthType: ['cuoricino', 'sorrisetto', 'gattino'],
-          expression: ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla']
+          expression: ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'],
+          backgroundPreset: ['azzurro', 'rosa', 'notte', 'verde', 'tramonto'],
+          backgroundMode: ['preset', 'personale'],
+          backgroundFit: ['cover', 'contain']
         };
         var colorKeys = ['bodyColor', 'maskColor', 'borderColor', 'eyeColor', 'bowColor',
           'capColor', 'glassesColor', 'starColor', 'heartColor', 'headphonesColor',
@@ -1645,7 +1958,9 @@ input[type=range]{width:100%;height:32px}
         var id = e.target && e.target.id;
         if (id === 'resetBtn' || id === 'codeBox' || id === 'copyCodeBtn' || id === 'applyCodeBtn' || id === 'downloadBtn' ||
             id === 'duplicateVariantBtn' || id === 'renameVariantBtn' || id === 'exportVariantsBtn' ||
-            id === 'importVariantsBtn' || id === 'importVariantsFile') return;
+            id === 'importVariantsBtn' || id === 'importVariantsFile' ||
+            id === 'changeBackgroundBtn' || id === 'backgroundFile' ||
+            id === 'restoreBackgroundBtn' || id === 'removeBackgroundBtn') return;
         scheduleAutosave();
       }, true);
     });
@@ -1669,6 +1984,7 @@ input[type=range]{width:100%;height:32px}
         'Occhi: ' + (custom.roundEyes ? 'tondi' : 'felici'),
         'Maschera: ' + (custom.maskType === 'dolce' ? 'dolce (faccina cartone, occhi stellati ' + (custom.irisColor || '#2563eb') + ', capelli ' + (custom.hairColor || '#241a16') + ', bocca ' + (custom.mouthType || 'sorrisetto') + ')' : custom.maskType === 'viso' ? 'con viso (sopracciglia, naso, bocca)' : 'classica'),
         'Espressione: ' + (custom.expression || 'felice'),
+        'Sfondo: ' + (custom.backgroundMode === 'personale' ? 'immagine personale sul dispositivo (' + (custom.backgroundFit === 'contain' ? 'intera' : 'cover') + ')' : custom.backgroundPreset),
         'Grandezza testa: ' + Math.round(custom.headScale * 100) + '%',
         'Grandezza corpo: ' + Math.round(custom.bodyScale * 100) + '%',
         'Lunghezza braccia: ' + Math.round(custom.armLength * 100) + '%',
