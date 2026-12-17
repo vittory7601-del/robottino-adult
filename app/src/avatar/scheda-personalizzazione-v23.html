@@ -362,6 +362,16 @@ input[type=range]{width:100%;height:32px}
       <button type="button" id="loadVariantBtn">Richiama</button>
       <button type="button" id="deleteVariantBtn">Elimina</button>
     </div>
+    <div class="actions">
+      <button type="button" id="duplicateVariantBtn">Duplica</button>
+      <button type="button" id="renameVariantBtn">Rinomina</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="exportVariantsBtn">Esporta JSON</button>
+      <button type="button" id="importVariantsBtn">Importa JSON</button>
+    </div>
+    <input type="file" id="importVariantsFile" accept=".json,application/json" hidden />
+    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata.</p>
     <p id="variantStatus" class="note"></p>
     
   </section>
@@ -1313,6 +1323,40 @@ input[type=range]{width:100%;height:32px}
           var o = fbAll(); delete o[nome]; fbSave(o);
         });
       }
+      function putRows(rows){
+        return openDb().then(function(db){
+          return new Promise(function(res, rej){
+            var t = db.transaction(STORE, 'readwrite'), st = t.objectStore(STORE);
+            rows.forEach(function(row){ st.put(row); });
+            t.oncomplete = function(){ res(rows.length); };
+            t.onerror = function(){ rej(t.error); };
+            t.onabort = function(){ rej(t.error); };
+          });
+        }).catch(function(){
+          var o = fbAll();
+          rows.forEach(function(row){ o[row.nome] = row; });
+          fbSave(o);
+          return rows.length;
+        });
+      }
+      function renameRow(oldName, row){
+        return openDb().then(function(db){
+          return new Promise(function(res, rej){
+            var t = db.transaction(STORE, 'readwrite'), st = t.objectStore(STORE);
+            st.put(row);
+            st.delete(oldName);
+            t.oncomplete = function(){ res(row.nome); };
+            t.onerror = function(){ rej(t.error); };
+            t.onabort = function(){ rej(t.error); };
+          });
+        }).catch(function(){
+          var o = fbAll();
+          o[row.nome] = row;
+          delete o[oldName];
+          fbSave(o);
+          return row.nome;
+        });
+      }
       function snapshot(){ custom.roundEyes = roundEyes; return JSON.parse(JSON.stringify(custom)); }
       function applyDati(dati){
         Object.keys(customDefaults).forEach(function(k){ if (dati[k] !== undefined) custom[k] = dati[k]; });
@@ -1336,6 +1380,111 @@ input[type=range]{width:100%;height:32px}
         });
       }
       function keepPrecedente(){ return putRow({ nome: PRECEDENTE, dati: snapshot(), data: new Date().toISOString() }); }
+      function cleanVariantName(nome){
+        return typeof nome === 'string' ? nome.trim().replace(/\s+/g, ' ') : '';
+      }
+      function isValidVariantName(nome){
+        return !!nome && nome.length <= 40 && nome !== PRECEDENTE;
+      }
+      function visibleRows(rows){
+        return rows.filter(function(r){ return r && r.nome !== PRECEDENTE; })
+          .sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome)); });
+      }
+      function nameKey(nome){ return cleanVariantName(nome).toLocaleLowerCase('it-IT'); }
+      function uniqueVariantName(base, taken, suffix){
+        var cleanBase = cleanVariantName(base) || 'Configurazione';
+        var firstSuffix = suffix || '';
+        function fit(nameBase, nameSuffix){
+          var room = Math.max(1, 40 - nameSuffix.length);
+          return nameBase.slice(0, room).trim() + nameSuffix;
+        }
+        var candidate = fit(cleanBase, firstSuffix);
+        if (!taken[nameKey(candidate)]) return candidate;
+        for (var i = 2; i < 1000; i++) {
+          var numberedSuffix = /\)$/.test(firstSuffix)
+            ? firstSuffix.replace(/\)$/, ' ' + i + ')')
+            : firstSuffix + ' ' + i;
+          candidate = fit(cleanBase, numberedSuffix);
+          if (!taken[nameKey(candidate)]) return candidate;
+        }
+        return fit(cleanBase, ' ' + Date.now());
+      }
+      function isPlainObject(value){
+        return !!value && typeof value === 'object' && !Array.isArray(value);
+      }
+      function isHexColor(value){
+        return typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value);
+      }
+      function validDati(dati){
+        if (!isPlainObject(dati)) return null;
+        var keys = Object.keys(dati);
+        if (!keys.length) return null;
+        var clean = JSON.parse(JSON.stringify(customDefaults));
+        var stringRules = {
+          name: 60, greeting: 140,
+          personality: ['Dolce', 'Divertente', 'Calmo', 'Curioso'],
+          voice: ['Dolce', 'Allegra', 'Calma', 'Profonda'],
+          maskType: ['classica', 'viso', 'dolce', 'umana'],
+          mouthType: ['cuoricino', 'sorrisetto', 'gattino'],
+          expression: ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla']
+        };
+        var colorKeys = ['bodyColor', 'maskColor', 'borderColor', 'eyeColor', 'bowColor',
+          'capColor', 'glassesColor', 'starColor', 'heartColor', 'headphonesColor',
+          'scarfColor', 'irisColor', 'hairColor'];
+        var numberRules = {
+          headScale: [0.85, 1.15], bodyScale: [0.85, 1.15],
+          armLength: [0.80, 1.25], legLength: [0.80, 1.25],
+          legWidth: [0.80, 1.20], footSize: [0.80, 1.25]
+        };
+        var booleanKeys = ['bow', 'cap', 'glasses', 'star', 'heart', 'headphones',
+          'scarf', 'roundEyes', 'maskFace'];
+        for (var i = 0; i < keys.length; i++) {
+          var key = keys[i], value = dati[key];
+          if (!Object.prototype.hasOwnProperty.call(customDefaults, key)) return null;
+          if (Object.prototype.hasOwnProperty.call(stringRules, key)) {
+            var rule = stringRules[key];
+            if (typeof value !== 'string') return null;
+            if (Array.isArray(rule) ? rule.indexOf(value) < 0 : value.length > rule) return null;
+          } else if (colorKeys.indexOf(key) >= 0) {
+            if (!isHexColor(value)) return null;
+          } else if (Object.prototype.hasOwnProperty.call(numberRules, key)) {
+            var range = numberRules[key];
+            if (typeof value !== 'number' || !isFinite(value) || value < range[0] || value > range[1]) return null;
+          } else if (booleanKeys.indexOf(key) >= 0) {
+            if (typeof value !== 'boolean') return null;
+          } else if (key === 'recentColors') {
+            if (!Array.isArray(value) || value.length > 24 || !value.every(isHexColor)) return null;
+          } else {
+            return null;
+          }
+          clean[key] = JSON.parse(JSON.stringify(value));
+        }
+        return clean;
+      }
+      function validRow(row){
+        if (!isPlainObject(row)) return null;
+        var nome = cleanVariantName(row.nome);
+        var dati = validDati(row.dati);
+        if (!isValidVariantName(nome) || !dati) return null;
+        var data = row.data;
+        if (data !== undefined && (typeof data !== 'string' || isNaN(Date.parse(data)))) return null;
+        return { nome: nome, data: data || new Date().toISOString(), dati: dati };
+      }
+      function parseImport(text){
+        var parsed;
+        try { parsed = JSON.parse(text); } catch (e) { return null; }
+        if (!isPlainObject(parsed) || parsed.app !== 'robottino-adult' ||
+            parsed.tipo !== 'configurazioni-personalizzazione' || parsed.versione !== 1 ||
+            !Array.isArray(parsed.configurazioni) || !parsed.configurazioni.length ||
+            parsed.configurazioni.length > 200) return null;
+        var rows = [];
+        for (var i = 0; i < parsed.configurazioni.length; i++) {
+          var row = validRow(parsed.configurazioni[i]);
+          if (!row) return null;
+          rows.push(row);
+        }
+        return rows;
+      }
 
       document.getElementById('saveVariantBtn').addEventListener('click', function(){
         var nome = document.getElementById('variantName').value.trim();
@@ -1365,6 +1514,120 @@ input[type=range]{width:100%;height:32px}
           .then(function(){ vStatus('Eliminata “' + nome + '”'); })
           .catch(function(){ vStatus('Non sono riuscito a eliminarla.'); });
       });
+      document.getElementById('duplicateVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantList').value;
+        if (!nome) { vStatus('Non c’è nessuna configurazione da duplicare.'); return; }
+        Promise.all([getRow(nome), allRows()]).then(function(result){
+          var source = validRow(result[0]);
+          if (!source) { vStatus('Configurazione non trovata o non valida.'); return null; }
+          var taken = {};
+          visibleRows(result[1]).forEach(function(r){ taken[nameKey(r.nome)] = true; });
+          var copyName = uniqueVariantName(source.nome, taken, ' copia');
+          return putRow({ nome: copyName, dati: source.dati, data: new Date().toISOString() })
+            .then(function(){ return refreshList(copyName); })
+            .then(function(){ vStatus('✓ Duplicata come “' + copyName + '”'); });
+        }).catch(function(){ vStatus('Non sono riuscito a duplicarla, riprova.'); });
+      });
+      document.getElementById('renameVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantList').value;
+        if (!nome) { vStatus('Non c’è nessuna configurazione da rinominare.'); return; }
+        var answer = window.prompt('Nuovo nome per la configurazione “' + nome + '”:', nome);
+        if (answer === null) { vStatus('Rinomina annullata.'); return; }
+        var newName = cleanVariantName(answer);
+        if (!isValidVariantName(newName)) {
+          vStatus('Nome non valido: scrivi da 1 a 40 caratteri e non usare “' + PRECEDENTE + '”.');
+          return;
+        }
+        if (newName === nome) { vStatus('Il nome è già “' + nome + '”.'); return; }
+        Promise.all([getRow(nome), allRows()]).then(function(result){
+          var source = validRow(result[0]);
+          if (!source) { vStatus('Configurazione non trovata o non valida.'); return null; }
+          var duplicate = visibleRows(result[1]).some(function(r){
+            return r.nome !== nome && nameKey(r.nome) === nameKey(newName);
+          });
+          if (duplicate) {
+            vStatus('Esiste già una configurazione chiamata “' + newName + '”.');
+            return null;
+          }
+          return renameRow(nome, { nome: newName, dati: source.dati, data: source.data })
+            .then(function(){ return refreshList(newName); })
+            .then(function(){ vStatus('✓ Rinominata in “' + newName + '”'); });
+        }).catch(function(){ vStatus('Non sono riuscito a rinominarla, riprova.'); });
+      });
+      document.getElementById('exportVariantsBtn').addEventListener('click', function(){
+        allRows().then(function(rows){
+          var visible = visibleRows(rows);
+          if (!visible.length) { vStatus('Non c’è nessuna configurazione da esportare.'); return; }
+          var configurazioni = [];
+          for (var i = 0; i < visible.length; i++) {
+            var row = validRow(visible[i]);
+            if (!row) { vStatus('Una configurazione salvata non è valida: esportazione annullata.'); return; }
+            configurazioni.push(row);
+          }
+          var payload = {
+            app: 'robottino-adult',
+            tipo: 'configurazioni-personalizzazione',
+            versione: 1,
+            esportatoIl: new Date().toISOString(),
+            configurazioni: configurazioni
+          };
+          var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = 'robottino-configurazioni-' + new Date().toISOString().slice(0, 10) + '.json';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+          vStatus('✓ Esportate ' + configurazioni.length + (configurazioni.length === 1 ? ' configurazione.' : ' configurazioni.'));
+        }).catch(function(){ vStatus('Non sono riuscito a esportare, riprova.'); });
+      });
+      document.getElementById('importVariantsBtn').addEventListener('click', function(){
+        document.getElementById('importVariantsFile').click();
+      });
+      document.getElementById('importVariantsFile').addEventListener('change', function(event){
+        var file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+          vStatus('File troppo grande: importazione annullata, nessuna modifica.');
+          return;
+        }
+        var readText = file.text ? file.text() : new Promise(function(res, rej){
+          var reader = new FileReader();
+          reader.onload = function(){ res(String(reader.result || '')); };
+          reader.onerror = function(){ rej(reader.error); };
+          reader.readAsText(file);
+        });
+        readText.then(function(text){
+          var imported = parseImport(text);
+          if (!imported) {
+            vStatus('File JSON non valido: importazione annullata, nessuna modifica.');
+            return null;
+          }
+          return allRows().then(function(rows){
+            var taken = {};
+            visibleRows(rows).forEach(function(r){ taken[nameKey(r.nome)] = true; });
+            var renamed = 0;
+            var toSave = imported.map(function(row){
+              var finalName = row.nome;
+              if (taken[nameKey(finalName)]) {
+                finalName = uniqueVariantName(row.nome, taken, ' (importata)');
+                renamed++;
+              }
+              taken[nameKey(finalName)] = true;
+              return { nome: finalName, data: row.data, dati: row.dati };
+            });
+            return putRows(toSave).then(function(){
+              return refreshList(toSave[toSave.length - 1].nome);
+            }).then(function(){
+              vStatus('✓ Importate ' + toSave.length + (toSave.length === 1 ? ' configurazione' : ' configurazioni') +
+                (renamed ? '; ' + renamed + (renamed === 1 ? ' rinominata per evitare un doppione.' : ' rinominate per evitare doppioni.') : '.'));
+            });
+          });
+        }).catch(function(){ vStatus('Non sono riuscito a importare il file: nessuna configurazione è stata aggiunta.'); });
+      });
       document.getElementById('undoLoadBtn').addEventListener('click', function(){
         getRow(PRECEDENTE).then(function(row){
           if (!row) { vStatus('Non c’è una configurazione precedente da ripristinare.'); return; }
@@ -1380,7 +1643,9 @@ input[type=range]{width:100%;height:32px}
     ['input','change','click'].forEach(function(ev){
       document.addEventListener(ev, function(e){
         var id = e.target && e.target.id;
-        if (id === 'resetBtn' || id === 'codeBox' || id === 'copyCodeBtn' || id === 'applyCodeBtn' || id === 'downloadBtn') return;
+        if (id === 'resetBtn' || id === 'codeBox' || id === 'copyCodeBtn' || id === 'applyCodeBtn' || id === 'downloadBtn' ||
+            id === 'duplicateVariantBtn' || id === 'renameVariantBtn' || id === 'exportVariantsBtn' ||
+            id === 'importVariantsBtn' || id === 'importVariantsFile') return;
         scheduleAutosave();
       }, true);
     });
