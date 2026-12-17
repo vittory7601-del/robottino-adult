@@ -507,7 +507,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       <button type="button" data-emotion-symbol="comprensione">Comprensione ✓</button>
       <button type="button" data-emotion-symbol="tristezza">Tristezza ☹</button>
     </div>
-    <p class="note">I simboli sono scelti da te e collegati alle espressioni esistenti, senza casualità. La sincronizzazione con la voce non è ancora disponibile: chat e voce sono ancora segnaposto, quindi per ora le nuvolette mostrano il testo di prova.</p>
+    <p class="note">I simboli sono scelti da te e collegati alle espressioni esistenti, senza casualità. La nuvoletta si sincronizza con le risposte della chat locale. La voce vera non è ancora disponibile e arriverà in una fase successiva.</p>
     <p class="note">Dimensione, posizione, attivazione e simbolo fanno parte delle configurazioni. I testi delle nuvolette restano solo su questo dispositivo e non vengono inclusi in codice scelte, export JSON o scheda scaricata.</p>
     <p id="comicStatus" class="note" role="status"></p>
   </section>
@@ -977,6 +977,26 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     var labels = { idle: 'Fermo', wave: 'Saluta', walking: 'Cammina', dance: 'Balla', jump: 'Salta', yes: 'Sì', no: 'No', bow: 'Inchino', sitting: 'Seduto', bravo: 'Bravo', hug: 'Abbraccio' };
     var quickMotions = { idle: true, wave: true, dance: true };
     var btns = document.getElementById('btns');
+    // Bridge app: imposta il movimento direttamente, senza dipendere dal
+    // click su pulsanti nascosti (Salta/Abbraccio ecc. non sono rapidi
+    // visibili in Personalizza). Lista chiusa, stesso stato dei pulsanti.
+    function setMotion(name){
+      if (!Object.prototype.hasOwnProperty.call(labels, name)) return false;
+      if (name !== motion) {
+        previousMotion = motion;
+        previousMotionStarted = motionStarted;
+        motion = name;
+        motionStarted = elapsed;
+        blendStarted = elapsed;
+      }
+      document.body.dataset.currentMotion = name;
+      btns.querySelectorAll('button[data-motion]').forEach(function(x){
+        x.classList.toggle('on', x.dataset.motion === name);
+      });
+      return true;
+    }
+    window.__robottinoSetMotion = setMotion;
+    document.body.dataset.currentMotion = motion;
     Object.keys(labels).forEach(function(name){
       var b = document.createElement('button');
       b.textContent = labels[name];
@@ -987,18 +1007,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
         b.tabIndex = -1;
       }
       if (name === 'idle') b.classList.add('on');
-      b.onclick = function(){
-        if (name !== motion) {
-          previousMotion = motion;
-          previousMotionStarted = motionStarted;
-          motion = name;
-          motionStarted = elapsed;
-          blendStarted = elapsed;
-        }
-        btns.querySelectorAll('button').forEach(function(x){
-          x.classList.toggle('on', x.dataset.motion === name);
-        });
-      };
+      b.onclick = function(){ setMotion(name); };
       btns.appendChild(b);
     });
 
@@ -2347,6 +2356,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     function applyExpression(name){
       custom.expression = name;
       rig.setExpression(name);
+      if (typeof applyComic === 'function') applyComic();
       document.querySelectorAll('#expressionBtns button').forEach(function(b){
         b.classList.toggle('on', b.dataset.expression === name);
       });
@@ -3197,7 +3207,10 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
 
     function animate(){
       requestAnimationFrame(animate);
-      var dt = Math.min(clock.getDelta(), 0.05);
+      // Tempo reale anche se la stanza 3D abbassa gli FPS: con il vecchio
+      // tetto 0,05 s Salta/Abbraccio avanzavano in slow-motion quasi fermo
+      // da Personalizza, mentre Saluta/Balla continui sembravano ok.
+      var dt = Math.min(clock.getDelta(), 0.25);
       elapsed += dt;
 
       var target = computePose(motion, elapsed - motionStarted);
@@ -3210,12 +3223,16 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
         target = blendPoses(previous, target, smoothstep(blendAge / blendTime));
       }
 
-      Object.keys(pose).forEach(function(k){
-        var omega = (k === 'rootY' || k === 'squash') ? 18 : 11;
-        var result = smoothDamp(pose[k], target[k], poseVelocity[k], omega, dt);
-        pose[k] = result.value;
-        poseVelocity[k] = result.velocity;
-      });
+      var poseSteps = Math.max(1, Math.ceil(dt / 0.05));
+      var poseDt = dt / poseSteps;
+      for (var step = 0; step < poseSteps; step++) {
+        Object.keys(pose).forEach(function(k){
+          var omega = (k === 'rootY' || k === 'squash') ? 18 : 11;
+          var result = smoothDamp(pose[k], target[k], poseVelocity[k], omega, poseDt);
+          pose[k] = result.value;
+          poseVelocity[k] = result.velocity;
+        });
+      }
 
       // Transizione morbida di scala/quota quando cambia l'ambiente.
       var sceneBlend = 1 - Math.exp(-dt * 5.5);
@@ -3227,6 +3244,9 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       sceneShadowCurrent += (sceneShadowTarget - sceneShadowCurrent) * sceneBlend;
       document.body.dataset.sceneScaleCurrent = sceneScaleCurrent.toFixed(3);
       document.body.dataset.sceneGroundCurrent = sceneGroundCurrent.toFixed(3);
+      document.body.dataset.poseRootY = pose.rootY.toFixed(3);
+      document.body.dataset.poseLeftArmZ = pose.leftArmZ.toFixed(3);
+      document.body.dataset.poseRightArmZ = pose.rightArmZ.toFixed(3);
 
       // Squash massimo 3%, compensato in altezza cosi' i piedi
       // restano appoggiati durante preparazione e atterraggio.
