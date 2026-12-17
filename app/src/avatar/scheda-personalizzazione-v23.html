@@ -349,6 +349,21 @@ input[type=range]{width:100%;height:32px}
       <button type="button" id="applyCodeBtn">Applica codice incollato</button>
     </div>
     <p class="note">Le scelte si salvano da sole a ogni modifica. Se il telefono non le ricorda, copia il codice qui sopra e incollalo la prossima volta. “Scarica scheda” crea un file di testo con tutte le scelte.</p>
+    <hr class="sep" />
+    <label class="field" for="variantName">Nome della configurazione</label>
+    <input type="text" id="variantName" maxlength="40" placeholder="Es. Robottino estate" />
+    <div class="actions">
+      <button type="button" id="saveVariantBtn">Salva con nome</button>
+      <button type="button" id="undoLoadBtn">Ripristina precedente</button>
+    </div>
+    <label class="field" for="variantList">Configurazioni salvate</label>
+    <select id="variantList"></select>
+    <div class="actions">
+      <button type="button" id="loadVariantBtn">Richiama</button>
+      <button type="button" id="deleteVariantBtn">Elimina</button>
+    </div>
+    <p id="variantStatus" class="note"></p>
+    
   </section>
 </main>
 <div id="saveToast" role="status"></div>
@@ -1252,6 +1267,115 @@ input[type=range]{width:100%;height:32px}
         setStatus('✓ Scelte ripristinate dal codice');
       } catch (e) { setStatus('Codice non valido, controlla di averlo incollato tutto'); }
     });
+    // ===== Configurazioni con nome (IndexedDB, fallback localStorage) =====
+    (function(){
+      var DB_NAME = 'robottino-adult', STORE = 'configurazioni', FALLBACK = 'robottino-adult-varianti';
+      var PRECEDENTE = '__precedente__';
+      var dbPromise = null;
+      function openDb(){
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise(function(res, rej){
+          if (!window.indexedDB) { rej(new Error('no-indexeddb')); return; }
+          var r = indexedDB.open(DB_NAME, 1);
+          r.onupgradeneeded = function(){ r.result.createObjectStore(STORE, { keyPath: 'nome' }); };
+          r.onsuccess = function(){ res(r.result); };
+          r.onerror = function(){ rej(r.error); };
+        });
+        return dbPromise;
+      }
+      function fbAll(){ try { return JSON.parse(localStorage.getItem(FALLBACK) || '{}'); } catch (e) { return {}; } }
+      function fbSave(o){ localStorage.setItem(FALLBACK, JSON.stringify(o)); }
+      function dbOp(mode, makeReq, fallback){
+        return openDb().then(function(db){
+          return new Promise(function(res, rej){
+            var t = db.transaction(STORE, mode), req = makeReq(t.objectStore(STORE));
+            t.oncomplete = function(){ res(req.result); };
+            t.onerror = function(){ rej(t.error); };
+            t.onabort = function(){ rej(t.error); };
+          });
+        }).catch(function(){ return fallback(); });
+      }
+      function allRows(){
+        return dbOp('readonly', function(st){ return st.getAll(); }, function(){
+          var o = fbAll(); return Object.keys(o).map(function(k){ return o[k]; });
+        });
+      }
+      function putRow(row){
+        return dbOp('readwrite', function(st){ return st.put(row); }, function(){
+          var o = fbAll(); o[row.nome] = row; fbSave(o); return row.nome;
+        });
+      }
+      function getRow(nome){
+        return dbOp('readonly', function(st){ return st.get(nome); }, function(){ return fbAll()[nome]; });
+      }
+      function delRow(nome){
+        return dbOp('readwrite', function(st){ return st.delete(nome); }, function(){
+          var o = fbAll(); delete o[nome]; fbSave(o);
+        });
+      }
+      function snapshot(){ custom.roundEyes = roundEyes; return JSON.parse(JSON.stringify(custom)); }
+      function applyDati(dati){
+        Object.keys(customDefaults).forEach(function(k){ if (dati[k] !== undefined) custom[k] = dati[k]; });
+        suppressAutosave = true; rememberColorsEnabled = false;
+        applyAllToUI();
+        rememberColorsEnabled = true; suppressAutosave = false;
+        saveNow(false);
+      }
+      function vStatus(msg){ var el = document.getElementById('variantStatus'); if (el) el.textContent = msg; }
+      function refreshList(selected){
+        return allRows().then(function(rows){
+          var sel = document.getElementById('variantList');
+          sel.innerHTML = '';
+          rows.filter(function(r){ return r.nome !== PRECEDENTE; })
+            .sort(function(a, b){ return a.nome.localeCompare(b.nome); })
+            .forEach(function(r){
+              var op = document.createElement('option');
+              op.value = r.nome; op.textContent = r.nome; sel.appendChild(op);
+            });
+          if (selected) sel.value = selected;
+        });
+      }
+      function keepPrecedente(){ return putRow({ nome: PRECEDENTE, dati: snapshot(), data: new Date().toISOString() }); }
+
+      document.getElementById('saveVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantName').value.trim();
+        if (!nome) { vStatus('Scrivi un nome, poi tocca Salva con nome.'); return; }
+        putRow({ nome: nome, dati: snapshot(), data: new Date().toISOString() })
+          .then(function(){ return refreshList(nome); })
+          .then(function(){ vStatus('✓ Salvata come “' + nome + '”'); })
+          .catch(function(){ vStatus('Non sono riuscito a salvare, riprova.'); });
+      });
+      document.getElementById('loadVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantList').value;
+        if (!nome) { vStatus('Non c’è nessuna configurazione da richiamare.'); return; }
+        keepPrecedente()
+          .then(function(){ return getRow(nome); })
+          .then(function(row){
+            if (!row) { vStatus('Configurazione non trovata.'); return; }
+            applyDati(row.dati);
+            vStatus('✓ Richiamata “' + nome + '”');
+          })
+          .catch(function(){ vStatus('Non sono riuscito a richiamarla.'); });
+      });
+      document.getElementById('deleteVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantList').value;
+        if (!nome) { vStatus('Non c’è nessuna configurazione da eliminare.'); return; }
+        if (!window.confirm('Eliminare la configurazione “' + nome + '”?')) { vStatus('Eliminazione annullata.'); return; }
+        delRow(nome).then(function(){ return refreshList(); })
+          .then(function(){ vStatus('Eliminata “' + nome + '”'); })
+          .catch(function(){ vStatus('Non sono riuscito a eliminarla.'); });
+      });
+      document.getElementById('undoLoadBtn').addEventListener('click', function(){
+        getRow(PRECEDENTE).then(function(row){
+          if (!row) { vStatus('Non c’è una configurazione precedente da ripristinare.'); return; }
+          applyDati(row.dati);
+          vStatus('✓ Ripristinata la configurazione precedente');
+        }).catch(function(){ vStatus('Non sono riuscito a ripristinarla.'); });
+      });
+
+      refreshList().catch(function(){});
+    })();
+
     // Salvataggio automatico a ogni modifica (colori, schede, cursori...).
     ['input','change','click'].forEach(function(ev){
       document.addEventListener(ev, function(e){
