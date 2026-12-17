@@ -210,32 +210,50 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [srcDoc, setSrcDoc] = useState('');
+  const [srcDocView, setSrcDocView] = useState<AvatarView | null>(null);
+  const [loadedView, setLoadedView] = useState<AvatarView | null>(null);
+  const pendingRef = useRef<Record<string, unknown>[]>([]);
+  const readyRef = useRef(false);
+  readyRef.current = Boolean(srcDoc && srcDocView === view && loadedView === view);
+
   useEffect(() => {
     let cancelled = false;
+    setLoadedView(null);
     loadSheet(view).then((html) => {
-      if (!cancelled) setSrcDoc(withBridge(html));
+      if (!cancelled) {
+        setSrcDoc(withBridge(html));
+        setSrcDocView(view);
+      }
     });
     return () => {
       cancelled = true;
     };
   }, [view]);
 
+  const postCommand = (command: Record<string, unknown>) => {
+    const message = { source: 'robottino-app', ...command };
+    if (!readyRef.current) {
+      // Chat/voice can switch Animazioni -> Personalizzazione and issue a
+      // motion/background/comic command before the new sheet has loaded.
+      // Queue in the parent instead of posting to the previous iframe,
+      // where the command would be lost when srcDoc is replaced.
+      pendingRef.current = [...pendingRef.current.slice(-29), message];
+      return;
+    }
+    iframeRef.current?.contentWindow?.postMessage(message, '*');
+  };
+
+  const flushPending = () => {
+    const pending = pendingRef.current;
+    pendingRef.current = [];
+    pending.forEach((message) =>
+      iframeRef.current?.contentWindow?.postMessage(message, '*'));
+  };
+
   useImperativeHandle(ref, () => ({
-    sendMotion: (motion) =>
-      iframeRef.current?.contentWindow?.postMessage(
-        { source: 'robottino-app', type: 'motion', value: motion },
-        '*',
-      ),
-    sendExpression: (expression) =>
-      iframeRef.current?.contentWindow?.postMessage(
-        { source: 'robottino-app', type: 'expression', value: expression },
-        '*',
-      ),
-    sendAssistantCommand: (command) =>
-      iframeRef.current?.contentWindow?.postMessage(
-        { source: 'robottino-app', ...command },
-        '*',
-      ),
+    sendMotion: (motion) => postCommand({ type: 'motion', value: motion }),
+    sendExpression: (expression) => postCommand({ type: 'expression', value: expression }),
+    sendAssistantCommand: (command) => postCommand({ ...command }),
   }));
 
   const sendUi = () => {
@@ -271,7 +289,14 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       className="avatar-frame"
       title={view === 'animazioni' ? 'Robottino — animazioni' : 'Robottino — personalizzazione'}
       srcDoc={srcDoc}
-      onLoad={sendUi}
+      onLoad={() => {
+        if (srcDoc && srcDocView === view) {
+          setLoadedView(view);
+          readyRef.current = true;
+          sendUi();
+          flushPending();
+        }
+      }}
     />
   );
 });
