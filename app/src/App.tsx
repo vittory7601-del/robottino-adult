@@ -46,11 +46,19 @@ export default function App() {
   };
 
   // Fase 1 default: ONLY Robottino, large and centred. Sheet tabs appear
-  // only when Betty taps Animazioni/Personalizza; tapping again hides them.
+  // only when Betty taps Animazioni; tapping again hides them.
+  // Personalisation is postponed to Fase 3: its button is hidden and
+  // opening its sheet is disabled, but its file stays in the repository.
   const toggleSheet = (next: AvatarView) => {
+    if (next === 'personalizzazione') return;
     setPanel(null);
     setView(next);
     setSheetUi((current) => (current === next ? null : next));
+  };
+
+  const handleViewChange = (next: AvatarView) => {
+    if (next === 'personalizzazione') return;
+    setView(next);
   };
 
   const sendChat = () => {
@@ -73,7 +81,7 @@ export default function App() {
         <AvatarFrame
           ref={avatarRef}
           view={view}
-          onViewChange={setView}
+          onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
         />
       </section>
@@ -137,13 +145,6 @@ export default function App() {
           onClick={() => toggleSheet('animazioni')}
         >
           Animazioni
-        </button>
-        <button
-          type="button"
-          className={sheetUi === 'personalizzazione' ? 'on' : ''}
-          onClick={() => toggleSheet('personalizzazione')}
-        >
-          Personalizza
         </button>
         <button
           type="button"
