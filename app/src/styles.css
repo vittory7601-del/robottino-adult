@@ -93,3 +93,14 @@ button.on { background: #fff; color: #1447c8; font-weight: 600; }
   background: rgba(255, 255, 255, 0.95);
   color: #10204a;
 }
+
+/* Landscape phones: height is scarce, so bars/panels compact to give the
+   avatar stage (and character) as much height as possible. View-switch
+   stays in its own grid row, never overlaying the sheet title. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .view-switch { padding: 4px 10px; gap: 6px; }
+  .bottom-bar { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); gap: 6px; }
+  .panel { max-height: 38dvh; padding: 8px 12px; }
+  button { padding: 6px 12px; font-size: 0.92rem; }
+  .chat-input-row input { padding: 6px 12px; }
+}
