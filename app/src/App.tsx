@@ -35,6 +35,8 @@ import {
 import { knowledgeReply } from './assistant/knowledge';
 import { FALLBACKS } from './assistant/replies';
 import WellbeingPanel, { type WellbeingAvatarCue } from './assistant/WellbeingPanel';
+import CameraPanel, { type CameraAvatarCue } from './assistant/CameraPanel';
+import { parseVisionCommand } from './assistant/vision';
 import {
   JOKES7, MOVEMENT_REMINDER_TEXT, MYSTERY_WORDS, QUIZ, STORIES7, TONE_LABELS,
   WATER_REMINDER_TEXT, WellbeingStore, addMood, buildWellbeingExport,
@@ -67,7 +69,7 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'parla', label: 'Parla' },
 ];
 
-type Panel = 'chat' | 'movimenti' | 'organizza' | 'benessere' | null;
+type Panel = 'chat' | 'movimenti' | 'organizza' | 'benessere' | 'fotocamera' | null;
 
 interface DueAlert {
   id: string;
@@ -104,6 +106,8 @@ export default function App() {
   const [wellbeing, setWellbeing] = useState<WellbeingState>(() => defaultState());
   const [game, setGame] = useState<ActiveGame>(null);
   const [gameMessage, setGameMessage] = useState('');
+  const [cameraDeleteNonce, setCameraDeleteNonce] = useState(0);
+  const cameraPhotoPresentRef = useRef(false);
   const messageId = useRef(0);
   const timers = useRef<number[]>([]);
   const voiceSettingsRef = useRef(voiceSettings);
@@ -716,6 +720,28 @@ export default function App() {
     return { reply: msg, won: false };
   };
 
+  const cameraCue = (cue: CameraAvatarCue, comic?: string) => {
+    setView('personalizzazione');
+    setSheetUi(null);
+    if (cue === 'look') {
+      avatarRef.current?.sendExpression('ascolta');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'curiosita' });
+    } else if (cue === 'happy') {
+      avatarRef.current?.sendMotion('bravo');
+      avatarRef.current?.sendExpression('felice');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'felicita' });
+    } else if (cue === 'surprise') {
+      avatarRef.current?.sendExpression('sorpreso');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'sorpresa' });
+    } else {
+      avatarRef.current?.sendExpression('calmo');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
+    }
+    if (comic) {
+      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: comic, user: '' });
+    }
+  };
+
   const sendChat = (rawText: string, fromVoice = false) => {
     const text = rawText.trim();
     if (!text || thinking) return;
@@ -760,6 +786,42 @@ export default function App() {
       memoryResult = memReply('Va bene, non cancello niente.', 'calmo');
     } else {
 
+      // --- Fase 8 visione privacy: i comandi aprono solo il pannello.
+      // La fotocamera parte esclusivamente dal pulsante nel pannello.
+      const visionCommand = parseVisionCommand(text);
+      if (visionCommand) {
+        lastTopicRef.current = 'fotocamera';
+        setPanel('fotocamera');
+        const visionReply = (reply: string, expression: Expression = 'ascolta') => ({
+          reply,
+          actions: [{ type: 'emotion', value: 'curiosita' } as AssistantAction],
+          expression,
+          needsPersonalisation: true,
+        });
+        if (visionCommand.type === 'delete') {
+          if (cameraPhotoPresentRef.current) {
+            setCameraDeleteNonce((value) => value + 1);
+            memoryResult = visionReply('Foto cancellata dalla memoria della sessione. Non era salvata né caricata.', 'calmo');
+          } else {
+            memoryResult = visionReply('Non c’è nessuna foto in memoria da cancellare.', 'calmo');
+          }
+        } else if (visionCommand.type === 'download-request') {
+          memoryResult = visionReply(cameraPhotoPresentRef.current
+            ? 'Ecco la foto: tocca “Salva copia” nel pannello per salvarla esplicitamente. Non scarico nulla da un comando vocale/testuale.'
+            : 'Non c’è nessuna foto in memoria. Apri Fotocamera e scatta o scegli un’immagine locale, poi tocca “Salva copia”.', 'calmo');
+        } else if (visionCommand.type === 'capture-request') {
+          memoryResult = visionReply('Ecco Fotocamera, ancora spenta. Per privacy devi toccare tu “Attiva fotocamera”, poi “Scatta foto”.');
+        } else if (visionCommand.type === 'analyze') {
+          memoryResult = visionReply(cameraPhotoPresentRef.current
+            ? 'Ecco l’analisi locale della foto in memoria: luce, contrasto e colori approssimativi. Non riconosco persone, volti o oggetti.'
+            : 'Non c’è ancora una foto in memoria. Scatta o scegli un’immagine locale, poi tocca “Analizza foto”.');
+        } else if (visionCommand.type === 'codes') {
+          memoryResult = visionReply('Ecco Fotocamera. Attivala con il pulsante o apri una foto, poi tocca “Leggi QR/codici”: la lettura è locale e non apro link automaticamente.');
+        } else {
+          memoryResult = visionReply('Ecco Fotocamera, spenta. Si accende solo con il pulsante; la foto resta solo nella memoria di questa sessione.');
+        }
+      }
+
       // --- Fase 7 personalità / benessere / giochi (testo e voce) ---
       const wbReply = (
         reply: string,
@@ -767,10 +829,10 @@ export default function App() {
         actions: AssistantAction[] = [{ type: 'emotion', value: 'comprensione' }],
       ) => ({ reply, actions, expression, needsPersonalisation: true });
       const wb = wellbeingRef.current;
-      const wbCommand = parseWellbeingCommand(text);
+      const wbCommand = memoryResult ? null : parseWellbeingCommand(text);
       const greetingOnly = /^(ciao|buongiorno|buonasera|buon pomeriggio|salve|ehi)( robottino)?$/.test(trimmedNorm);
       const followUp = ['e poi', 'continua', 'altro', 'ancora', 'e dopo'].includes(trimmedNorm);
-      if (gameRef.current && wbCommand?.type !== 'game-stop'
+      if (!memoryResult && gameRef.current && wbCommand?.type !== 'game-stop'
         && !(wbCommand && ['game-number', 'game-quiz', 'game-word'].includes(wbCommand.type))) {
         const answered = answerGame(text);
         if (answered) {
@@ -883,7 +945,7 @@ export default function App() {
         lastTopicRef.current = 'giochi';
         setPanel('benessere');
         memoryResult = wbReply('Ecco Benessere e giochi: personalità, routine, respirazione, diario umore e giochi locali. Oppure dimmi “quiz”, “indovina numero” o “parola misteriosa”.');
-      } else if (greetingOnly) {
+      } else if (!memoryResult && greetingOnly) {
         lastTopicRef.current = 'saluto';
         const name = memoriesRef.current.find((r) => r.kind === 'nome')?.text;
         const progress = routineProgress(wb);
@@ -899,7 +961,7 @@ export default function App() {
           greetingFor(wb.settings, new Date().getHours(), name, messageId.current + 1, lastReplyRef.current, extra),
           'felice',
           [{ type: 'motion', value: 'wave' }, { type: 'emotion', value: 'felicita' }]);
-      } else if (followUp && lastTopicRef.current) {
+      } else if (!memoryResult && followUp && lastTopicRef.current) {
         const topic = lastTopicRef.current;
         if (topic === 'battute') {
           memoryResult = wb.settings.jokeLevel === 0
@@ -1267,7 +1329,7 @@ export default function App() {
           view={view}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
-          panelOpen={panel === 'chat' || panel === 'organizza' || panel === 'benessere' ? 'chat' : panel !== null}
+          panelOpen={panel === 'chat' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' ? 'chat' : panel !== null}
         />
       </section>
 
@@ -1538,6 +1600,13 @@ export default function App() {
         />
       )}
 
+      <CameraPanel
+        active={panel === 'fotocamera'}
+        deleteNonce={cameraDeleteNonce}
+        onPhotoPresence={(present) => { cameraPhotoPresentRef.current = present; }}
+        onAvatarCue={cameraCue}
+      />
+
       <footer className="bottom-bar">
         <button
           type="button"
@@ -1586,6 +1655,14 @@ export default function App() {
           onClick={() => togglePanel('benessere')}
         >
           Benessere
+        </button>
+        <button
+          type="button"
+          className={panel === 'fotocamera' ? 'on' : ''}
+          aria-pressed={panel === 'fotocamera'}
+          onClick={() => togglePanel('fotocamera')}
+        >
+          Fotocamera
         </button>
       </footer>
     </main>
