@@ -77,6 +77,12 @@ input[type=range]{width:100%;height:32px}
 #panel-sfondo .actions{margin-top:8px}
 #panel-sfondo button:disabled{opacity:.45;cursor:default}
 #roomChoice{width:100%;margin:10px 0 4px}
+.galleryGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.galleryChoice{position:relative;overflow:hidden;padding:0;border:2px solid rgba(255,255,255,.35);border-radius:14px;background:rgba(16,35,63,.85);text-align:center}
+.galleryChoice img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.galleryChoice span{display:block;padding:6px 3px 7px;font-size:12px;font-weight:700;line-height:1.1}
+.galleryChoice.on{border-color:#fff;box-shadow:0 0 0 2px #10233f,0 0 0 4px #7ec8ff;background:#7ec8ff;color:#10233f}
+@media (min-width:700px){.galleryGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #roomControls{margin:4px 0 8px}
 #roomControls .actions{margin-top:6px}
 #backgroundStatus{min-height:20px}
@@ -374,6 +380,23 @@ input[type=range]{width:100%;height:32px}
       </div>
     </div>
     <p class="note">La stanza resta dietro Robottino, che rimane grande e a figura intera. Sfondo predefinito, immagine personale e stanza sono alternative: scegliendone una, le altre si nascondono senza essere cancellate.</p>
+    <label class="field">Galleria ambienti</label>
+    <div class="galleryGrid" id="backgroundGalleryChoices">
+      <button type="button" class="galleryChoice" data-background-gallery="salotto-moderno" aria-pressed="false"><img data-gallery-file="salotto-moderno.webp" alt="Anteprima sfondo Salotto moderno" loading="lazy" decoding="async"><span>Salotto moderno</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="studio-domestico" aria-pressed="false"><img data-gallery-file="studio-domestico.webp" alt="Anteprima sfondo Studio domestico" loading="lazy" decoding="async"><span>Studio domestico</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="camera-letto" aria-pressed="false"><img data-gallery-file="camera-letto.webp" alt="Anteprima sfondo Camera da letto" loading="lazy" decoding="async"><span>Camera da letto</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="giardino-parco" aria-pressed="false"><img data-gallery-file="giardino-parco.webp" alt="Anteprima sfondo Giardino e parco" loading="lazy" decoding="async"><span>Giardino e parco</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="spiaggia-tropicale" aria-pressed="false"><img data-gallery-file="spiaggia-tropicale.webp" alt="Anteprima sfondo Spiaggia tropicale" loading="lazy" decoding="async"><span>Spiaggia tropicale</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="montagna-natura" aria-pressed="false"><img data-gallery-file="montagna-natura.webp" alt="Anteprima sfondo Montagna e natura" loading="lazy" decoding="async"><span>Montagna e natura</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="paesaggio-invernale" aria-pressed="false"><img data-gallery-file="paesaggio-invernale.webp" alt="Anteprima sfondo Paesaggio invernale" loading="lazy" decoding="async"><span>Paesaggio invernale</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="ambiente-spaziale" aria-pressed="false"><img data-gallery-file="ambiente-spaziale.webp" alt="Anteprima sfondo Ambiente spaziale" loading="lazy" decoding="async"><span>Ambiente spaziale</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="aula-scolastica" aria-pressed="false"><img data-gallery-file="aula-scolastica.webp" alt="Anteprima sfondo Aula scolastica" loading="lazy" decoding="async"><span>Aula scolastica</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="castello-fantasy" aria-pressed="false"><img data-gallery-file="castello-fantasy.webp" alt="Anteprima sfondo Castello fantasy" loading="lazy" decoding="async"><span>Castello fantasy</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="caffetteria" aria-pressed="false"><img data-gallery-file="caffetteria.webp" alt="Anteprima sfondo Caffetteria" loading="lazy" decoding="async"><span>Caffetteria</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="biblioteca-elegante" aria-pressed="false"><img data-gallery-file="biblioteca-elegante.webp" alt="Anteprima sfondo Biblioteca elegante" loading="lazy" decoding="async"><span>Biblioteca elegante</span></button>
+    </div>
+    <div class="actions"><button type="button" id="originalBackgroundBtn">Sfondo originale</button></div>
+    <p class="note">Dodici ambienti illustrati: tocca un’anteprima per applicarlo subito dietro Robottino. La scelta viene ricordata su questo dispositivo e nelle configurazioni.</p>
     <label class="field">Sfondi predefiniti</label>
     <div class="backgroundGrid" id="backgroundChoices">
       <button type="button" class="backgroundChoice" data-background="azzurro"><span class="backgroundPreview bg-azzurro"></span><span>Azzurro morbido</span></button>
@@ -386,7 +409,7 @@ input[type=range]{width:100%;height:32px}
     <div class="actions">
       <button type="button" id="changeBackgroundBtn">Carica immagine</button>
       <button type="button" id="useBackgroundImageBtn" disabled>Usa immagine personale</button>
-      <button type="button" id="restoreBackgroundBtn">Ripristina sfondo predefinito</button>
+      <button type="button" id="restoreBackgroundBtn">Sfondo originale</button>
     </div>
     <div class="actions">
       <button type="button" id="removeBackgroundBtn" disabled>Rimuovi immagine personale</button>
@@ -436,7 +459,7 @@ input[type=range]{width:100%;height:32px}
       <button type="button" id="importVariantsBtn">Importa JSON</button>
     </div>
     <input type="file" id="importVariantsFile" accept=".json,application/json" hidden />
-    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata. Lo sfondo predefinito, la stanza 3D con luce e arredo e il riferimento all’immagine personale fanno parte della configurazione; l’immagine personale resta sul dispositivo e non viene inclusa nel JSON.</p>
+    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata. Lo sfondo predefinito, l’ambiente della galleria, la stanza 3D con luce e arredo e il riferimento all’immagine personale fanno parte della configurazione; l’immagine personale resta sul dispositivo e non viene inclusa nel JSON.</p>
     <p id="variantStatus" class="note"></p>
     
   </section>
@@ -978,6 +1001,7 @@ input[type=range]{width:100%;height:32px}
       maskType: 'classica', irisColor: '#2563eb', hairColor: '#241a16', mouthType: 'sorrisetto',
       expression: 'felice',
       backgroundPreset: 'azzurro', backgroundMode: 'preset', backgroundFit: 'cover',
+      backgroundGallery: 'salotto-moderno',
       roomLight: 'giorno', roomVariant: 'azzurra'
     };
     var custom = JSON.parse(JSON.stringify(customDefaults));
@@ -1036,6 +1060,31 @@ input[type=range]{width:100%;height:32px}
 
     // ===== Sfondo: predefiniti procedurali + immagine personale locale =====
     var backgroundPresets = ['azzurro', 'rosa', 'notte', 'verde', 'tramonto'];
+    var backgroundGalleryItems = [
+      ['salotto-moderno', 'Salotto moderno'], ['studio-domestico', 'Studio domestico'],
+      ['camera-letto', 'Camera da letto'], ['giardino-parco', 'Giardino e parco'],
+      ['spiaggia-tropicale', 'Spiaggia tropicale'], ['montagna-natura', 'Montagna e natura'],
+      ['paesaggio-invernale', 'Paesaggio invernale'], ['ambiente-spaziale', 'Ambiente spaziale'],
+      ['aula-scolastica', 'Aula scolastica'], ['castello-fantasy', 'Castello fantasy'],
+      ['caffetteria', 'Caffetteria'], ['biblioteca-elegante', 'Biblioteca elegante']
+    ];
+    var backgroundGalleryIds = backgroundGalleryItems.map(function(item){ return item[0]; });
+    function backgroundGalleryName(id){
+      for (var i = 0; i < backgroundGalleryItems.length; i++) {
+        if (backgroundGalleryItems[i][0] === id) return backgroundGalleryItems[i][1];
+      }
+      return 'Salotto moderno';
+    }
+    function backgroundGalleryUrl(id){
+      var base = 'backgrounds/';
+      try {
+        if (/\/app\/src\/avatar\//.test(window.location.pathname)) base = '../../public/backgrounds/';
+      } catch (e) {}
+      return base + id + '.webp';
+    }
+    document.querySelectorAll('#backgroundGalleryChoices img[data-gallery-file]').forEach(function(img){
+      img.src = backgroundGalleryUrl(img.dataset.galleryFile.replace(/\.webp$/, ''));
+    });
     // Chiave separata: la scheda Animazioni condivide la chiave generale e
     // riscrivendola senza i nuovi campi cancellerebbe la scelta dello sfondo
     // a ogni riapertura dell'app. Questa chiave locale la conserva.
@@ -1045,23 +1094,32 @@ input[type=range]{width:100%;height:32px}
       var savedBackground = JSON.parse(localStorage.getItem(BG_SELECTION_KEY) || 'null');
       if (savedBackground) {
         if (backgroundPresets.indexOf(savedBackground.backgroundPreset) >= 0) custom.backgroundPreset = savedBackground.backgroundPreset;
-        if (savedBackground.backgroundMode === 'personale' || savedBackground.backgroundMode === 'preset' || savedBackground.backgroundMode === 'stanza') custom.backgroundMode = savedBackground.backgroundMode;
+        if (savedBackground.backgroundMode === 'personale' || savedBackground.backgroundMode === 'preset' || savedBackground.backgroundMode === 'stanza' || savedBackground.backgroundMode === 'galleria') custom.backgroundMode = savedBackground.backgroundMode;
+        if (backgroundGalleryIds.indexOf(savedBackground.backgroundGallery) >= 0) custom.backgroundGallery = savedBackground.backgroundGallery;
         if (savedBackground.backgroundFit === 'cover' || savedBackground.backgroundFit === 'contain') custom.backgroundFit = savedBackground.backgroundFit;
         if (savedBackground.roomLight === 'giorno' || savedBackground.roomLight === 'notte') custom.roomLight = savedBackground.roomLight;
         if (savedBackground.roomVariant === 'azzurra' || savedBackground.roomVariant === 'rosa') custom.roomVariant = savedBackground.roomVariant;
       }
     } catch (e) {}
+    var backgroundSelectionDbTimer = null;
     function persistBackgroundSelection(){
       if (!backgroundSelectionReady) return;
-      try {
-        localStorage.setItem(BG_SELECTION_KEY, JSON.stringify({
-          backgroundPreset: custom.backgroundPreset,
-          backgroundMode: custom.backgroundMode,
-          backgroundFit: custom.backgroundFit,
-          roomLight: custom.roomLight,
-          roomVariant: custom.roomVariant
-        }));
-      } catch (e) {}
+      var selection = {
+        backgroundPreset: custom.backgroundPreset,
+        backgroundMode: custom.backgroundMode,
+        backgroundFit: custom.backgroundFit,
+        backgroundGallery: custom.backgroundGallery,
+        roomLight: custom.roomLight,
+        roomVariant: custom.roomVariant
+      };
+      try { localStorage.setItem(BG_SELECTION_KEY, JSON.stringify(selection)); } catch (e) {}
+      clearTimeout(backgroundSelectionDbTimer);
+      backgroundSelectionDbTimer = setTimeout(function(){
+        if (typeof backgroundDbOp !== 'function' || typeof BG_STORE === 'undefined') return;
+        var row = { id: 'scelta', updated: new Date().toISOString() };
+        Object.keys(selection).forEach(function(k){ row[k] = selection[k]; });
+        backgroundDbOp('readwrite', function(st){ return st.put(row); }).catch(function(){});
+      }, 200);
     }
     var personalBackgroundUrl = '';
     var personalBackgroundMeta = null;
@@ -1071,7 +1129,8 @@ input[type=range]{width:100%;height:32px}
     }
     function normalizeBackground(){
       if (backgroundPresets.indexOf(custom.backgroundPreset) < 0) custom.backgroundPreset = 'azzurro';
-      if (custom.backgroundMode !== 'personale' && custom.backgroundMode !== 'stanza') custom.backgroundMode = 'preset';
+      if (custom.backgroundMode !== 'personale' && custom.backgroundMode !== 'stanza' && custom.backgroundMode !== 'galleria') custom.backgroundMode = 'preset';
+      if (backgroundGalleryIds.indexOf(custom.backgroundGallery) < 0) custom.backgroundGallery = 'salotto-moderno';
       if (custom.backgroundFit !== 'contain') custom.backgroundFit = 'cover';
       if (custom.roomLight !== 'notte') custom.roomLight = 'giorno';
       if (custom.roomVariant !== 'rosa') custom.roomVariant = 'azzurra';
@@ -1097,10 +1156,24 @@ input[type=range]{width:100%;height:32px}
           : '';
       }
       presetEl.className = 'bg-' + custom.backgroundPreset;
-      imageEl.style.backgroundImage = personalBackgroundUrl ? 'url("' + personalBackgroundUrl + '")' : 'none';
-      imageEl.style.backgroundSize = custom.backgroundFit;
+      var showGallery = custom.backgroundMode === 'galleria';
       var showPersonal = custom.backgroundMode === 'personale' && !!personalBackgroundUrl;
-      imageEl.classList.toggle('visible', showPersonal);
+      imageEl.style.backgroundImage = showGallery
+        ? 'url("' + backgroundGalleryUrl(custom.backgroundGallery) + '")'
+        : personalBackgroundUrl ? 'url("' + personalBackgroundUrl + '")' : 'none';
+      imageEl.style.backgroundSize = showGallery ? 'cover' : custom.backgroundFit;
+      imageEl.classList.toggle('visible', showGallery || showPersonal);
+      document.querySelectorAll('#backgroundGalleryChoices button').forEach(function(b){
+        var selected = showGallery && b.dataset.backgroundGallery === custom.backgroundGallery;
+        b.classList.toggle('on', selected);
+        b.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      var originalBtn = document.getElementById('originalBackgroundBtn');
+      if (originalBtn) {
+        var isOriginal = custom.backgroundMode === 'preset' && custom.backgroundPreset === 'azzurro';
+        originalBtn.classList.toggle('on', isOriginal);
+        originalBtn.setAttribute('aria-pressed', isOriginal ? 'true' : 'false');
+      }
       document.querySelectorAll('#backgroundChoices button').forEach(function(b){
         b.classList.toggle('on', custom.backgroundMode === 'preset' && b.dataset.background === custom.backgroundPreset);
         b.setAttribute('aria-pressed', custom.backgroundMode === 'preset' && b.dataset.background === custom.backgroundPreset ? 'true' : 'false');
@@ -1297,6 +1370,22 @@ input[type=range]{width:100%;height:32px}
         setStatus('✓ Arredo stanza applicato');
       });
     });
+    document.querySelectorAll('#backgroundGalleryChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundGallery = b.dataset.backgroundGallery;
+        custom.backgroundMode = 'galleria';
+        applyBackground(); saveNow(false);
+        backgroundStatus('✓ Ambiente “' + backgroundGalleryName(custom.backgroundGallery) + '” applicato.');
+        setStatus('✓ Sfondo applicato');
+      });
+    });
+    document.getElementById('originalBackgroundBtn').addEventListener('click', function(){
+      custom.backgroundPreset = 'azzurro';
+      custom.backgroundMode = 'preset';
+      applyBackground(); saveNow(false);
+      backgroundStatus('✓ Sfondo originale ripristinato.');
+      setStatus('✓ Sfondo originale ripristinato');
+    });
     document.querySelectorAll('#backgroundChoices button').forEach(function(b){
       b.addEventListener('click', function(){
         custom.backgroundPreset = b.dataset.background;
@@ -1355,10 +1444,11 @@ input[type=range]{width:100%;height:32px}
       });
     });
     document.getElementById('restoreBackgroundBtn').addEventListener('click', function(){
+      custom.backgroundPreset = 'azzurro';
       custom.backgroundMode = 'preset';
       applyBackground(); saveNow(false);
-      backgroundStatus('✓ Ripristinato lo sfondo predefinito. L’immagine personale resta salvata sul dispositivo finché non la rimuovi.');
-      setStatus('✓ Sfondo predefinito ripristinato');
+      backgroundStatus('✓ Sfondo originale ripristinato. L’immagine personale resta salvata sul dispositivo finché non la rimuovi.');
+      setStatus('✓ Sfondo originale ripristinato');
     });
     document.getElementById('removeBackgroundBtn').addEventListener('click', function(){
       if (!personalBackgroundUrl) { backgroundStatus('Non c’è nessuna immagine personale da rimuovere.'); return; }
@@ -2132,7 +2222,8 @@ input[type=range]{width:100%;height:32px}
           mouthType: ['cuoricino', 'sorrisetto', 'gattino'],
           expression: ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'],
           backgroundPreset: ['azzurro', 'rosa', 'notte', 'verde', 'tramonto'],
-          backgroundMode: ['preset', 'personale', 'stanza'],
+          backgroundMode: ['preset', 'personale', 'stanza', 'galleria'],
+          backgroundGallery: backgroundGalleryIds,
           backgroundFit: ['cover', 'contain'],
           roomLight: ['giorno', 'notte'],
           roomVariant: ['azzurra', 'rosa']
@@ -2380,7 +2471,7 @@ input[type=range]{width:100%;height:32px}
         'Occhi: ' + (custom.roundEyes ? 'tondi' : 'felici'),
         'Maschera: ' + (custom.maskType === 'dolce' ? 'dolce (faccina cartone, occhi stellati ' + (custom.irisColor || '#2563eb') + ', capelli ' + (custom.hairColor || '#241a16') + ', bocca ' + (custom.mouthType || 'sorrisetto') + ')' : custom.maskType === 'viso' ? 'con viso (sopracciglia, naso, bocca)' : 'classica'),
         'Espressione: ' + (custom.expression || 'felice'),
-        'Sfondo: ' + (custom.backgroundMode === 'stanza' ? 'stanza 3D ' + custom.roomVariant + ', luce ' + custom.roomLight : custom.backgroundMode === 'personale' ? 'immagine personale sul dispositivo (' + (custom.backgroundFit === 'contain' ? 'intera' : 'cover') + ')' : custom.backgroundPreset),
+        'Sfondo: ' + (custom.backgroundMode === 'galleria' ? 'galleria — ' + backgroundGalleryName(custom.backgroundGallery) : custom.backgroundMode === 'stanza' ? 'stanza 3D ' + custom.roomVariant + ', luce ' + custom.roomLight : custom.backgroundMode === 'personale' ? 'immagine personale sul dispositivo (' + (custom.backgroundFit === 'contain' ? 'intera' : 'cover') + ')' : custom.backgroundPreset),
         'Grandezza testa: ' + Math.round(custom.headScale * 100) + '%',
         'Grandezza corpo: ' + Math.round(custom.bodyScale * 100) + '%',
         'Lunghezza braccia: ' + Math.round(custom.armLength * 100) + '%',
