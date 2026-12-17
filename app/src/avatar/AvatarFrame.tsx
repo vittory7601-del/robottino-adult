@@ -27,7 +27,14 @@ const EXPRESSIONS: Expression[] = ['felice', 'calmo', 'sorpreso', 'triste', 'asc
 // motion/expression values from the parent app and clicks the sheet's own
 // buttons, so avatar logic is not rewritten. Cross-sheet links are turned
 // into view-switch messages to the parent instead of broken file links.
-const BRIDGE = `<style>#sheetLink{display:none!important}</style><script>
+const BRIDGE = `<style>
+/* Fase 1: only Robottino in the foreground. Title, hint and cross-sheet
+   link never show inside the app; sheet tabs/panels show only when Betty
+   taps Animazioni/Personalizza in the app's discreet bottom bar. */
+#previewName,#hint,#sheetLink{display:none!important}
+body:not(.app-ui) #tabs,body:not(.app-ui) section.panel{display:none!important}
+body:not(.app-ui) #app{bottom:0!important}
+</style><script>
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
   var EXPRESSIONS = ${JSON.stringify(EXPRESSIONS)};
@@ -40,6 +47,21 @@ const BRIDGE = `<style>#sheetLink{display:none!important}</style><script>
       selector = '[data-motion="' + data.value + '"]';
     } else if (data.type === 'expression' && EXPRESSIONS.indexOf(data.value) >= 0) {
       selector = '[data-expression="' + data.value + '"]';
+    }
+    if (data.type === 'ui') {
+      var show = data.value === 'show';
+      document.body.classList.toggle('app-ui', show);
+      if (!show) {
+        document.body.classList.remove('panel-open');
+        document.querySelectorAll('section.panel.open').forEach(function (el) {
+          el.classList.remove('open');
+        });
+        document.querySelectorAll('#tabs button.on').forEach(function (el) {
+          el.classList.remove('on');
+        });
+      }
+      window.dispatchEvent(new Event('resize'));
+      return;
     }
     if (selector) {
       var btn = document.querySelector(selector);
@@ -67,10 +89,12 @@ function withBridge(html: string): string {
 interface Props {
   view: AvatarView;
   onViewChange: (view: AvatarView) => void;
+  /** Show the sheet's own tabs/panels (only after Betty taps a control). */
+  showSheetControls: boolean;
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, onViewChange },
+  { view, onViewChange, showSheetControls },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -98,6 +122,15 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       ),
   }));
 
+  const sendUi = () => {
+    iframeRef.current?.contentWindow?.postMessage(
+      { source: 'robottino-app', type: 'ui', value: showSheetControls ? 'show' : 'hide' },
+      window.location.origin,
+    );
+  };
+
+  useEffect(sendUi, [showSheetControls, srcDoc]);
+
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
@@ -118,6 +151,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       className="avatar-frame"
       title={view === 'animazioni' ? 'Robottino — animazioni' : 'Robottino — personalizzazione'}
       srcDoc={srcDoc}
+      onLoad={sendUi}
     />
   );
 });
