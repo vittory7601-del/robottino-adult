@@ -1,4 +1,4 @@
-# Integrazione avatar e assistente — stato Fase 4
+# Integrazione avatar e assistente — stato Fase 5
 
 Aggiornato il 17 dicembre 2026. Questo documento sostituisce la descrizione
 Fase 1: chat, voce e memoria non sono più segnaposti.
@@ -114,9 +114,13 @@ app e 12 sfondi WebP. Le schede sono lazy e caricate una alla volta, ma il
 primo caricamento e il cambio vista possono essere lenti su telefoni deboli o
 rete lenta. Vite segnala chunk oltre 500 kB: warning noto, non errore.
 
-Offline solo parziale: nessun service worker/manifest PWA. Asset e logica
-sono locali, ma ricaricare senza rete non è garantito finché una fase PWA
-separata non aggiunge cache e test di aggiornamento.
+Fase 5 aggiunge manifest PWA italiano, icone e service worker generato con
+precache versionato (app shell, schede, icone, pagina offline e 12 sfondi).
+Registrazione solo produzione/HTTPS e scope relativo per GitHub Pages.
+Navigazioni network-first con fallback cache/offline, asset hashati
+cache-first, altri file stale-while-revalidate e aggiornamento attivato
+dall'utente. Installazione/apertura offline reali sul telefono restano
+pending; riconoscimento vocale può richiedere Internet.
 
 ## Branch, PR e cancelli
 
@@ -125,8 +129,8 @@ separata non aggiunge cache e test di aggiornamento.
 - `fase-3-personalizzazione`: PR #2 aperta, non mergiata.
 - `integrazione-fase2-3`: PR #3 aperta, non mergiata.
 - `fase-4-assistente`: PR #4 aperta, non mergiata.
-- La copia locale di chiusura Fase 4 deriva dalla 4.3 e aggiunge
-  documentazione/checklist/audit e correzioni minime di accessibilità.
+- La copia locale Fase 5 deriva dalla chiusura Fase 4 e aggiunge PWA
+  offline/installabile, documentazione e test dedicati.
   Pubblicazione e merge restano decisioni esplicite di Betty; non dichiarare
   online ciò che è solo locale.
 
