@@ -9,7 +9,7 @@ body {
   overflow: hidden;
 }
 
-/* Layout rule (Fase 1): Robottino stays large in the foreground. The stage
+/* Layout rule (Fase 3): Robottino stays large in the foreground. The stage
    keeps the full height above the bottom bar; in portrait the discreet
    panel sits in the empty lower area and the character rises at the same
    size (AvatarFrame bridge), instead of the stage shrinking. */
@@ -42,7 +42,7 @@ body {
   position: absolute;
   left: 8px;
   right: 8px;
-  bottom: calc(52px + env(safe-area-inset-bottom));
+  bottom: calc(60px + env(safe-area-inset-bottom));
   z-index: 5;
   max-height: 24dvh;
   overflow-y: auto;
@@ -70,9 +70,9 @@ body {
    so they never cover the character. */
 .bottom-bar {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   justify-content: center;
-  padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   background: rgba(10, 25, 60, 0.35);
   backdrop-filter: blur(8px);
 }
@@ -108,16 +108,18 @@ button.on { background: #fff; color: #1447c8; font-weight: 600; }
    avatar stage (and character) as much height as possible. View-switch
    stays in its own grid row, never overlaying the sheet title. */
 @media (orientation: landscape) and (max-height: 540px) {
-  .bottom-bar { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); gap: 6px; }
-  .panel { max-height: 32dvh; padding: 6px 8px; bottom: calc(48px + env(safe-area-inset-bottom)); }
+  .bottom-bar { padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 4px; }
+  .panel { max-height: 32dvh; padding: 6px 8px; bottom: calc(56px + env(safe-area-inset-bottom)); }
   button { padding: 6px 12px; font-size: 0.92rem; }
   .chat-input-row input { padding: 6px 12px; }
 }
 
 .bottom-bar button {
-  flex: 0 1 auto;
-  padding: 6px 12px;
-  font-size: 0.85rem;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 4px;
+  font-size: 0.8rem;
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.10);
   border-color: rgba(255, 255, 255, 0.30);

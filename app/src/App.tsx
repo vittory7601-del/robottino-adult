@@ -45,20 +45,19 @@ export default function App() {
     setPanel((current) => (current === next ? null : next));
   };
 
-  // Fase 1 default: ONLY Robottino, large and centred. Sheet tabs appear
-  // only when Betty taps Animazioni; tapping again hides them.
-  // Personalisation is postponed to Fase 3: its button is hidden and
-  // opening its sheet is disabled, but its file stays in the repository.
+  // Fase 3.1 default: ONLY Robottino, large and centred. Sheet tabs appear
+  // only when Betty taps Animazioni or Personalizza; tapping the active
+  // sheet button again hides its controls without covering the character.
   const toggleSheet = (next: AvatarView) => {
-    if (next === 'personalizzazione') return;
     setPanel(null);
     setView(next);
     setSheetUi((current) => (current === next ? null : next));
   };
 
   const handleViewChange = (next: AvatarView) => {
-    if (next === 'personalizzazione') return;
+    setPanel(null);
     setView(next);
+    setSheetUi(next);
   };
 
   const sendChat = () => {
@@ -66,7 +65,7 @@ export default function App() {
     if (!text) return;
     setMessages((prev) => [...prev, text]);
     setChatText('');
-    // Phase 1 placeholder: react with listening/speaking expressions only.
+    // Chat placeholder, unchanged in Fase 3.1: react with expressions only.
     // Real assistant replies come in a later phase; no paid services.
     avatarRef.current?.sendExpression('parla');
     window.setTimeout(() => avatarRef.current?.sendExpression('felice'), 1600);
@@ -146,6 +145,13 @@ export default function App() {
           onClick={() => toggleSheet('animazioni')}
         >
           Animazioni
+        </button>
+        <button
+          type="button"
+          className={sheetUi === 'personalizzazione' ? 'on' : ''}
+          onClick={() => toggleSheet('personalizzazione')}
+        >
+          Personalizza
         </button>
         <button
           type="button"
