@@ -1,7 +1,8 @@
 # Robottino Adult
 
 Assistente personale con avatar 3D animato, personalizzazione, chat locale,
-voce del browser, memoria controllabile e organizzatore locale sul dispositivo.
+voce del browser, memoria controllabile, organizzatore, personalità,
+benessere e giochi locali sul dispositivo.
 
 Progetto ricreato il 17 dicembre 2026 dopo la cancellazione del repository
 precedente decisa da Betty. Regole stabili: spesa zero, nessuna API key,
@@ -19,11 +20,12 @@ autorizzazione esplicita di Betty.
 | Integrazione 2+3 | Branch `integrazione-fase2-3`, PR #3 aperta | Pose Fase 2 anche in Personalizza/stanza, senza perdere Fase 3. |
 | 4 — Assistente | Branch `fase-4-assistente`, PR #4 aperta | Chat locale e comandi, voce italiana del browser, memoria locale controllabile. |
 | 5 — Offline/installabile | Branch `fase-5-offline`, PR #5 aperta | Manifest PWA italiano, icone, service worker versionato, installazione e fallback offline. |
-| 6 — Assistente utile | Copia locale da Fase 5, non ancora pubblicata | Promemoria, note, liste/compiti/spesa, timer, notifiche con permesso, calcoli/conversioni/date/spiegazioni locali oneste. |
+| 6 — Assistente utile | Branch `fase-6-assistente`, PR #6 aperta | Promemoria, note, liste/compiti/spesa, timer, notifiche con permesso, calcoli/conversioni/date/spiegazioni locali oneste. |
+| 7 — Personalità e benessere | Copia locale da Fase 6, non ancora pubblicata | Tono/battute regolabili, saluto per ora/nome, routine mattina/sera con serie giorni, promemoria acqua/movimento opt-in, respirazione/pausa occhi/stretching, diario umore facoltativo, giochi locali con punteggi. |
 
-`main` resta alla Fase 1 (`732e3ca`). Le PR #2, #3, #4 e #5 sono aperte e non
-mergiate: la decisione finale di pubblicazione/merge è esclusivamente di
-Betty. Questa copia locale Fase 6 deriva da Fase 5; eventuale pubblicazione
+`main` resta alla Fase 1 (`732e3ca`). Le PR #2, #3, #4, #5 e #6 sono aperte e
+non mergiate: la decisione finale di pubblicazione/merge è esclusivamente di
+Betty. Questa copia locale Fase 7 deriva da Fase 6; eventuale pubblicazione
 su branch va verificata separatamente prima di dichiararla online.
 Installazione, apertura offline e notifiche reali sul telefono sono pending.
 
@@ -69,6 +71,18 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   conversioni, giorni tra date, spiegazioni base e suggerimenti da
   organizzatore/memoria; nessun finto LLM o Internet. Dettagli in
   `docs/FASE-6-ASSISTENTE.md`.
+- **Personalità e benessere (Fase 7):** pulsante **Benessere** con tono
+  Dolce/Allegro/Calmo/Professionale, quantità battute, saluto in base a
+  ora/nome/routine/agenda, risposte variate e contesto ultimo argomento
+  (“e poi?”). Routine mattina/sera personalizzabili con checklist
+  giornaliera che si azzera al cambio data e serie di giorni;
+  promemoria acqua/movimento solo opt-in, integrati in Organizza.
+  Respirazione guidata visiva con voce opzionale e stop, pausa occhi
+  20 secondi, mini stretching dolce con avviso non medico, diario umore
+  locale facoltativo cancellabile/esportabile. Giochi locali: indovina
+  numero, quiz cultura generale italiano, parola misteriosa, storie e
+  barzellette originali, punteggi locali; comandi testo/voce. Dettagli in
+  `docs/FASE-7-PERSONALITA-BENESSERE.md`.
 
 ## Privacy e dati locali
 
@@ -82,6 +96,13 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 - L'organizzatore usa IndexedDB separato `robottino-adult-organizzatore`
   (`elementi`, `impostazioni`) con fallback locale dichiarato; massimo 200
   elementi. Cancellarlo non tocca memoria, personalizzazione o sfondi.
+- Personalità/benessere usa IndexedDB separato
+  `robottino-adult-benessere` con fallback locale dichiarato: tono/battute,
+  routine/checklist/serie, diario umore (massimo 365 registrazioni) e
+  punteggi. Export/import JSON validato; cancellazione diario o dati
+  Benessere separata e non tocca memoria, Organizza o personalizzazione
+  (i promemoria acqua/movimento opt-in in Organizza vengono rimossi).
+  Il diario è facoltativo e non è una valutazione medica.
 - Cronologia: massimo 100 messaggi, solo se attivata. Ricordi: massimo 50,
   solo dopo conferma. Messaggi/ricordi sensibili evidenti non vengono
   salvati; il filtro è una rete di sicurezza, non una garanzia assoluta:
@@ -118,7 +139,7 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 ## Come provare
 
 1. Aprire il link fresco dell'anteprima sul telefono.
-2. Verificare apertura: solo Robottino grande e quattro pulsanti in basso.
+2. Verificare apertura: solo Robottino grande e pulsanti discreti in basso.
 3. **Movimenti:** Saluta, Balla, Salta, Abbraccio.
 4. **Personalizza:** colore/maschera/accessorio; Sfondo → Spiaggia,
    Biblioteca, Stanza 3D Giorno/Notte; Sfondo originale; Fumetto; Salva una
@@ -137,7 +158,12 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
    completarli e cancellarli con conferma; in Chat provare
    `Ricordami domani alle 9…`, `Cosa devo fare oggi?`, `Timer 1 minuto`,
    un calcolo e una conversione. Vedi `docs/FASE-6-ASSISTENTE.md`.
-10. Compilare checklist con OK / NO / NON TESTATO.
+10. **Benessere:** cambiare tono/battute, spuntare la routine, provare
+    respirazione con stop, pausa occhi, stretching, diario umore e i tre
+    giochi; in Chat provare `Tono allegro`, `Routine mattina`,
+    `Respira con me`, `Quiz`, `Indovina numero`, `Parola misteriosa`.
+    Vedi `docs/FASE-7-PERSONALITA-BENESSERE.md`.
+11. Compilare checklist con OK / NO / NON TESTATO.
 
 ## Sviluppo
 
@@ -160,6 +186,7 @@ Struttura principale:
 - `scripts/generate-service-worker.mjs` — precache/versionamento cache.
 - `docs/FASE-5-OFFLINE.md` — strategia offline, privacy e prova telefono.
 - `docs/FASE-6-ASSISTENTE.md` — organizzatore, notifiche, privacy e limiti.
+- `docs/FASE-7-PERSONALITA-BENESSERE.md` — personalità, routine, benessere, giochi e limiti.
 - `docs/AVATAR-INTEGRATION.md` — integrazione avatar/ponte/privacy.
 - `docs/FASE-4-CHECKLIST.md` — accettazione Betty Fase 1–4.
 
