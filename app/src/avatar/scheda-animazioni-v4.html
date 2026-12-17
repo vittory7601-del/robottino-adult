@@ -1415,37 +1415,44 @@ input[type=range]{width:100%;height:32px}
       p.rightElbowX = -0.10 + breath * 0.020;
 
       if (name === 'wave') {
-        // Ciclo di 3,4 s: alza il braccio con easing, saluta con
-        // l'avambraccio, poi abbassa e riposa un attimo.
+        // Ciclo di 3,4 s in tre tempi morbidi: prima il gomito si
+        // piega e porta la mano in avanti, poi la spalla alza il
+        // braccio e infine l'avambraccio si assesta verso l'alto.
+        // Questo percorso evita che la mano esca lateralmente dal
+        // quadro o attraversi testa e corpo. Nella posa di saluto
+        // il gomito resta fuori dalla sagoma, l'avambraccio e'
+        // visibile in diagonale e la mano resta dentro l'inquadratura,
+        // davanti e sotto l'angolo della testa, senza toccarla.
+        // L'oscillazione e' piccola e continua; il ritorno ripercorre
+        // gli stessi tempi al contrario, senza scatti.
         var t = phase % 3.4;
-        var raise = segment(t, 0.05, 0.65) * (1 - segment(t, 2.45, 3.05));
-        var waveAmp = segment(t, 0.55, 0.85) * (1 - segment(t, 2.25, 2.55));
-        var waveSwing = Math.sin((t - 0.65) * 7.4) * 0.20 * waveAmp;
-        // v45: nel saluto la mano NON deve toccare la testa (Betty).
-        // La testa e' grande (semilarghezza 0,815) e la spalla sta
-        // dentro la sua sagoma: con l'avambraccio verticale la mano
-        // entrava nella testa. Ora il braccio si alza piu' esterno,
-        // di lato, e l'avambraccio oscilla sul piano frontale ben
-        // fuori dalla sagoma (centro mano x circa 1,03-1,07, distanza
-        // minima mano/avambraccio dalla testa oltre 0,08 anche
-        // all'estremo interno dell'oscillazione). Profondita' (z)
-        // costante: niente sbattimento avanti/indietro. La rotazione
-        // Y del gomito e' fissa e presenta il palmo in avanti, col
-        // pollice visibile; non partecipa all'oscillazione. Testa
-        // inclinata appena, per non avvicinarla alla mano.
-        p.rightArmZ = mix(p.rightArmZ, 1.35, raise);
-        p.rightArmX = mix(p.rightArmX, 0, raise);
-        p.rightArmY = 0;
-        p.rightElbowX = mix(p.rightElbowX, 0, raise);
-        p.rightElbowY = 1.35 * raise;
-        p.rightElbowZ = 0.30 * raise + waveSwing;
-        p.leftArmZ = mix(p.leftArmZ, -0.16, raise);
-        p.leftElbowX = mix(p.leftElbowX, -0.22, raise);
-        p.headRoll += -0.030 * raise;
-        p.headYaw += 0.03 * raise;
-        p.headPitch += -0.035 * raise;
-        p.torsoRoll += -0.020 * raise;
-        p.rootY += 0.012 * raise;
+        var prep = segment(t, 0.05, 0.45) *
+          (1 - segment(t, 2.60, 3.10));
+        var lift = segment(t, 0.38, 0.82) *
+          (1 - segment(t, 2.35, 2.80));
+        var settle = segment(t, 0.72, 1.05) *
+          (1 - segment(t, 2.25, 2.65));
+        var waveAmp = segment(t, 0.85, 1.10) *
+          (1 - segment(t, 2.15, 2.40));
+        var waveSwing = Math.sin((t - 0.90) * 7.0) * waveAmp;
+        p.rightArmX = mix(mix(mix(p.rightArmX, -0.35, prep),
+          0.15, lift), 0.65, settle);
+        p.rightArmY = mix(mix(mix(0, -0.85, prep),
+          -1.05, lift), -0.74, settle);
+        p.rightArmZ = mix(mix(mix(p.rightArmZ, 0.35, prep),
+          1.35, lift), 2.34, settle) + 0.05 * waveSwing;
+        p.rightElbowX = mix(mix(mix(p.rightElbowX, -0.70, prep),
+          -0.40, lift), -0.09, settle) - 0.06 * waveSwing;
+        p.rightElbowY = -0.31 * settle;
+        p.rightElbowZ = mix(mix(mix(0, 0.90, prep),
+          1.00, lift), 0.91, settle) + 0.14 * waveSwing;
+        p.leftArmZ = mix(p.leftArmZ, -0.16, settle);
+        p.leftElbowX = mix(p.leftElbowX, -0.22, settle);
+        p.headRoll += -0.030 * settle;
+        p.headYaw += 0.03 * settle;
+        p.headPitch += -0.035 * settle;
+        p.torsoRoll += -0.020 * settle;
+        p.rootY += 0.012 * settle;
       } else if (name === 'walking') {
         // Passo tranquillo: gambe alternate, braccia in controfase,
         // ginocchia che si piegano mentre la gamba avanza, piccolo
@@ -1611,20 +1618,36 @@ input[type=range]{width:100%;height:32px}
         p.leftKneeX = 0.08 * up;
         p.rightKneeX = 0.08 * up;
       } else if (name === 'hug') {
-        // Abbraccio in 3,8 s: braccia aperte in avanti, poi si
-        // chiudono stringendo, testa inclinata, breve pausa e
-        // rilascio dolce.
+        // Abbraccio in 3,8 s: le braccia si aprono in avanti con i
+        // gomiti gia' piegati, poi gli avambracci girano intorno ai
+        // fianchi e le mani si appoggiano ai fianchi, con i
+        // pollici rivolti verso il corpo e i palmi non rivolti a chi
+        // guarda. I gomiti restano all'esterno del torso; nessuna
+        // parte del braccio lo attraversa. Il gomito anticipa
+        // leggermente la spalla nella chiusura, cosi' il percorso
+        // resta intorno al corpo invece di tagliarlo. Breve tenuta,
+        // poi rilascio dolce ripercorrendo il movimento.
         var ht = phase % 3.8;
-        var open = segment(ht, 0.10, 0.85) * (1 - segment(ht, 3.05, 3.65));
-        var close = segment(ht, 1.15, 1.85) * (1 - segment(ht, 2.75, 3.35));
-        p.leftArmX = mix(p.leftArmX, mix(-0.72, -1.22, close), open);
-        p.rightArmX = mix(p.rightArmX, mix(-0.72, -1.22, close), open);
-        p.leftArmZ = mix(p.leftArmZ, mix(-1.12, -0.24, close), open);
-        p.rightArmZ = mix(p.rightArmZ, mix(1.12, 0.24, close), open);
-        p.leftArmY = 0.28 * close;
-        p.rightArmY = -0.28 * close;
-        p.leftElbowX = mix(p.leftElbowX, mix(-0.18, -0.58, close), open);
-        p.rightElbowX = mix(p.rightElbowX, mix(-0.18, -0.58, close), open);
+        var open = segment(ht, 0.10, 0.75) *
+          (1 - segment(ht, 3.05, 3.65));
+        var close = segment(ht, 1.20, 2.00) *
+          (1 - segment(ht, 2.75, 3.35));
+        var elbowClose = segment(ht, 1.00, 1.55) *
+          (1 - segment(ht, 2.90, 3.50));
+        p.leftArmX = mix(mix(p.leftArmX, -0.45, open), -0.20, close);
+        p.rightArmX = mix(mix(p.rightArmX, -0.45, open), -0.20, close);
+        p.leftArmY = mix(mix(0, 0.85, open), 0.65, close);
+        p.rightArmY = mix(mix(0, -0.85, open), -0.65, close);
+        p.leftArmZ = mix(mix(p.leftArmZ, -0.42, open), -0.73, close);
+        p.rightArmZ = mix(mix(p.rightArmZ, 0.42, open), 0.73, close);
+        p.leftElbowX = mix(mix(p.leftElbowX, -0.65, open),
+          0.82, elbowClose);
+        p.rightElbowX = mix(mix(p.rightElbowX, -0.65, open),
+          0.82, elbowClose);
+        p.leftElbowY = -0.66 * elbowClose;
+        p.rightElbowY = 0.66 * elbowClose;
+        p.leftElbowZ = mix(mix(0, -0.85, open), 0.94, elbowClose);
+        p.rightElbowZ = mix(mix(0, 0.85, open), -0.94, elbowClose);
         p.headRoll += 0.11 * close;
         p.headPitch += 0.06 * close;
         p.torsoPitch = mix(p.torsoPitch, 0.09, close);
