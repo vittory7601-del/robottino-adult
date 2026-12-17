@@ -1,0 +1,666 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  analyzePixels,
+  barcodeDetectorConstructor,
+  cameraErrorMessage,
+  describeAnalysis,
+  detectCodes,
+  type DetectedCode,
+  type ImageAnalysis,
+} from './vision';
+
+export type CameraAvatarCue = 'look' | 'happy' | 'calm' | 'surprise';
+
+interface SessionPhoto {
+  url: string;
+  width: number;
+  height: number;
+  source: 'fotocamera' | 'immagine locale';
+  name: string;
+}
+
+interface Props {
+  active: boolean;
+  deleteNonce: number;
+  onPhotoPresence: (present: boolean) => void;
+  onAvatarCue: (cue: CameraAvatarCue, comic?: string) => void;
+}
+
+type CropMode = 'nessuno' | 'quadrato' | '16:9';
+
+const AUTO_STOP_MS = 120_000;
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Immagine non leggibile.'));
+    image.src = url;
+  });
+}
+
+export default function CameraPanel({
+  active, deleteNonce, onPhotoPresence, onAvatarCue,
+}: Props) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const autoStopRef = useRef<number | null>(null);
+  const photoRef = useRef<SessionPhoto | null>(null);
+  const [cameraOn, setCameraOn] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [facing, setFacing] = useState<'environment' | 'user'>('environment');
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [mirrorPreview, setMirrorPreview] = useState(false);
+  const [photo, setPhoto] = useState<SessionPhoto | null>(null);
+  const [analysis, setAnalysis] = useState<ImageAnalysis | null>(null);
+  const [codes, setCodes] = useState<DetectedCode[] | null>(null);
+  const [status, setStatus] = useState(
+    'Fotocamera spenta. Si accende solo se tocchi “Attiva fotocamera”. La foto resta solo nella memoria di questa sessione.',
+  );
+  const [rotation, setRotation] = useState(0);
+  const [mirrorPhoto, setMirrorPhoto] = useState(false);
+  const [crop, setCrop] = useState<CropMode>('nessuno');
+  const [brightness, setBrightness] = useState(100);
+  const [contrast, setContrast] = useState(100);
+  const [saturation, setSaturation] = useState(100);
+  const [grayscale, setGrayscale] = useState(false);
+  const barcodeSupported = Boolean(barcodeDetectorConstructor());
+
+  const stopCamera = useCallback((message?: string) => {
+    if (autoStopRef.current) {
+      window.clearTimeout(autoStopRef.current);
+      autoStopRef.current = null;
+    }
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOn(false);
+    setStarting(false);
+    setTorchOn(false);
+    setTorchSupported(false);
+    if (message) setStatus(message);
+  }, []);
+
+  const deletePhoto = useCallback((announce = true) => {
+    if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
+    photoRef.current = null;
+    setPhoto(null);
+    setAnalysis(null);
+    setCodes(null);
+    setRotation(0);
+    setMirrorPhoto(false);
+    setCrop('nessuno');
+    setBrightness(100);
+    setContrast(100);
+    setSaturation(100);
+    setGrayscale(false);
+    const canvas = canvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+    onPhotoPresence(false);
+    if (announce) {
+      setStatus('Foto cancellata dalla memoria della sessione. Non era stata salvata né caricata.');
+      onAvatarCue('calm', 'Foto cancellata. Non ho salvato nulla.');
+    }
+  }, [onAvatarCue, onPhotoPresence]);
+
+  // Closing the panel (or hiding the page) always stops the camera.
+  useEffect(() => {
+    if (!active && streamRef.current) {
+      stopCamera('Fotocamera spenta perché hai chiuso il pannello.');
+    }
+  }, [active, stopCamera]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden && streamRef.current) {
+        stopCamera('Fotocamera spenta automaticamente perché la pagina non è più visibile.');
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [stopCamera]);
+
+  useEffect(() => () => {
+    stopCamera();
+    if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
+  }, [stopCamera]);
+
+  const deleteNonceSeen = useRef(deleteNonce);
+  useEffect(() => {
+    if (deleteNonce !== deleteNonceSeen.current) {
+      deleteNonceSeen.current = deleteNonce;
+      if (photoRef.current) deletePhoto();
+      else setStatus('Non c’è nessuna foto in memoria da cancellare.');
+    }
+  }, [deleteNonce, deletePhoto]);
+
+  const drawEdited = useCallback(async () => {
+    const current = photoRef.current;
+    const canvas = canvasRef.current;
+    if (!current || !canvas) return null;
+    const image = await loadImage(current.url);
+    const rotated = rotation % 180 !== 0;
+    let sourceW = image.naturalWidth;
+    let sourceH = image.naturalHeight;
+    let sourceX = 0;
+    let sourceY = 0;
+    if (crop === 'quadrato') {
+      const side = Math.min(sourceW, sourceH);
+      sourceX = (sourceW - side) / 2;
+      sourceY = (sourceH - side) / 2;
+      sourceW = side;
+      sourceH = side;
+    } else if (crop === '16:9') {
+      const target = 16 / 9;
+      if (sourceW / sourceH > target) {
+        const width = sourceH * target;
+        sourceX = (sourceW - width) / 2;
+        sourceW = width;
+      } else {
+        const height = sourceW / target;
+        sourceY = (sourceH - height) / 2;
+        sourceH = height;
+      }
+    }
+    const maxSide = 1920;
+    const scale = Math.min(1, maxSide / Math.max(sourceW, sourceH));
+    const drawW = Math.max(1, Math.round(sourceW * scale));
+    const drawH = Math.max(1, Math.round(sourceH * scale));
+    canvas.width = rotated ? drawH : drawW;
+    canvas.height = rotated ? drawW : drawH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas non disponibile.');
+    ctx.save();
+    ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) `
+      + `saturate(${grayscale ? 0 : saturation}%) grayscale(${grayscale ? 100 : 0}%)`;
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.scale(mirrorPhoto ? -1 : 1, 1);
+    ctx.drawImage(
+      image,
+      sourceX, sourceY, sourceW, sourceH,
+      -drawW / 2, -drawH / 2, drawW, drawH,
+    );
+    ctx.restore();
+    return canvas;
+  }, [brightness, contrast, crop, grayscale, mirrorPhoto, rotation, saturation]);
+
+  useEffect(() => {
+    if (photo) {
+      drawEdited().catch(() => setStatus('Non riesco a mostrare la versione modificata della foto.'));
+    }
+  }, [drawEdited, photo]);
+
+  const analyzeCanvas = useCallback(async (announce = true) => {
+    const canvas = await drawEdited();
+    if (!canvas) {
+      setStatus('Prima scatta una foto o scegli un’immagine locale.');
+      return;
+    }
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('Canvas non disponibile.');
+    // Analyze a bounded copy; dimensions reported are the edited canvas size.
+    const sample = document.createElement('canvas');
+    const scale = Math.min(1, 640 / Math.max(canvas.width, canvas.height));
+    sample.width = Math.max(1, Math.round(canvas.width * scale));
+    sample.height = Math.max(1, Math.round(canvas.height * scale));
+    const sampleCtx = sample.getContext('2d', { willReadFrequently: true });
+    if (!sampleCtx) throw new Error('Canvas non disponibile.');
+    sampleCtx.drawImage(canvas, 0, 0, sample.width, sample.height);
+    const pixels = sampleCtx.getImageData(0, 0, sample.width, sample.height);
+    const result = analyzePixels(pixels.data, canvas.width, canvas.height);
+    setAnalysis(result);
+    if (announce) {
+      setStatus('Analisi locale completata sul dispositivo. Nessuna descrizione inventata.');
+      onAvatarCue('look', describeAnalysis(result));
+    }
+  }, [drawEdited, onAvatarCue]);
+
+  const acceptPhoto = useCallback(async (
+    blob: Blob,
+    source: SessionPhoto['source'],
+    name: string,
+  ) => {
+    if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
+    const url = URL.createObjectURL(blob);
+    const image = await loadImage(url);
+    const next: SessionPhoto = {
+      url,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      source,
+      name,
+    };
+    photoRef.current = next;
+    setPhoto(next);
+    setCodes(null);
+    setRotation(0);
+    setMirrorPhoto(false);
+    setCrop('nessuno');
+    setBrightness(100);
+    setContrast(100);
+    setSaturation(100);
+    setGrayscale(false);
+    onPhotoPresence(true);
+    setStatus(source === 'fotocamera'
+      ? 'Foto scattata e fotocamera spenta. È solo nella memoria di questa sessione: non è salvata né caricata.'
+      : 'Immagine locale aperta solo in memoria di sessione: non è copiata in archivio né caricata.');
+    onAvatarCue('surprise', 'Foto in memoria di sessione. Posso analizzare luce e colori, senza riconoscere persone o oggetti.');
+    window.setTimeout(() => {
+      analyzeCanvas(false).catch(() => undefined);
+    }, 80);
+  }, [analyzeCanvas, onAvatarCue, onPhotoPresence]);
+
+  const startCamera = async (nextFacing = facing) => {
+    if (starting) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus('Questo browser non espone la fotocamera alla pagina. Puoi scegliere un’immagine locale.');
+      onAvatarCue('calm', 'Fotocamera non disponibile qui. Puoi scegliere un’immagine locale.');
+      return;
+    }
+    stopCamera();
+    setStarting(true);
+    setStatus('Chiedo il permesso fotocamera al browser…');
+    try {
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: nextFacing },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+        });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'OverconstrainedError') {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+        } else throw error;
+      }
+      streamRef.current = stream;
+      const video = videoRef.current;
+      if (!video) throw new Error('Anteprima non disponibile.');
+      video.srcObject = stream;
+      await video.play();
+      const track = stream.getVideoTracks()[0];
+      const capabilities = track?.getCapabilities?.() as MediaTrackCapabilities & {
+        torch?: boolean;
+      } | undefined;
+      setTorchSupported(Boolean(capabilities?.torch));
+      setTorchOn(false);
+      setFacing(nextFacing);
+      setMirrorPreview(nextFacing === 'user');
+      setCameraOn(true);
+      setStatus('Fotocamera attiva. Indicatore acceso: si spegne dopo lo scatto, chiudendo il pannello o dopo 2 minuti.');
+      onAvatarCue('look', 'Fotocamera attiva solo per l’anteprima. Tocca Scatta quando sei pronta.');
+      autoStopRef.current = window.setTimeout(() => {
+        stopCamera('Fotocamera spenta automaticamente dopo 2 minuti.');
+        onAvatarCue('calm', 'Ho spento la fotocamera per privacy.');
+      }, AUTO_STOP_MS);
+      track?.addEventListener('ended', () => {
+        if (streamRef.current === stream) {
+          stopCamera('Fotocamera terminata dal sistema o permesso revocato.');
+        }
+      });
+    } catch (error) {
+      stopCamera(cameraErrorMessage(error));
+      onAvatarCue('calm', cameraErrorMessage(error));
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const capture = async () => {
+    const video = videoRef.current;
+    if (!cameraOn || !video || !video.videoWidth || !video.videoHeight) {
+      setStatus('Prima attiva la fotocamera con il pulsante, poi tocca Scatta.');
+      return;
+    }
+    const sourceW = video.videoWidth / zoom;
+    const sourceH = video.videoHeight / zoom;
+    const sourceX = (video.videoWidth - sourceW) / 2;
+    const sourceY = (video.videoHeight - sourceH) / 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(sourceW);
+    canvas.height = Math.round(sourceH);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      setStatus('Canvas non disponibile: non riesco a scattare.');
+      return;
+    }
+    if (mirrorPreview) {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, sourceX, sourceY, sourceW, sourceH, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, 'image/jpeg', 0.92);
+    });
+    stopCamera();
+    if (!blob) {
+      setStatus('Scatto non riuscito. La fotocamera è comunque spenta.');
+      return;
+    }
+    await acceptPhoto(blob, 'fotocamera', 'foto-robottino.jpg');
+  };
+
+  const chooseFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setStatus('Scegli un file immagine.');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setStatus('Immagine troppo grande: massimo 20 MB per restare leggeri sul telefono.');
+      return;
+    }
+    stopCamera();
+    try {
+      await acceptPhoto(file, 'immagine locale', file.name || 'immagine-locale');
+    } catch {
+      setStatus('Non riesco a leggere questa immagine locale.');
+    }
+  };
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || !torchSupported) return;
+    try {
+      const next = !torchOn;
+      await track.applyConstraints({
+        advanced: [{ torch: next } as MediaTrackConstraintSet & { torch: boolean }],
+      });
+      setTorchOn(next);
+      setStatus(next ? 'Torcia accesa.' : 'Torcia spenta.');
+    } catch {
+      setTorchSupported(false);
+      setStatus('La torcia non è controllabile su questo dispositivo/browser.');
+    }
+  };
+
+  const scanCodes = async () => {
+    try {
+      let source: CanvasImageSource | null = null;
+      if (cameraOn && videoRef.current?.videoWidth) {
+        source = videoRef.current;
+      } else if (photoRef.current) {
+        source = await drawEdited();
+      }
+      if (!source) {
+        setStatus('Attiva la fotocamera oppure apri una foto, poi tocca “Leggi QR/codici”.');
+        return;
+      }
+      const found = await detectCodes(source);
+      setCodes(found);
+      setStatus(found.length
+        ? `Codici letti localmente: ${found.length}. Controlla il contenuto prima di aprirlo o usarlo.`
+        : 'Nessun QR/codice leggibile in questa immagine.');
+      onAvatarCue(found.length ? 'surprise' : 'look',
+        found.length ? `Ho letto ${found.length} codic${found.length === 1 ? 'e' : 'i'} sul dispositivo.` : 'Nessun codice leggibile qui.');
+    } catch (error) {
+      setCodes(null);
+      setStatus(error instanceof Error ? error.message : 'Lettura codici non riuscita.');
+      onAvatarCue('calm', 'Lettura codici non disponibile in questo browser.');
+    }
+  };
+
+  const downloadEdited = async () => {
+    const canvas = await drawEdited();
+    if (!canvas || !photoRef.current) {
+      setStatus('Nessuna foto da salvare.');
+      return;
+    }
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, 'image/png');
+    });
+    if (!blob) {
+      setStatus('Non riesco a preparare la copia da salvare.');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'robottino-foto-modificata.png';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus('Copia modificata salvata solo perché hai toccato “Salva copia”. L’originale resta in memoria di sessione.');
+    onAvatarCue('happy', 'Copia salvata su tua richiesta.');
+  };
+
+  const resetEdits = () => {
+    setRotation(0);
+    setMirrorPhoto(false);
+    setCrop('nessuno');
+    setBrightness(100);
+    setContrast(100);
+    setSaturation(100);
+    setGrayscale(false);
+    setStatus('Modifiche azzerate. La foto originale in memoria non è cambiata.');
+  };
+
+  return (
+    <section
+      className="panel camera-panel"
+      aria-label="Fotocamera e visione locale"
+      hidden={!active}
+    >
+      <div className="organizer-head">
+        <strong>Fotocamera</strong>
+        <span className={cameraOn ? 'camera-live on' : 'camera-live'}>
+          {cameraOn ? '● Fotocamera attiva' : '○ Fotocamera spenta'}
+        </span>
+      </div>
+      <p className="organizer-privacy">
+        Privacy: la fotocamera si accende solo con il pulsante. La foto resta solo
+        nella memoria di questa sessione: mai IndexedDB, mai upload. Analisi locale
+        di luce/colori e codici; nessun riconoscimento di persone, volti o oggetti.
+      </p>
+
+      <div className="camera-preview-wrap">
+        <video
+          ref={videoRef}
+          className="camera-preview"
+          playsInline
+          muted
+          aria-label="Anteprima fotocamera"
+          style={{
+            display: cameraOn ? 'block' : 'none',
+            transform: `${mirrorPreview ? 'scaleX(-1) ' : ''}scale(${zoom})`,
+          }}
+        />
+        {!cameraOn && !photo && (
+          <div className="camera-empty">
+            <strong>Anteprima spenta</strong>
+            <span>Attiva la fotocamera oppure scegli un’immagine locale.</span>
+          </div>
+        )}
+        <canvas
+          ref={canvasRef}
+          className="camera-photo"
+          aria-label="Foto in memoria di sessione"
+          style={{ display: !cameraOn && photo ? 'block' : 'none' }}
+        />
+      </div>
+
+      <div className="organizer-actions">
+        {!cameraOn ? (
+          <button type="button" className="on" disabled={starting} onClick={() => void startCamera()}>
+            {starting ? 'Avvio…' : 'Attiva fotocamera'}
+          </button>
+        ) : (
+          <>
+            <button type="button" className="on" onClick={() => void capture()}>Scatta foto</button>
+            <button type="button" onClick={() => stopCamera('Fotocamera spenta.')}>Spegni fotocamera</button>
+          </>
+        )}
+        <label className="wellbeing-import">
+          Scegli immagine locale
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(event) => {
+              void chooseFile(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+        </label>
+        {photo && (
+          <button type="button" className="danger" onClick={() => deletePhoto()}>
+            Cancella foto
+          </button>
+        )}
+      </div>
+
+      {cameraOn && (
+        <div className="camera-controls">
+          <label>
+            Lente / zoom anteprima {zoom.toFixed(1)}×
+            <input
+              type="range" min="1" max="3" step="0.1" value={zoom}
+              onChange={(event) => setZoom(Number(event.target.value))}
+            />
+          </label>
+          <div className="organizer-actions">
+            <button
+              type="button"
+              onClick={() => void startCamera(facing === 'environment' ? 'user' : 'environment')}
+            >
+              Cambia fotocamera
+            </button>
+            <button type="button" aria-pressed={mirrorPreview} onClick={() => setMirrorPreview((v) => !v)}>
+              Specchia anteprima
+            </button>
+            <button type="button" disabled={!torchSupported} aria-pressed={torchOn} onClick={() => void toggleTorch()}>
+              {torchSupported ? (torchOn ? 'Spegni torcia' : 'Accendi torcia') : 'Torcia non supportata'}
+            </button>
+            <button type="button" onClick={() => void scanCodes()}>Leggi QR/codici</button>
+          </div>
+        </div>
+      )}
+
+      {photo && (
+        <div className="camera-tools">
+          <p className="wellbeing-note">
+            {photo.source}: {photo.width}×{photo.height}. Originale solo in memoria;
+            le modifiche valgono per anteprima, analisi e copia salvata su richiesta.
+          </p>
+          <div className="organizer-actions">
+            <button type="button" onClick={() => void analyzeCanvas()}>Analizza foto</button>
+            <button type="button" onClick={() => void scanCodes()}>Leggi QR/codici</button>
+            <button type="button" onClick={() => setRotation((value) => (value + 90) % 360)}>
+              Ruota 90°
+            </button>
+            <button type="button" aria-pressed={mirrorPhoto} onClick={() => setMirrorPhoto((v) => !v)}>
+              Specchia foto
+            </button>
+            <button type="button" className="on" onClick={() => void downloadEdited()}>
+              Salva copia
+            </button>
+            <button type="button" onClick={resetEdits}>Azzera modifiche</button>
+          </div>
+          <div className="organizer-filters" aria-label="Ritaglio">
+            {(['nessuno', 'quadrato', '16:9'] as CropMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={crop === mode ? 'on' : ''}
+                aria-pressed={crop === mode}
+                onClick={() => setCrop(mode)}
+              >
+                {mode === 'nessuno' ? 'Intera' : mode === 'quadrato' ? 'Quadrata' : '16:9'}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={grayscale ? 'on' : ''}
+              aria-pressed={grayscale}
+              onClick={() => setGrayscale((v) => !v)}
+            >
+              Bianco e nero
+            </button>
+          </div>
+          <div className="camera-sliders">
+            <label>
+              Luminosità {brightness}%
+              <input type="range" min="40" max="170" value={brightness}
+                onChange={(e) => setBrightness(Number(e.target.value))} />
+            </label>
+            <label>
+              Contrasto {contrast}%
+              <input type="range" min="40" max="180" value={contrast}
+                onChange={(e) => setContrast(Number(e.target.value))} />
+            </label>
+            <label>
+              Saturazione {saturation}%
+              <input type="range" min="0" max="200" value={saturation}
+                onChange={(e) => setSaturation(Number(e.target.value))} />
+            </label>
+          </div>
+        </div>
+      )}
+
+      {analysis && (
+        <div className="camera-analysis" aria-live="polite">
+          <strong>Analisi locale onesta</strong>
+          <p>{describeAnalysis(analysis)}</p>
+          <ul>
+            <li>Dimensioni: {analysis.width}×{analysis.height} ({analysis.megapixels.toFixed(2)} MP), {analysis.orientation}, rapporto {analysis.aspectRatio.toFixed(2)}:1</li>
+            <li>Luminosità: {analysis.brightnessPercent.toFixed(0)}% — {analysis.brightnessLabel}</li>
+            <li>Contrasto: {analysis.contrastLabel}; saturazione {analysis.saturationPercent.toFixed(0)}% — {analysis.saturationLabel}</li>
+            <li>Dettaglio locale stimato: {analysis.sharpnessLabel}</li>
+          </ul>
+          <div className="camera-colors">
+            {analysis.dominantColors.map((color) => (
+              <span key={`${color.hex}-${color.percent}`}>
+                <i style={{ background: color.hex }} />
+                {color.name} {color.hex} · {color.percent.toFixed(0)}%
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {codes && (
+        <div className="camera-codes" aria-live="polite">
+          <strong>QR/codici letti localmente</strong>
+          {codes.length === 0
+            ? <p>Nessun codice leggibile.</p>
+            : codes.map((code, index) => (
+              <div key={`${code.format}-${index}`}>
+                <small>{code.format}</small>
+                <code>{code.rawValue}</code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(code.rawValue)
+                      .then(() => setStatus('Contenuto codice copiato. Non l’ho aperto.'))
+                      .catch(() => setStatus('Copia non riuscita: puoi selezionare il testo manualmente.'));
+                  }}
+                >
+                  Copia testo
+                </button>
+              </div>
+            ))}
+          <p>Non apro link o contenuti automaticamente.</p>
+        </div>
+      )}
+
+      {!barcodeSupported && (
+        <p className="wellbeing-note">
+          QR/codici: BarcodeDetector non è supportato da questo browser; il pulsante
+          lo dichiarerà senza inventare risultati.
+        </p>
+      )}
+      <p className="organizer-status" role="status">{status}</p>
+    </section>
+  );
+}
