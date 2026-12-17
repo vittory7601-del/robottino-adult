@@ -38,8 +38,17 @@ body:not(.app-ui) #app{bottom:0!important}
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
   var EXPRESSIONS = ${JSON.stringify(EXPRESSIONS)};
+  var pending = null;
+  function tryPending() {
+    if (!pending) return;
+    var btn = document.querySelector(pending);
+    if (btn) { pending = null; btn.click(); }
+  }
   window.addEventListener('message', function (event) {
-    if (event.origin !== window.location.origin) return;
+    // srcDoc iframes can report an opaque origin ("null") on some phone
+    // browsers, which silently rejected every app command. The parent
+    // window identity + allowlisted values are the real check here.
+    if (event.source !== window.parent) return;
     var data = event.data;
     if (!data || data.source !== 'robottino-app') return;
     var selector = null;
@@ -60,12 +69,23 @@ body:not(.app-ui) #app{bottom:0!important}
           el.classList.remove('on');
         });
       }
+      if (show && !document.querySelector('section.panel.open')) {
+        var base = document.querySelector('#tabs button[data-panel="panel-base"]');
+        if (base) base.click();
+      }
       window.dispatchEvent(new Event('resize'));
       return;
     }
     if (selector) {
-      var btn = document.querySelector(selector);
-      if (btn) btn.click();
+      // Motion buttons are created by the sheet init; if a command arrives
+      // before they exist, keep it and retry instead of dropping it.
+      pending = selector;
+      tryPending();
+      var tries = 0;
+      var timer = setInterval(function () {
+        tryPending();
+        if (!pending || ++tries > 20) clearInterval(timer);
+      }, 250);
     }
   });
   document.addEventListener('click', function (event) {
@@ -76,7 +96,7 @@ body:not(.app-ui) #app{bottom:0!important}
       ? 'personalizzazione' : 'animazioni';
     window.parent.postMessage(
       { source: 'robottino-avatar', type: 'view', value: view },
-      window.location.origin
+      '*'
     );
   });
 })();
@@ -113,19 +133,19 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     sendMotion: (motion) =>
       iframeRef.current?.contentWindow?.postMessage(
         { source: 'robottino-app', type: 'motion', value: motion },
-        window.location.origin,
+        '*',
       ),
     sendExpression: (expression) =>
       iframeRef.current?.contentWindow?.postMessage(
         { source: 'robottino-app', type: 'expression', value: expression },
-        window.location.origin,
+        '*',
       ),
   }));
 
   const sendUi = () => {
     iframeRef.current?.contentWindow?.postMessage(
       { source: 'robottino-app', type: 'ui', value: showSheetControls ? 'show' : 'hide' },
-      window.location.origin,
+      '*',
     );
   };
 
@@ -133,7 +153,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
+      if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data as { source?: string; type?: string; value?: string };
       if (data?.source === 'robottino-avatar' && data.type === 'view') {
         if (data.value === 'animazioni' || data.value === 'personalizzazione') {
