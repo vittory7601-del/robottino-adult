@@ -25,6 +25,14 @@ import {
   type MemoryRecord, type MemorySettings,
 } from './assistant/memory';
 import type { PendingProposal } from './assistant/MemoryPanel';
+import OrganizerPanel from './assistant/OrganizerPanel';
+import {
+  MAX_ORGANIZER_ITEMS, OrganizerStore, buildOrganizerExport, describeDay,
+  describeList, findItems, formatDueAt, formatDuration, itemLabel,
+  makeOrganizerItem, parseOrganizerCommand, parseOrganizerImport,
+  type OrganizerItem, type OrganizerKind, type OrganizerSettings,
+} from './assistant/organizer';
+import { knowledgeReply } from './assistant/knowledge';
 
 const MOTION_BUTTONS: { motion: Motion; label: string }[] = [
   { motion: 'idle', label: 'Fermo' },
@@ -49,7 +57,14 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'parla', label: 'Parla' },
 ];
 
-type Panel = 'chat' | 'movimenti' | null;
+type Panel = 'chat' | 'movimenti' | 'organizza' | null;
+
+interface DueAlert {
+  id: string;
+  kind: OrganizerKind;
+  title: string;
+  text: string;
+}
 type SheetUi = AvatarView | null;
 
 export default function App() {
@@ -69,6 +84,13 @@ export default function App() {
   const [memorySettings, setMemorySettings] = useState<MemorySettings>({ historyEnabled: false });
   const [memoryBackend, setMemoryBackend] = useState<'indexeddb' | 'localstorage'>('localstorage');
   const [pendingProposal, setPendingProposal] = useState<PendingProposal | null>(null);
+  const [organizerItems, setOrganizerItems] = useState<OrganizerItem[]>([]);
+  const [organizerSettings, setOrganizerSettings] = useState<OrganizerSettings>({ notificationsEnabled: false });
+  const [organizerBackend, setOrganizerBackend] = useState<'indexeddb' | 'localstorage'>('localstorage');
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(
+    () => ('Notification' in window ? Notification.permission : 'unsupported'),
+  );
+  const [dueAlert, setDueAlert] = useState<DueAlert | null>(null);
   const messageId = useRef(0);
   const timers = useRef<number[]>([]);
   const voiceSettingsRef = useRef(voiceSettings);
@@ -84,6 +106,11 @@ export default function App() {
   const pendingProposalRef = useRef<PendingProposal | null>(null);
   const pendingConfirmRef = useRef<{ label: string; run: () => Promise<string> } | null>(null);
   const storedMessagesRef = useRef<ChatMessage[]>([]);
+  const organizerStoreRef = useRef<OrganizerStore | null>(null);
+  if (!organizerStoreRef.current) organizerStoreRef.current = new OrganizerStore();
+  const organizerItemsRef = useRef<OrganizerItem[]>([]);
+  const organizerSettingsRef = useRef<OrganizerSettings>({ notificationsEnabled: false });
+  const dueAlertRef = useRef<DueAlert | null>(null);
 
   const speechRef = useRef<SpeechController | null>(null);
   if (!speechRef.current) {
@@ -150,7 +177,92 @@ export default function App() {
     });
   }
 
+  const applyOrganizerItems = async (next: OrganizerItem[]) => {
+    const clean = await organizerStoreRef.current!.saveItems(next);
+    organizerItemsRef.current = clean;
+    setOrganizerItems(clean);
+    return clean;
+  };
+
+  const showSystemNotification = async (alert: DueAlert) => {
+    if (!organizerSettingsRef.current.notificationsEnabled
+      || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const options: NotificationOptions = {
+      body: alert.text,
+      icon: 'icons/icon-192.png',
+      badge: 'icons/icon-72.png',
+      tag: `robottino-${alert.id}`,
+    };
+    try {
+      const registration = await navigator.serviceWorker?.ready;
+      if (registration) {
+        await registration.showNotification(alert.title, options);
+        return;
+      }
+    } catch { /* fall through to page notification / in-app alert */ }
+    try { new Notification(alert.title, options); } catch { /* in-app alert remains */ }
+  };
+
+  const presentDueAlert = (alert: DueAlert) => {
+    dueAlertRef.current = alert;
+    setDueAlert(alert);
+    setView('personalizzazione');
+    setSheetUi(null);
+    finalExpressionRef.current = 'felice';
+    avatarRef.current?.sendMotion(alert.kind === 'timer' ? 'jump' : 'bravo');
+    avatarRef.current?.sendExpression('sorpreso');
+    avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'sorpresa' });
+    avatarRef.current?.sendAssistantCommand({
+      type: 'comic-text', robot: `${alert.title}: ${alert.text}`, user: '',
+    });
+    void showSystemNotification(alert);
+    if (voiceSettingsRef.current.enabled) {
+      speechRef.current?.speak(`${alert.title}. ${alert.text}`, voiceSettingsRef.current);
+    }
+  };
+
+  const checkDueItems = () => {
+    if (dueAlertRef.current) return;
+    const now = Date.now();
+    const due = organizerItemsRef.current
+      .filter((item) => !item.done && !item.notifiedAt && !item.pausedRemainingSec
+        && item.dueAt && item.dueAt <= now
+        && (item.kind === 'promemoria' || item.kind === 'timer'))
+      .sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0));
+    if (!due.length) return;
+    const first = due[0];
+    const next = organizerItemsRef.current.map((item) => {
+      if (!due.some((d) => d.id === item.id)) return item;
+      return {
+        ...item,
+        notifiedAt: now,
+        done: item.kind === 'timer' ? true : item.done,
+        updatedAt: now,
+      };
+    });
+    void applyOrganizerItems(next);
+    presentDueAlert({
+      id: first.id,
+      kind: first.kind,
+      title: first.kind === 'timer' ? 'Timer finito!' : 'Promemoria',
+      text: due.length > 1
+        ? `${first.text} (e altri ${due.length - 1} avvisi in Organizza)`
+        : first.text,
+    });
+  };
+
   useEffect(() => {
+    // Fase 6: load the separate local organizer.
+    organizerStoreRef.current?.load().then((state) => {
+      organizerItemsRef.current = state.items;
+      setOrganizerItems(state.items);
+      organizerSettingsRef.current = state.settings;
+      setOrganizerSettings(state.settings);
+      setOrganizerBackend(state.backend);
+      if ('Notification' in window) setNotificationPermission(Notification.permission);
+      window.setTimeout(checkDueItems, 600);
+    }).catch(() => undefined);
+    const dueTimer = window.setInterval(checkDueItems, 1000);
     // Fase 4.3: load controllable local memory (separate IndexedDB).
     memoryStoreRef.current?.load().then((state) => {
       memoriesRef.current = state.memories;
@@ -174,6 +286,7 @@ export default function App() {
       setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
     }
     return () => {
+      window.clearInterval(dueTimer);
       timers.current.forEach((timer) => window.clearTimeout(timer));
       speechRef.current?.dispose();
       recognitionRef.current?.cancel();
@@ -321,6 +434,55 @@ export default function App() {
     }
   };
 
+  const addOrganizerItem = (
+    item: Omit<OrganizerItem, 'id' | 'createdAt' | 'updatedAt'>,
+  ): string | null => {
+    if (organizerItemsRef.current.length >= MAX_ORGANIZER_ITEMS) {
+      return `L’organizzatore è pieno (${MAX_ORGANIZER_ITEMS} elementi): cancellane uno.`;
+    }
+    const record = makeOrganizerItem(item.kind, item.text, item);
+    void applyOrganizerItems([...organizerItemsRef.current, record]);
+    return null;
+  };
+
+  const updateOrganizerItem = (item: OrganizerItem): string | null => {
+    void applyOrganizerItems(organizerItemsRef.current.map((current) =>
+      current.id === item.id ? item : current));
+    return null;
+  };
+
+  const requestNotifications = async (): Promise<string> => {
+    if (!('Notification' in window)) {
+      setNotificationPermission('unsupported');
+      return 'Questo browser non supporta le notifiche: userò avvisi dentro l’app.';
+    }
+    let permission = Notification.permission;
+    if (permission === 'default') permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
+    if (permission !== 'granted') {
+      organizerSettingsRef.current = { notificationsEnabled: false };
+      setOrganizerSettings(organizerSettingsRef.current);
+      void organizerStoreRef.current?.saveSettings(organizerSettingsRef.current);
+      return 'Permesso non concesso: userò avvisi dentro l’app, senza notifiche di sistema.';
+    }
+    organizerSettingsRef.current = { notificationsEnabled: true };
+    setOrganizerSettings(organizerSettingsRef.current);
+    await organizerStoreRef.current?.saveSettings(organizerSettingsRef.current);
+    return 'Notifiche attive. Se app/browser sono chiusi o il sistema le blocca, al ritorno troverai comunque l’avviso in app.';
+  };
+
+  const disableNotifications = () => {
+    organizerSettingsRef.current = { notificationsEnabled: false };
+    setOrganizerSettings(organizerSettingsRef.current);
+    void organizerStoreRef.current?.saveSettings(organizerSettingsRef.current);
+  };
+
+  const dismissDueAlert = () => {
+    dueAlertRef.current = null;
+    setDueAlert(null);
+    window.setTimeout(checkDueItems, 300);
+  };
+
   const sendChat = (rawText: string, fromVoice = false) => {
     const text = rawText.trim();
     if (!text || thinking) return;
@@ -337,7 +499,7 @@ export default function App() {
 
     const normalized = normalize(text);
     let suppressSpeech = false;
-    let skipPersist = false;
+    let skipPersist = Boolean(sensitiveReason(text));
     // --- Fase 4.3 memory commands (text and voice share this path) ---
     let memoryResult: ReturnType<typeof interpret> | null = null;
     const memReply = (reply: string, expression: Expression = 'felice') => ({
@@ -364,7 +526,127 @@ export default function App() {
       pendingConfirmRef.current = null;
       memoryResult = memReply('Va bene, non cancello niente.', 'calmo');
     } else {
-      const command = parseMemoryCommand(text);
+      // --- Fase 6 organizer commands (same text/voice path) ---
+      const orgCommand = parseOrganizerCommand(text);
+      const orgReply = (
+        reply: string,
+        expression: Expression = 'felice',
+        actions: AssistantAction[] = [{ type: 'emotion', value: 'comprensione' }],
+      ) => ({ reply, actions, expression, needsPersonalisation: true });
+      if (orgCommand?.type === 'add') {
+        const candidate = orgCommand.item;
+        const duplicate = organizerItemsRef.current.some((item) => !item.done
+          && item.kind === candidate.kind
+          && item.text.toLowerCase() === candidate.text.toLowerCase()
+          && (item.listName ?? '') === (candidate.listName ?? '')
+          && (candidate.kind === 'spesa' || candidate.kind === 'compito'
+            || item.dueAt === candidate.dueAt));
+        if (duplicate) {
+          memoryResult = orgReply(`È già nell’organizzatore: ${candidate.text}.`, 'calmo');
+        } else {
+          const error = addOrganizerItem(candidate);
+          if (error) memoryResult = orgReply(error, 'calmo');
+          else if (candidate.kind === 'promemoria') {
+            memoryResult = orgReply(
+              `Promemoria salvato: ${candidate.text}, ${formatDueAt(candidate.dueAt!)}. Resta solo su questo dispositivo.`,
+            );
+          } else if (candidate.kind === 'timer') {
+            memoryResult = orgReply(
+              `Timer avviato: ${candidate.text}, ${formatDuration(candidate.durationSec!)}. Ti avviso in app${organizerSettingsRef.current.notificationsEnabled ? ' e con notifica se il sistema lo permette' : ''}.`,
+              'sorpreso',
+              [{ type: 'emotion', value: 'sorpresa' }],
+            );
+          } else if (candidate.kind === 'nota') {
+            memoryResult = orgReply(`Nota salvata solo su questo dispositivo: ${candidate.text}`);
+          } else {
+            memoryResult = orgReply(`Aggiunto alla lista ${candidate.listName ?? 'compiti'}: ${candidate.text}.`);
+          }
+        }
+      } else if (orgCommand?.type === 'query-day') {
+        memoryResult = orgReply(describeDay(organizerItemsRef.current, orgCommand.dayOffset), 'calmo');
+      } else if (orgCommand?.type === 'query-list') {
+        memoryResult = orgReply(describeList(organizerItemsRef.current, orgCommand.listName), 'calmo');
+      } else if (orgCommand?.type === 'query-notes') {
+        const notes = orgCommand.query
+          ? findItems(organizerItemsRef.current, orgCommand.query, ['nota'])
+          : organizerItemsRef.current.filter((item) => item.kind === 'nota');
+        memoryResult = orgReply(notes.length
+          ? `Le tue note locali:\n${notes.map((n) => `• ${n.text}`).join('\n')}`
+          : 'Non ho trovato note nell’organizzatore locale.', 'calmo');
+      } else if (orgCommand?.type === 'needs-date') {
+        memoryResult = orgReply(
+          `Quando devo ricordartelo${orgCommand.text ? `: “${orgCommand.text}”` : ''}? Dimmi per esempio “domani alle 9” oppure “tra 10 minuti”.`,
+          'ascolta',
+          [{ type: 'emotion', value: 'curiosita' }],
+        );
+      } else if (orgCommand?.type === 'invalid') {
+        memoryResult = orgReply(orgCommand.error, 'calmo');
+      } else if (orgCommand?.type === 'complete' || orgCommand?.type === 'reopen') {
+        const matches = findItems(organizerItemsRef.current, orgCommand.query)
+          .filter((item) => orgCommand.type === 'complete' ? !item.done : item.done);
+        if (!matches.length) {
+          memoryResult = orgReply(`Non ho trovato “${orgCommand.query}” da ${orgCommand.type === 'complete' ? 'completare' : 'riaprire'} in Organizza.`, 'calmo');
+        } else if (matches.length > 1) {
+          memoryResult = orgReply(
+            `Ho trovato più elementi simili: ${matches.map((m) => itemLabel(m)).join('; ')}. Dimmi il nome esatto, così non sbaglio.`,
+            'ascolta',
+            [{ type: 'emotion', value: 'curiosita' }],
+          );
+        } else {
+          const target = matches[0];
+          void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+            item.id === target.id
+              ? { ...item, done: orgCommand.type === 'complete', updatedAt: Date.now() }
+              : item));
+          memoryResult = orgCommand.type === 'complete'
+            ? orgReply(`Fatto: ${target.text}. Bravo!`, 'felice', [
+              { type: 'motion', value: 'bravo' },
+              { type: 'emotion', value: 'felicita' },
+            ])
+            : orgReply(`Riapro: ${target.text}.`, 'calmo');
+        }
+      } else if (orgCommand?.type === 'delete') {
+        const queryNorm = orgCommand.query.toLowerCase();
+        let matches: OrganizerItem[] = [];
+        if (orgCommand.all) {
+          const kindByWord: Record<string, OrganizerKind> = {
+            promemoria: 'promemoria', note: 'nota', compiti: 'compito',
+            spesa: 'spesa', timer: 'timer',
+          };
+          const listMatch = queryNorm.match(/^lista\s+(.+)$/);
+          matches = organizerItemsRef.current.filter((item) => listMatch
+            ? (item.listName ?? '').toLowerCase() === listMatch[1]
+            : item.kind === kindByWord[queryNorm]);
+        } else {
+          matches = findItems(organizerItemsRef.current, orgCommand.query, orgCommand.kinds);
+        }
+        if (!matches.length && !/^che\b/i.test(orgCommand.query)) {
+          memoryResult = orgReply(`Non ho trovato “${orgCommand.query}” in Organizza, quindi non cancello niente.`, 'calmo');
+        } else if (matches.length > 1 && !orgCommand.all) {
+          memoryResult = orgReply(
+            `Ho trovato più elementi simili: ${matches.map((m) => itemLabel(m)).join('; ')}. Dimmi il nome esatto oppure “cancella tutti…” se vuoi eliminarli tutti.`,
+            'ascolta',
+            [{ type: 'emotion', value: 'curiosita' }],
+          );
+        } else if (matches.length) {
+          const ids = new Set(matches.map((m) => m.id));
+          pendingConfirmRef.current = {
+            label: matches.length === 1
+              ? `“${matches[0].text}” cancellato da Organizza`
+              : `${matches.length} elementi cancellati da Organizza`,
+            run: async () => {
+              await applyOrganizerItems(organizerItemsRef.current.filter((item) => !ids.has(item.id)));
+              return 'cancellato';
+            },
+          };
+          memoryResult = orgReply(
+            `Confermi la cancellazione di ${matches.length === 1 ? `“${matches[0].text}”` : `${matches.length} elementi`}? Dimmi “sì” oppure “annulla”.`,
+            'calmo',
+          );
+        }
+      }
+
+      const command = memoryResult ? null : parseMemoryCommand(text);
       const sensitive = sensitiveReason(text);
       if (command?.type === 'propose') {
         const valid = validateMemoryText(command.text);
@@ -453,7 +735,9 @@ export default function App() {
         memoryResult = memReply(`Non lo salvo e non lo ripeto: ${sensitive}. Non darmi mai password, codici o documenti.`, 'calmo');
       }
     }
-    let result = memoryResult ?? interpret(text, messageId.current + 1);
+    let result = memoryResult
+      ?? knowledgeReply(text, { items: organizerItemsRef.current, memories: memoriesRef.current })
+      ?? interpret(text, messageId.current + 1);
     if (!memoryResult) {
       const name = memoriesRef.current.find((r) => r.kind === 'nome');
       if (name && [' ciao ', ' buongiorno ', ' buonasera ', ' salve '].some((g) => normalized.includes(g))) {
@@ -561,11 +845,52 @@ export default function App() {
           view={view}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
-          panelOpen={panel === 'chat' ? 'chat' : panel !== null}
+          panelOpen={panel === 'chat' || panel === 'organizza' ? 'chat' : panel !== null}
         />
       </section>
 
       <PwaStatus />
+
+      {dueAlert && (
+        <section className="due-alert" role="alertdialog" aria-label={dueAlert.title}>
+          <strong>{dueAlert.title}</strong>
+          <p>{dueAlert.text}</p>
+          <div className="organizer-actions wrap">
+            {dueAlert.kind === 'promemoria' && (
+              <>
+                <button
+                  type="button" className="on"
+                  onClick={() => {
+                    void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+                      item.id === dueAlert.id
+                        ? { ...item, done: true, updatedAt: Date.now() } : item));
+                    avatarRef.current?.sendMotion('bravo');
+                    avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'felicita' });
+                    dismissDueAlert();
+                  }}
+                >
+                  Fatto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+                      item.id === dueAlert.id
+                        ? {
+                          ...item, dueAt: Date.now() + 10 * 60_000,
+                          notifiedAt: undefined, updatedAt: Date.now(),
+                        } : item));
+                    dismissDueAlert();
+                  }}
+                >
+                  Rimanda 10 minuti
+                </button>
+              </>
+            )}
+            <button type="button" onClick={dismissDueAlert}>Chiudi</button>
+          </div>
+        </section>
+      )}
 
       {panel === 'movimenti' && (
         <section className="panel" aria-label="Movimenti ed espressioni">
@@ -668,6 +993,72 @@ export default function App() {
         />
       )}
 
+      {panel === 'organizza' && (
+        <OrganizerPanel
+          items={organizerItems}
+          backend={organizerBackend}
+          settings={organizerSettings}
+          notificationPermission={notificationPermission}
+          onAdd={addOrganizerItem}
+          onUpdate={updateOrganizerItem}
+          onDelete={(id) => {
+            void applyOrganizerItems(organizerItemsRef.current.filter((item) => item.id !== id));
+          }}
+          onToggleDone={(target) => {
+            const nextDone = !target.done;
+            void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+              item.id === target.id
+                ? { ...item, done: nextDone, updatedAt: Date.now() } : item));
+            if (nextDone) {
+              setView('personalizzazione');
+              avatarRef.current?.sendMotion('bravo');
+              avatarRef.current?.sendExpression('felice');
+              avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'felicita' });
+              avatarRef.current?.sendAssistantCommand({
+                type: 'comic-text', robot: `Fatto: ${target.text}. Bravo!`, user: '',
+              });
+            }
+          }}
+          onPauseTimer={(target) => {
+            const remaining = Math.max(1, Math.ceil(((target.dueAt ?? Date.now()) - Date.now()) / 1000));
+            void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+              item.id === target.id
+                ? { ...item, pausedRemainingSec: remaining, dueAt: undefined, updatedAt: Date.now() }
+                : item));
+          }}
+          onResumeTimer={(target) => {
+            const remaining = target.pausedRemainingSec ?? target.durationSec ?? 60;
+            void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+              item.id === target.id
+                ? {
+                  ...item, dueAt: Date.now() + remaining * 1000,
+                  pausedRemainingSec: undefined, notifiedAt: undefined,
+                  done: false, updatedAt: Date.now(),
+                } : item));
+          }}
+          onExport={() => {
+            const data = buildOrganizerExport(organizerItemsRef.current, organizerSettingsRef.current);
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'robottino-organizzatore.json';
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+          onImport={async (file) => {
+            const parsed = parseOrganizerImport(await file.text(), organizerItemsRef.current);
+            if (!parsed.ok) return parsed.error;
+            if (parsed.added.length) {
+              await applyOrganizerItems([...organizerItemsRef.current, ...parsed.added]);
+            }
+            return `Import completato: ${parsed.added.length} elementi aggiunti, ${parsed.skipped} saltati (duplicati o limite). Nulla è stato sovrascritto.`;
+          }}
+          onRequestNotifications={requestNotifications}
+          onDisableNotifications={disableNotifications}
+        />
+      )}
+
       <footer className="bottom-bar">
         <button
           type="button"
@@ -700,6 +1091,14 @@ export default function App() {
           onClick={() => togglePanel('chat')}
         >
           Chat
+        </button>
+        <button
+          type="button"
+          className={panel === 'organizza' ? 'on' : ''}
+          aria-pressed={panel === 'organizza'}
+          onClick={() => togglePanel('organizza')}
+        >
+          Organizza
         </button>
       </footer>
     </main>
