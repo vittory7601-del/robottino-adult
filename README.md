@@ -18,12 +18,13 @@ autorizzazione esplicita di Betty.
 | 3 — Personalizzazione | Branch `fase-3-personalizzazione`, PR #2 aperta | Nome/colori/maschere/accessori, configurazioni nominate, 12 sfondi, stanza 3D, grandezza in scena, fumetto e simboli. |
 | Integrazione 2+3 | Branch `integrazione-fase2-3`, PR #3 aperta | Pose Fase 2 anche in Personalizza/stanza, senza perdere Fase 3. |
 | 4 — Assistente | Branch `fase-4-assistente`, PR #4 aperta | Chat locale e comandi, voce italiana del browser, memoria locale controllabile. |
+| 5 — Offline/installabile | Copia locale da Fase 4 finale, non ancora pubblicata | Manifest PWA italiano, icone, service worker versionato, installazione e fallback offline. |
 
 `main` resta alla Fase 1 (`732e3ca`). Le PR #2, #3 e #4 sono aperte e non
 mergiate: la decisione finale di pubblicazione/merge è esclusivamente di
-Betty. Questa copia locale di chiusura Fase 4 è preparata dalla Fase 4.3;
-eventuale pubblicazione sul branch va verificata separatamente prima di
-dichiararla online.
+Betty. Questa copia locale Fase 5 deriva dalla chiusura Fase 4; eventuale
+pubblicazione sul branch va verificata separatamente prima di dichiararla
+online. Installazione e apertura offline reali sul telefono sono pending.
 
 Anteprima di lavoro: <https://vittory7601-del.github.io/robottino-adult/>
 Usare sempre il link fresco con query di versione fornito insieme alla build
@@ -55,6 +56,10 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 - **Memoria (4.3):** cronologia spenta di default e attivabile; ricordi solo
   dopo conferma esplicita; elenco/modifica/cancella/export/import JSON;
   rifiuti per password, codici e altri dati sensibili evidenti.
+- **Offline/installabile (Fase 5):** manifest PWA italiano, icone normali/
+  maskable/Apple, service worker con precache versionato di app, schede e
+  12 sfondi, indicatore Online/Offline, pulsante Installa/istruzioni e
+  aggiornamento attivato solo da Betty. Dettagli in `docs/FASE-5-OFFLINE.md`.
 
 ## Privacy e dati locali
 
@@ -87,9 +92,12 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   voce italiana reale, permesso microfono, eco e riconoscimento.
 - I test automatici headless usano WebGL software e mock di
   sintesi/riconoscimento: verificano logica e UI, non audio/microfono reali.
-- Offline parziale: asset e logica sono locali, ma non ci sono ancora
-  service worker/manifest PWA; dopo il primo caricamento non è garantita
-  un'app offline completa. Voce/riconoscimento dipendono dal dispositivo.
+- Offline: dopo un primo caricamento online completo, app/schede/sfondi
+  sono in cache e dati/memoria restano locali. Installazione reale,
+  apertura standalone e aggiornamento sul telefono di Betty sono ancora da
+  provare; cancellare dati/cache del sito può rimuovere la copia offline.
+  Voce/riconoscimento dipendono dal dispositivo e il riconoscimento può
+  richiedere Internet.
 - Sfondi, stanza e fumetto vivono nella scheda Personalizzazione; i comandi
   chat/voce passano a quella vista mantenendo Robottino in primo piano.
 - La build è pesante per un telefono lento: le due schede avatar con Three.js
@@ -110,7 +118,10 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 7. **Memoria:** Chat → Memoria; lasciare la cronologia spenta o attivarla
    consapevolmente; scrivere `Chiamami Betty`, confermare **Salva ricordo**,
    chiedere `Come mi chiamo?`; poi provare modifica/cancella/export/import.
-8. Compilare `docs/FASE-4-CHECKLIST.md` con OK / NO / NON TESTATO.
+8. **Offline:** toccare **Installa** o seguire le istruzioni Android/iPhone;
+   riaprire da Home, attivare modalità aereo e riprovare avatar, sfondi,
+   chat e memoria. Vedi `docs/FASE-5-OFFLINE.md`.
+9. Compilare checklist con OK / NO / NON TESTATO.
 
 ## Sviluppo
 
@@ -118,7 +129,8 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 npm install
 npm run dev        # sviluppo locale
 npm run typecheck  # controllo tipi
-npm run build      # build di produzione in dist/
+npm run build      # build produzione in dist/ + dist/sw.js generato
+npm run icons      # rigenera le icone PWA locali
 ```
 
 Struttura principale:
@@ -127,6 +139,10 @@ Struttura principale:
 - `app/src/avatar/` — schede avatar e ponte controllato `AvatarFrame.tsx`.
 - `app/src/assistant/` — intenti, risposte, voce, memoria e pannelli chat.
 - `app/public/backgrounds/` — 12 sfondi WebP inclusi nella build.
+- `app/public/manifest.webmanifest`, `offline.html`, `icons/` — PWA.
+- `app/src/pwa/` — registrazione service worker e UI installazione/stato.
+- `scripts/generate-service-worker.mjs` — precache/versionamento cache.
+- `docs/FASE-5-OFFLINE.md` — strategia offline, privacy e prova telefono.
 - `docs/AVATAR-INTEGRATION.md` — integrazione avatar/ponte/privacy.
 - `docs/FASE-4-CHECKLIST.md` — accettazione Betty Fase 1–4.
 
