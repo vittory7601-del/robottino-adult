@@ -422,7 +422,15 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
         <button type="button" data-room-variant="rosa">Rosa</button>
       </div>
     </div>
-    <p class="note">La stanza resta dietro Robottino, che rimane grande e a figura intera. Sfondo predefinito, immagine personale e stanza sono alternative: scegliendone una, le altre si nascondono senza essere cancellate.</p>
+    <p class="note">Con stanza, galleria o immagine personale Robottino si riduce un po’ e appoggia i piedi al pavimento o al terreno dell’ambiente. Con lo sfondo originale torna alla grandezza normale.</p>
+    <label class="field">Grandezza in scena</label>
+    <div class="actions" id="sceneSizeChoices">
+      <button type="button" data-scene-size="automatica">Automatica</button>
+      <button type="button" data-scene-size="grande">Grande</button>
+      <button type="button" data-scene-size="media">Media</button>
+      <button type="button" data-scene-size="piccola">Piccola</button>
+    </div>
+    <p class="note">Automatica adatta scala e piedi a ogni ambiente. Grande, Media e Piccola mantengono la posizione sul pavimento.</p>
     <label class="field">Galleria ambienti</label>
     <div class="galleryGrid" id="backgroundGalleryChoices">
       <button type="button" class="galleryChoice" data-background-gallery="salotto-moderno" aria-pressed="false"><img data-gallery-file="salotto-moderno.webp" alt="Anteprima sfondo Salotto moderno" loading="lazy" decoding="async"><span>Salotto moderno</span></button>
@@ -644,6 +652,20 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     floor.position.y = -1.22;
     floor.receiveShadow = true;
     scene.add(floor);
+    // Ombra di contatto morbida: resta sotto i piedi anche sugli sfondi
+    // illustrati, dove il piano 3D trasparente da solo si vede poco.
+    var contactShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 40),
+      new THREE.MeshBasicMaterial({ color: 0x10233f, transparent: true,
+        opacity: 0.16, depthWrite: false })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.set(0, -1.19, 0.03);
+    contactShadow.renderOrder = 1;
+    scene.add(contactShadow);
+    var sceneScaleCurrent = 1, sceneScaleTarget = 1;
+    var sceneGroundCurrent = 0, sceneGroundTarget = 0;
+    var sceneShadowCurrent = 0.16, sceneShadowTarget = 0.16;
 
     // ===== Fase 3.4: stanza domestica procedurale leggera =====
     // Solo geometrie semplici e materiali colorati, nessun asset esterno.
@@ -1082,7 +1104,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       maskType: 'classica', irisColor: '#2563eb', hairColor: '#241a16', mouthType: 'sorrisetto',
       expression: 'felice',
       backgroundPreset: 'azzurro', backgroundMode: 'preset', backgroundFit: 'cover',
-      backgroundGallery: 'salotto-moderno',
+      backgroundGallery: 'salotto-moderno', sceneSize: 'automatica',
       roomLight: 'giorno', roomVariant: 'azzurra',
       comicEnabled: false, comicSize: 'media', comicPosition: 'alto',
       comicUserEnabled: false, emotionSymbol: 'nessuno'
@@ -1182,6 +1204,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
         if (savedBackground.backgroundFit === 'cover' || savedBackground.backgroundFit === 'contain') custom.backgroundFit = savedBackground.backgroundFit;
         if (savedBackground.roomLight === 'giorno' || savedBackground.roomLight === 'notte') custom.roomLight = savedBackground.roomLight;
         if (savedBackground.roomVariant === 'azzurra' || savedBackground.roomVariant === 'rosa') custom.roomVariant = savedBackground.roomVariant;
+        if (['automatica','grande','media','piccola'].indexOf(savedBackground.sceneSize) >= 0) custom.sceneSize = savedBackground.sceneSize;
       }
     } catch (e) {}
     var backgroundSelectionDbTimer = null;
@@ -1193,7 +1216,8 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
         backgroundFit: custom.backgroundFit,
         backgroundGallery: custom.backgroundGallery,
         roomLight: custom.roomLight,
-        roomVariant: custom.roomVariant
+        roomVariant: custom.roomVariant,
+        sceneSize: custom.sceneSize
       };
       try { localStorage.setItem(BG_SELECTION_KEY, JSON.stringify(selection)); } catch (e) {}
       clearTimeout(backgroundSelectionDbTimer);
@@ -1217,6 +1241,33 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       if (custom.backgroundFit !== 'contain') custom.backgroundFit = 'cover';
       if (custom.roomLight !== 'notte') custom.roomLight = 'giorno';
       if (custom.roomVariant !== 'rosa') custom.roomVariant = 'azzurra';
+      if (['automatica','grande','media','piccola'].indexOf(custom.sceneSize) < 0) custom.sceneSize = 'automatica';
+    }
+    // Correzione Betty 17/12: negli ambienti Robottino non deve sembrare
+    // fluttuante. Ogni sfondo ha scala e quota piedi proprie; la quota
+    // sposta insieme piedi e ombra di contatto sul pavimento/terreno.
+    function scenePlacement(){
+      var gallery = {
+        'salotto-moderno': [0.82, -0.10], 'studio-domestico': [0.80, -0.08],
+        'camera-letto': [0.82, -0.10], 'giardino-parco': [0.86, -0.12],
+        'spiaggia-tropicale': [0.88, -0.14], 'montagna-natura': [0.86, -0.12],
+        'paesaggio-invernale': [0.84, -0.12], 'ambiente-spaziale': [0.80, -0.06],
+        'aula-scolastica': [0.82, -0.08], 'castello-fantasy': [0.80, -0.08],
+        'caffetteria': [0.82, -0.08], 'biblioteca-elegante': [0.80, -0.08]
+      };
+      var place = [1, 0, 0.16];
+      if (custom.backgroundMode === 'galleria') {
+        var g = gallery[custom.backgroundGallery] || [0.82, -0.09];
+        place = [g[0], g[1], 0.38];
+      } else if (custom.backgroundMode === 'stanza') {
+        place = [0.84, -0.05, 0.36];
+      } else if (custom.backgroundMode === 'personale' && personalBackgroundUrl) {
+        place = [0.84, -0.07, 0.36];
+      }
+      if (custom.sceneSize === 'grande') place[0] = 1;
+      else if (custom.sceneSize === 'media') place[0] = Math.min(place[0], 0.88);
+      else if (custom.sceneSize === 'piccola') place[0] = 0.76;
+      return place;
     }
     function applyBackground(){
       normalizeBackground();
@@ -1241,6 +1292,18 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       presetEl.className = 'bg-' + custom.backgroundPreset;
       var showGallery = custom.backgroundMode === 'galleria';
       var showPersonal = custom.backgroundMode === 'personale' && !!personalBackgroundUrl;
+      var placement = scenePlacement();
+      sceneScaleTarget = placement[0];
+      sceneGroundTarget = placement[1];
+      sceneShadowTarget = placement[2];
+      document.body.dataset.sceneScale = String(sceneScaleTarget);
+      document.body.dataset.sceneGround = String(sceneGroundTarget);
+      document.body.dataset.sceneSize = custom.sceneSize;
+      document.querySelectorAll('#sceneSizeChoices button').forEach(function(b){
+        var selected = b.dataset.sceneSize === custom.sceneSize;
+        b.classList.toggle('on', selected);
+        b.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
       imageEl.style.backgroundImage = showGallery
         ? 'url("' + backgroundGalleryUrl(custom.backgroundGallery) + '")'
         : personalBackgroundUrl ? 'url("' + personalBackgroundUrl + '")' : 'none';
@@ -1424,6 +1487,15 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
         }, function(err){ if (source.close) source.close(); throw err; });
       });
     }
+    document.querySelectorAll('#sceneSizeChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.sceneSize = b.dataset.sceneSize;
+        applyBackground(); saveNow(false);
+        backgroundStatus('✓ Grandezza in scena: ' + b.textContent.trim() +
+          '. I piedi restano appoggiati all’ambiente.');
+        setStatus('✓ Grandezza in scena applicata');
+      });
+    });
     document.getElementById('roomChoice').addEventListener('click', function(){
       custom.backgroundMode = 'stanza';
       applyBackground(); saveNow(false);
@@ -2467,6 +2539,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
           backgroundFit: ['cover', 'contain'],
           roomLight: ['giorno', 'notte'],
           roomVariant: ['azzurra', 'rosa'],
+          sceneSize: ['automatica', 'grande', 'media', 'piccola'],
           comicSize: ['piccola', 'media', 'grande'],
           comicPosition: ['sinistra', 'alto', 'destra'],
           emotionSymbol: ['nessuno', 'felicita', 'curiosita', 'sorpresa', 'pensiero', 'affetto', 'sonno', 'ascolto', 'comprensione', 'tristezza']
@@ -3103,16 +3176,40 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
         poseVelocity[k] = result.velocity;
       });
 
+      // Transizione morbida di scala/quota quando cambia l'ambiente.
+      var sceneBlend = 1 - Math.exp(-dt * 5.5);
+      sceneScaleCurrent += (sceneScaleTarget - sceneScaleCurrent) * sceneBlend;
+      var effectiveGroundTarget = sceneGroundTarget +
+        (camera.aspect > 1.05 && sceneScaleTarget < 1 ? 0.12 : 0);
+      sceneGroundCurrent += (effectiveGroundTarget - sceneGroundCurrent) * sceneBlend;
+      sceneShadowCurrent += (sceneShadowTarget - sceneShadowCurrent) * sceneBlend;
+      document.body.dataset.sceneScaleCurrent = sceneScaleCurrent.toFixed(3);
+      document.body.dataset.sceneGroundCurrent = sceneGroundCurrent.toFixed(3);
+
       // Squash massimo 3%, compensato in altezza cosi' i piedi
       // restano appoggiati durante preparazione e atterraggio.
       var squash = Math.max(0, Math.min(0.03, pose.squash));
-      rig.root.scale.set(1 + squash * 0.45, 1 - squash, 1 + squash * 0.45);
+      rig.root.scale.set(sceneScaleCurrent * (1 + squash * 0.45),
+        sceneScaleCurrent * (1 - squash),
+        sceneScaleCurrent * (1 + squash * 0.45));
       var sitBlend = smoothstep(blendAge / blendTime);
       var sitFactor = motion === 'sitting'
         ? (previousMotion === 'sitting' ? 1 : sitBlend)
         : (previousMotion === 'sitting' ? 1 - sitBlend : 0);
       rig.root.position.set(pose.rootX,
-        pose.rootY - squash * 1.16 + legGroundOffset * (1 - sitFactor), 0);
+        pose.rootY - squash * 1.16 + legGroundOffset * (1 - sitFactor) +
+          (sceneScaleCurrent - 1) * (1.1608 + legGroundOffset) +
+          sceneGroundCurrent, 0);
+      // L'ombra resta sul terreno durante salti e movimenti: si allarga
+      // e si attenua solo in base all'altezza dei piedi dal suolo.
+      var footHeight = Math.max(0, pose.rootY);
+      contactShadow.position.set(pose.rootX,
+        -1.19 + sceneGroundCurrent, 0.03);
+      contactShadow.scale.set(
+        0.72 * sceneScaleCurrent * (1 + footHeight * 0.35),
+        0.22 * sceneScaleCurrent * (1 + footHeight * 0.20), 1);
+      contactShadow.material.opacity = sceneShadowCurrent *
+        Math.max(0.45, 1 - footHeight * 0.9);
       rig.root.rotation.y = pose.rootYaw + yaw;
       rig.torso.scale.set(custom.bodyScale * (1 + pose.torsoBreath),
         0.72 * custom.bodyScale * (1 + pose.torsoBreath * 0.35),
