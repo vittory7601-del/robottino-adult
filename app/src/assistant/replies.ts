@@ -1,5 +1,5 @@
 export const HELP =
-  'Posso chiacchierare un po’ e fare azioni qui nell’app. Prova: “saluta”, “balla”, “metti la spiaggia”, “stanza di notte rosa”, “mostra il fumetto”, “che ore sono?” oppure “aiuto”. Non sono un’intelligenza generale e non uso servizi esterni.';
+  'Posso chiacchierare un po’ e fare azioni qui nell’app. Prova: “saluta”, “balla”, “metti la spiaggia”, “stanza di notte rosa”, “mostra il fumetto”, “che ore sono?” oppure “aiuto”. Puoi accendere la voce e toccare “Parla” per una frase. Non sono un’intelligenza generale e non uso servizi esterni.';
 
 export const FALLBACKS = [
   'Questo non lo so ancora. Sono un assistente locale semplice: posso però salutare, ballare, cambiare sfondo o dirti l’ora. Prova “aiuto”.',

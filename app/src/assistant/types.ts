@@ -34,6 +34,8 @@ export interface AssistantResult {
   needsPersonalisation: boolean;
 }
 
+export type { VoiceSettings } from './speech';
+
 export interface ChatMessage {
   id: number;
   role: 'user' | 'robot';

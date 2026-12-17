@@ -1,16 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ChatMessage } from './types';
+import type { VoiceLike, VoiceSettings } from './speech';
 
 const QUICK = ['Saluta', 'Balla', 'Spiaggia', 'Stanza', 'Fumetto', 'Aiuto'];
 
 interface Props {
   messages: ChatMessage[];
   thinking: boolean;
+  draft: string;
+  onDraftChange: (text: string) => void;
   onSend: (text: string) => void;
+  voiceSettings: VoiceSettings;
+  onVoiceSettingsChange: (settings: VoiceSettings) => void;
+  synthesisSupported: boolean;
+  recognitionSupported: boolean;
+  italianVoices: VoiceLike[];
+  speaking: boolean;
+  listening: boolean;
+  voiceStatus: string;
+  onToggleListening: () => void;
+  onStopVoice: () => void;
 }
 
-export default function AssistantPanel({ messages, thinking, onSend }: Props) {
-  const [text, setText] = useState('');
+export default function AssistantPanel({
+  messages,
+  thinking,
+  draft,
+  onDraftChange,
+  onSend,
+  voiceSettings,
+  onVoiceSettingsChange,
+  synthesisSupported,
+  recognitionSupported,
+  italianVoices,
+  speaking,
+  listening,
+  voiceStatus,
+  onToggleListening,
+  onStopVoice,
+}: Props) {
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -18,15 +46,90 @@ export default function AssistantPanel({ messages, thinking, onSend }: Props) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, thinking]);
 
-  const submit = (value = text) => {
+  const submit = (value = draft) => {
     const clean = value.trim();
     if (!clean || thinking) return;
-    setText('');
+    onDraftChange('');
     onSend(clean);
   };
 
+  const updateVoice = (patch: Partial<VoiceSettings>) =>
+    onVoiceSettingsChange({ ...voiceSettings, ...patch });
+
   return (
     <section className="panel chat-panel" aria-label="Chat con Robottino">
+      <div className="voice-bar" aria-label="Controlli voce">
+        <button
+          type="button"
+          className={voiceSettings.enabled ? 'on' : ''}
+          aria-pressed={voiceSettings.enabled}
+          disabled={!synthesisSupported}
+          onClick={() => updateVoice({ enabled: !voiceSettings.enabled })}
+        >
+          {!synthesisSupported ? 'Voce non disponibile' : voiceSettings.enabled ? 'Voce accesa' : 'Voce spenta'}
+        </button>
+        <button
+          type="button"
+          className={listening ? 'on listening' : ''}
+          aria-pressed={listening}
+          disabled={!recognitionSupported || thinking || speaking}
+          title={speaking ? 'Aspetta che Robottino finisca di parlare' : undefined}
+          onClick={onToggleListening}
+        >
+          {listening ? '● Ascolto… ferma' : '🎙 Parla'}
+        </button>
+        {speaking && (
+          <button type="button" onClick={onStopVoice}>Ferma voce</button>
+        )}
+        <details className="voice-settings">
+          <summary>Voce</summary>
+          <div className="voice-settings-body">
+            <label>
+              Voce italiana
+              <select
+                value={voiceSettings.voiceURI}
+                disabled={!synthesisSupported || italianVoices.length === 0}
+                onChange={(event) => updateVoice({ voiceURI: event.target.value })}
+              >
+                <option value="">
+                  {italianVoices.length ? 'Automatica italiana' : 'Predefinita (italiana non trovata)'}
+                </option>
+                {italianVoices.map((voice) => (
+                  <option key={voice.voiceURI} value={voice.voiceURI}>
+                    {voice.name} ({voice.lang})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Velocità {voiceSettings.rate.toFixed(2)}×
+              <input
+                type="range" min="0.7" max="1.3" step="0.05"
+                value={voiceSettings.rate}
+                disabled={!synthesisSupported}
+                onChange={(event) => updateVoice({ rate: Number(event.target.value) })}
+              />
+            </label>
+            <label>
+              Tono {voiceSettings.pitch.toFixed(2)}
+              <input
+                type="range" min="0.8" max="1.2" step="0.05"
+                value={voiceSettings.pitch}
+                disabled={!synthesisSupported}
+                onChange={(event) => updateVoice({ pitch: Number(event.target.value) })}
+              />
+            </label>
+          </div>
+        </details>
+      </div>
+
+      <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>
+      <p className="voice-privacy">
+        Il microfono parte solo quando tocchi “Parla” e ascolta una frase.
+        Il riconoscimento del browser può usare un servizio online, quindi non
+        è garantito offline; l’app non salva l’audio.
+      </p>
+
       <div className="chat-quick" aria-label="Comandi rapidi">
         {QUICK.map((label) => (
           <button key={label} type="button" disabled={thinking}
@@ -37,7 +140,7 @@ export default function AssistantPanel({ messages, thinking, onSend }: Props) {
       </div>
       <div className="chat-messages" ref={listRef} aria-live="polite">
         {messages.length === 0 && (
-          <p className="chat-empty">Ciao! Scrivimi o tocca un comando. La conversazione resta solo in questa sessione.</p>
+          <p className="chat-empty">Ciao! Scrivimi, tocca un comando o premi “Parla”. La conversazione resta solo in questa sessione.</p>
         )}
         {messages.map((message) => (
           <div key={message.id} className={`chat-bubble ${message.role}`}>
@@ -49,15 +152,15 @@ export default function AssistantPanel({ messages, thinking, onSend }: Props) {
       </div>
       <div className="chat-input-row">
         <input
-          value={text}
-          onChange={(event) => setText(event.target.value)}
+          value={draft}
+          onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={(event) => event.key === 'Enter' && submit()}
-          placeholder="Scrivi a Robottino…"
+          placeholder={listening ? 'Sto ascoltando…' : 'Scrivi a Robottino…'}
           aria-label="Messaggio per Robottino"
           autoComplete="off"
           enterKeyHint="send"
         />
-        <button type="button" disabled={thinking || !text.trim()} onClick={() => submit()}>
+        <button type="button" disabled={thinking || !draft.trim()} onClick={() => submit()}>
           Invia
         </button>
       </div>

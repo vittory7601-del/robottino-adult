@@ -6,8 +6,11 @@ export function normalize(text: string): string {
   return ` ${text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, ' ').trim()} `;
 }
-const has = (t: string, ...words: string[]) => words.some((w) => t.includes(` ${w} `) || t.includes(` ${w}`));
-const phrase = (t: string, ...phrases: string[]) => phrases.some((p) => t.includes(p));
+// Normalized text is wrapped in spaces. Match whole words/phrases only:
+// substring matching made "nascondi simbolo" contain "di si" and answer Sì.
+const phrase = (t: string, ...phrases: string[]) =>
+  phrases.some((p) => t.includes(` ${p.trim()} `));
+const has = phrase;
 
 const MOTIONS: [Motion, string, string[]][] = [
   ['wave', 'Ti saluto!', ['saluta', 'salutami', 'fai ciao', 'saluto']],
@@ -69,9 +72,28 @@ function result(reply: string, actions: AssistantAction[] = [], expression: Expr
 export function interpret(raw: string, seed = 0, now = new Date()): AssistantResult {
   const t = normalize(raw);
   const negated = phrase(t, ' non ', ' mai ');
-  const commandLike = [...MOTIONS.flatMap((m) => m[2]), ...BACKGROUNDS.flatMap((b) => b[2])]
-    .some((w) => t.includes(w));
+  const commandLike = [
+    ...MOTIONS.flatMap((m) => m[2]),
+    ...BACKGROUNDS.flatMap((b) => b[2]),
+    'simbolo', 'simboli', 'fumetto', 'nuvoletta',
+  ].some((w) => phrase(t, w));
   if (negated && commandLike) return result('Va bene, non lo faccio.', [], 'calmo');
+
+  // Symbol hide/show has priority over every motion: in particular,
+  // "nascondi simbolo" must never be read as the yes command "di sì".
+  if (phrase(t, 'simbolo', 'simboli')) {
+    if (phrase(t, 'nascondi', 'nascondere', 'togli', 'rimuovi', 'via', 'nessun', 'nessuno', 'spegni', 'chiudi')) {
+      return result('Simbolo nascosto.', [{ type: 'emotion', value: 'nessuno' }], 'calmo');
+    }
+    if (phrase(t, 'mostra', 'mostrare', 'metti', 'accendi', 'riaccendi')) {
+      const specific = EMOTIONS.find(([symbol, , , words]) =>
+        symbol !== 'nessuno' && words.some((w) => phrase(t, w)));
+      if (specific) {
+        return result(specific[2], [{ type: 'emotion', value: specific[0] }], specific[1]);
+      }
+      return result('Ecco un simbolo.', [{ type: 'emotion', value: 'comprensione' }]);
+    }
+  }
 
   if (phrase(t, 'aiuto', 'cosa sai fare', 'che sai fare', 'comandi')) return result(HELP, [{ type: 'emotion', value: 'comprensione' }]);
   if (phrase(t, 'che ore', 'ora e', 'orario')) return result(timeReply(now), [], 'calmo');
@@ -114,16 +136,16 @@ export function interpret(raw: string, seed = 0, now = new Date()): AssistantRes
   if (phrase(t, 'sfondo originale', 'originale')) return result('Sfondo originale ripristinato, torno alla grandezza normale.', [{ type: 'original-background' }]);
 
   for (const [id, name, words] of BACKGROUNDS) {
-    if (words.some((w) => t.includes(w))) {
+    if (words.some((w) => phrase(t, w))) {
       return result(`Ecco ${name}: mi adatto all’ambiente con i piedi a terra.`, [{ type: 'background', value: id }]);
     }
   }
   for (const [id, name, words] of PRESETS) {
-    if (words.some((w) => t.includes(w))) return result(`Sfondo ${name} applicato.`, [{ type: 'preset', value: id }]);
+    if (words.some((w) => phrase(t, w))) return result(`Sfondo ${name} applicato.`, [{ type: 'preset', value: id }]);
   }
 
   for (const [motion, reply, words] of MOTIONS) {
-    if (words.some((w) => t.includes(w))) return result(reply, [{ type: 'motion', value: motion }]);
+    if (words.some((w) => phrase(t, w))) return result(reply, [{ type: 'motion', value: motion }]);
   }
   // Standalone sì/no only (avoid matching inside sentences).
   const trimmed = t.trim();
@@ -131,9 +153,9 @@ export function interpret(raw: string, seed = 0, now = new Date()): AssistantRes
   if (trimmed === 'no') return result('No.', [{ type: 'motion', value: 'no' }], 'calmo');
 
   for (const [symbol, expression, reply, words] of EMOTIONS) {
-    if (words.some((w) => t.includes(w))) return result(reply, [{ type: 'emotion', value: symbol }], expression);
+    if (words.some((w) => phrase(t, w))) return result(reply, [{ type: 'emotion', value: symbol }], expression);
   }
-  if (phrase(t, 'parla', 'parlami')) return result('Ciao! Posso parlare qui in chat e nel fumetto. La voce vera arriverà nella prossima fase.', [{ type: 'expression', value: 'parla' }], 'parla');
+  if (phrase(t, 'parla', 'parlami')) return result('Ciao! Posso parlare qui in chat e nel fumetto. Se accendi la voce qui in chat, posso anche leggerti le risposte.', [{ type: 'expression', value: 'parla' }], 'parla');
   if (phrase(t, 'arrivederci', 'a dopo', 'buonanotte')) return result('A dopo! Resto qui ad aspettarti.', [{ type: 'motion', value: 'wave' }, { type: 'emotion', value: 'sonno' }], 'calmo');
   if (has(t, 'ciao', 'buongiorno', 'buonasera', 'salve', 'ehi')) {
     return result(pick(GREETINGS, seed), [{ type: 'motion', value: 'wave' }, { type: 'emotion', value: 'felicita' }]);
