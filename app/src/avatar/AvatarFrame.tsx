@@ -27,7 +27,7 @@ const EXPRESSIONS: Expression[] = ['felice', 'calmo', 'sorpreso', 'triste', 'asc
 // motion/expression values from the parent app and clicks the sheet's own
 // buttons, so avatar logic is not rewritten. Cross-sheet links are turned
 // into view-switch messages to the parent instead of broken file links.
-const BRIDGE = `<script>
+const BRIDGE = `<style>#sheetLink{display:none!important}</style><script>
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
   var EXPRESSIONS = ${JSON.stringify(EXPRESSIONS)};
