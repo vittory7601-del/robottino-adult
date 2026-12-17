@@ -1,7 +1,8 @@
-# Integrazione avatar e assistente — stato Fase 5
+# Integrazione avatar e assistente — stato Fase 9
 
-Aggiornato il 17 dicembre 2026. Questo documento sostituisce la descrizione
-Fase 1: chat, voce e memoria non sono più segnaposti.
+Aggiornato il 17 dicembre 2026. Questo documento sostituisce le descrizioni
+delle fasi precedenti: chat, voce, memoria, organizzatore, benessere,
+fotocamera e Dati sono implementati localmente nelle rispettive fasi.
 
 ## Architettura
 
@@ -18,7 +19,8 @@ Fase 1: chat, voce e memoria non sono più segnaposti.
   `assistant/intents.ts` (regole italiane deterministiche),
   `assistant/replies.ts` (risposte base), `assistant/speech.ts` (sintesi e
   riconoscimento browser), `assistant/memory.ts` (memoria controllabile),
-  `AssistantPanel.tsx` e `MemoryPanel.tsx` (UI discreta in Chat).
+  `AssistantPanel.tsx`, `MemoryPanel.tsx`, `OrganizerPanel.tsx`,
+  `WellbeingPanel.tsx`, `CameraPanel.tsx` e `DataPanel.tsx` lazy (UI discreta).
 
 ## Ponte app ↔ avatar
 
@@ -47,8 +49,9 @@ non vengono riscritti dal ponte. Regole:
 
 ## Layout e primo piano
 
-All'apertura si vede solo Robottino grande, con quattro controlli discreti:
-Animazioni, Personalizza, Movimenti, Chat. Titolo, hint e controlli interni
+All'apertura si vede solo Robottino grande, con controlli discreti e
+scorrevoli in basso: Animazioni, Personalizza, Movimenti, Chat, Organizza,
+Benessere, Fotocamera, Dati. Titolo, hint e controlli interni
 della scheda restano nascosti finché Betty non apre Animazioni/Personalizza.
 Quando un pannello si apre, Robottino sale senza diventare piccolo; chat,
 voce e memoria stanno in basso e non devono coprire volto/corpo. In
@@ -70,8 +73,11 @@ sul telefono reale, inclusi tastiera e rotazione.
   Cronologia spenta di default, massimo 100 messaggi; ricordi massimo 50 e
   solo dopo conferma; export/import JSON validato senza sovrascritture
   silenziose; cancellazioni confermate e isolate da personalizzazione/sfondi.
-- Cancellare dati sito/browser può rimuovere tutto: export JSON e codice
-  scelte sono backup manuali.
+- Fase 9 aggiunge inventario Dati, backup unico validato con anteprima e
+  cancellazioni per categoria. Il backup esclude foto fotocamera, immagine
+  personale, testi fumetto, cronologia, audio e permessi.
+- Cancellare dati sito/browser può rimuovere tutto: backup unico, export
+  singoli e codice scelte sono backup manuali.
 
 ## Voce e privacy
 
@@ -84,25 +90,28 @@ sul telefono reale, inclusi tastiera e rotazione.
 - Avviso in UI: il riconoscimento del browser può usare un servizio online e
   non è garantito offline; l'app non salva audio. Anche alcune voci di
   sistema possono dipendere da servizi del sistema operativo.
-- Nessun `getUserMedia`, nessuna API key, nessun endpoint AI, nessun
-  tracciamento applicativo. Il codice app non fa richieste di rete esterne;
-  carica solo asset locali inclusi nella build.
+- `getUserMedia` solo dopo tocco esplicito in Fotocamera, audio disattivato
+  e foto solo in sessione. Nessuna API key, endpoint AI o tracciamento
+  applicativo. Il codice app non fa richieste di rete esterne; carica solo
+  asset locali inclusi nella build.
 
-## Sicurezza e accessibilità — audit chiusura Fase 4
+## Sicurezza e accessibilità — audit Fase 9
 
 - Ricerca sorgenti: nessuna chiave/segreto, nessun Authorization/Bearer,
   nessun `eval`; le occorrenze `fetch`/`new Function` sono dentro la libreria
   Three.js incorporata, non chiamate applicative a servizi esterni.
-- Import JSON memoria/configurazioni validati prima della scrittura; import
-  invalido o sensibile non applica modifiche parziali silenziose.
+- Import JSON singoli e backup unico validati prima della scrittura;
+  anteprima e conferma per il backup unico; import invalido o sensibile
+  annulla tutto. In caso di errore di scrittura tra archivi separati, l'app
+  prova a ripristinare lo snapshot precedente e dichiara l'esito.
 - Filtro dati sensibili per ricordi/cronologia: password/PIN/OTP/API key/
   token/IBAN/carta/CVV/codice fiscale/documenti evidenti. È una rete di
   sicurezza, non una garanzia assoluta.
 - Accessibilità base app: `lang="it"`, titolo iframe, nomi accessibili dei
-  pulsanti, `aria-pressed` su controlli principali/voce, stati `aria-live`,
-  focus tastiera visibile e target app principali di almeno 44 px dopo la
-  correzione minima di chiusura. Le schede avatar storiche non sono state
-  riscritte per questo audit; restano da giudicare con uso reale/assistivo.
+  pulsanti, `aria-pressed`, stati `aria-live`, focus tastiera visibile,
+  target principali almeno 44 px, barra inferiore scorrevole e
+  `prefers-reduced-motion` per l'app React. Le schede avatar storiche non
+  sono state riscritte; restano da giudicare con uso reale/assistivo.
 - Contrasto: testo principale bianco su blu e pulsanti attivi superano 4,5:1
   nei colori base; la bolla Robottino è stata scurita in chiusura perché il
   blu precedente era circa 3,69:1.
@@ -114,7 +123,7 @@ app e 12 sfondi WebP. Le schede sono lazy e caricate una alla volta, ma il
 primo caricamento e il cambio vista possono essere lenti su telefoni deboli o
 rete lenta. Vite segnala chunk oltre 500 kB: warning noto, non errore.
 
-Fase 5 aggiunge manifest PWA italiano, icone e service worker generato con
+La PWA aggiunge manifest italiano, icone e service worker generato con
 precache versionato (app shell, schede, icone, pagina offline e 12 sfondi).
 Registrazione solo produzione/HTTPS e scope relativo per GitHub Pages.
 Navigazioni network-first con fallback cache/offline, asset hashati
@@ -129,9 +138,13 @@ pending; riconoscimento vocale può richiedere Internet.
 - `fase-3-personalizzazione`: PR #2 aperta, non mergiata.
 - `integrazione-fase2-3`: PR #3 aperta, non mergiata.
 - `fase-4-assistente`: PR #4 aperta, non mergiata.
-- La copia locale Fase 5 deriva dalla chiusura Fase 4 e aggiunge PWA
-  offline/installabile, documentazione e test dedicati.
+- `fase-5-offline`: PR #5 aperta, non mergiata.
+- `fase-6-assistente`: PR #6 aperta, non mergiata.
+- `fase-7-personalita`: PR #7 aperta, non mergiata.
+- `fase-8-visione`: PR #8 aperta, non mergiata.
+- La copia locale Fase 9 deriva da Fase 8 e aggiunge consolidamento
+  Dati/privacy, backup unico, audit, documentazione e test dedicati.
   Pubblicazione e merge restano decisioni esplicite di Betty; non dichiarare
   online ciò che è solo locale.
 
-Checklist di prova: `docs/FASE-4-CHECKLIST.md`.
+Checklist di prova finale: `docs/FASE-9-CHECKLIST-TELEFONO.md`.
