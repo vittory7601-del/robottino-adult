@@ -1,39 +1,233 @@
 # Robottino Adult
 
-Progetto ricreato da zero il 17 dicembre 2026, dopo la cancellazione del
-repository precedente decisa da Betty. Assistente personale con avatar 3D
-animato, voce naturale, memoria persistente e intelligenza locale.
-Nessun servizio a pagamento, nessuna API key: funzionamento locale/offline.
+Assistente personale con avatar 3D animato, personalizzazione, chat locale,
+voce del browser, memoria controllabile, organizzatore, personalità,
+benessere, giochi, visione privacy e backup unico locale sul dispositivo.
 
-## Stato — Fase 1
+Progetto ricreato il 17 dicembre 2026 dopo la cancellazione del repository
+precedente decisa da Betty. Regole stabili: spesa zero, nessuna API key,
+nessun servizio a pagamento o abbonamento, preferenza per funzionamento
+locale/offline, `main` mai modificato direttamente e nessun merge senza
+autorizzazione esplicita di Betty.
 
-- Avatar 3D già pronto, spostato in `app/src/avatar/` senza riscriverlo:
-  - `scheda-animazioni-v4.html` — movimenti, espressioni, gambe personalizzabili
-  - `scheda-personalizzazione-v23.html` — nome, colori, aspetto, accessori
-  - Le due schede sono importate dal componente principale
-    (`app/src/avatar/AvatarFrame.tsx`) come moduli HTML e mostrate con
-    `srcDoc`; la libreria 3D è incorporata nei file, nessun CDN.
-- Il personaggio resta sempre visibile in primo piano: chat, pannelli e
-  schede in basso occupano una riga propria del layout e non lo coprono mai.
-  Quando un pannello si apre, l'area dell'avatar si riduce e il personaggio
-  sale e si rimpicciolisce leggermente.
-- Movimenti ed espressioni sono comandati dall'app con messaggi controllati
-  (`postMessage` con valori in lista chiusa, stessa origine).
-- Le personalizzazioni sono salvate sul dispositivo (`localStorage` delle
-  schede, con autosalvataggio e codice delle scelte). Limite noto: possono
-  sparire se si cancellano i dati del sito/browser; il codice delle scelte
-  permette di ripristinarle.
-- Limite noto: la tastiera reale non è ancora stata provata sul telefono
-  (solo simulazione con altezza ridotta).
+## Stato al 17 dicembre 2026
 
-## Comandi
+| Fase | Stato | Contenuto |
+|---|---|---|
+| 1 — Avatar | In `main` | Robottino grande in primo piano, schede Animazioni/Personalizzazione con libreria 3D incorporata, controlli discreti in basso. |
+| 2 — Animazioni | Branch `fase-2-animazioni`, integrata nel lavoro Fase 4 | Saluta con palmo/pollice corretti, Balla e Salta ritoccati, Abbraccio. |
+| 3 — Personalizzazione | Branch `fase-3-personalizzazione`, PR #2 aperta | Nome/colori/maschere/accessori, configurazioni nominate, 12 sfondi, stanza 3D, grandezza in scena, fumetto e simboli. |
+| Integrazione 2+3 | Branch `integrazione-fase2-3`, PR #3 aperta | Pose Fase 2 anche in Personalizza/stanza, senza perdere Fase 3. |
+| 4 — Assistente | Branch `fase-4-assistente`, PR #4 aperta | Chat locale e comandi, voce italiana del browser, memoria locale controllabile. |
+| 5 — Offline/installabile | Branch `fase-5-offline`, PR #5 aperta | Manifest PWA italiano, icone, service worker versionato, installazione e fallback offline. |
+| 6 — Assistente utile | Branch `fase-6-assistente`, PR #6 aperta | Promemoria, note, liste/compiti/spesa, timer, notifiche con permesso, calcoli/conversioni/date/spiegazioni locali oneste. |
+| 7 — Personalità e benessere | Branch `fase-7-personalita`, PR #7 aperta | Tono/battute regolabili, saluto per ora/nome, routine mattina/sera con serie giorni, promemoria acqua/movimento opt-in, respirazione/pausa occhi/stretching, diario umore facoltativo, giochi locali con punteggi. |
+| 8 — Visione privacy | Branch `fase-8-visione`, PR #8 aperta | Fotocamera solo su tocco esplicito, foto solo in memoria di sessione, analisi locale luce/contrasto/colori, QR/codici con BarcodeDetector se disponibile, strumenti immagine e salvataggio solo esplicito. |
+| 9 — Consolidamento finale | Copia locale da Fase 8, non ancora pubblicata | Pannello Dati e privacy, inventario locale, backup unico validato con anteprima, cancellazioni per categoria, audit privacy/accessibilità e checklist telefono finale. |
+
+`main` resta alla Fase 1 (`732e3ca`). Le PR #2–#8 sono aperte e non
+mergiate: la decisione finale di pubblicazione/merge è esclusivamente di
+Betty. Questa copia locale Fase 9 deriva da Fase 8; eventuale pubblicazione
+su branch/PR va verificata separatamente prima di dichiararla online.
+Installazione, apertura offline e notifiche reali sul telefono sono pending.
+
+Anteprima di lavoro: <https://vittory7601-del.github.io/robottino-adult/>
+Usare sempre il link fresco con query di versione fornito insieme alla build
+da provare, perché il browser del telefono può conservare una copia vecchia.
+
+## Che cosa sa fare
+
+- **Avatar:** Robottino resta protagonista a figura intera; pannelli e chat
+  sono discreti in basso e non devono coprire volto/corpo.
+- **Animazioni e movimenti:** Saluta, Cammina, Balla, Salta, Sì, No, Inchino,
+  Seduto, Bravo, Abbraccio, più espressioni.
+- **Personalizza:** nome, colori, maschere Classica/Con viso/Dolce, aspetto,
+  accessori, personalità, configurazioni con nome in IndexedDB
+  (salva/richiama/duplica/rinomina/esporta/importa/elimina/ripristina).
+- **Ambienti:** preset, immagine personale locale, stanza 3D
+  Giorno/Notte e Azzurra/Rosa, galleria di 12 ambienti e grandezza in scena
+  Automatica/Grande/Media/Piccola con piedi appoggiati.
+- **Fumetto:** nuvolette Robottino/utente, dimensione/posizione e simboli
+  emozionali coerenti.
+- **Chat locale (4.1):** risposte base oneste in italiano e comandi
+  deterministici per movimenti, espressioni/simboli, 12 sfondi, stanza,
+  grandezza e fumetto. Non è un modello linguistico generale e non finge di
+  sapere tutto: per richieste sconosciute dichiara il limite e propone
+  comandi noti. Nessuna chiamata a servizi AI.
+- **Voce (4.2):** sintesi `it-IT` del browser con on/off, scelta voce
+  italiana se disponibile, velocità/tono e stop. Riconoscimento solo dopo il
+  tocco esplicito su **Parla**, una frase alla volta, nessun ascolto continuo;
+  finale incerto da confermare, tastiera sempre disponibile.
+- **Memoria (4.3):** cronologia spenta di default e attivabile; ricordi solo
+  dopo conferma esplicita; elenco/modifica/cancella/export/import JSON;
+  rifiuti per password, codici e altri dati sensibili evidenti.
+- **Offline/installabile (Fase 5):** manifest PWA italiano, icone normali/
+  maskable/Apple, service worker con precache versionato di app, schede e
+  12 sfondi, indicatore Online/Offline, pulsante Installa/istruzioni e
+  aggiornamento attivato solo da Betty. Dettagli in `docs/FASE-5-OFFLINE.md`.
+- **Organizzatore (Fase 6):** pulsante **Organizza** con Oggi/Promemoria/
+  Liste/Note/Timer, CRUD con conferme, export/import JSON e comandi
+  testo/voce italiani per date relative, liste, note, completamenti sicuri
+  e timer. Notifiche solo con permesso esplicito, fallback avviso in app e
+  limiti PWA chiusa dichiarati. Conversazione locale con calcoli sicuri,
+  conversioni, giorni tra date, spiegazioni base e suggerimenti da
+  organizzatore/memoria; nessun finto LLM o Internet. Dettagli in
+  `docs/FASE-6-ASSISTENTE.md`.
+- **Personalità e benessere (Fase 7):** pulsante **Benessere** con tono
+  Dolce/Allegro/Calmo/Professionale, quantità battute, saluto in base a
+  ora/nome/routine/agenda, risposte variate e contesto ultimo argomento
+  (“e poi?”). Routine mattina/sera personalizzabili con checklist
+  giornaliera che si azzera al cambio data e serie di giorni;
+  promemoria acqua/movimento solo opt-in, integrati in Organizza.
+  Respirazione guidata visiva con voce opzionale e stop, pausa occhi
+  20 secondi, mini stretching dolce con avviso non medico, diario umore
+  locale facoltativo cancellabile/esportabile. Giochi locali: indovina
+  numero, quiz cultura generale italiano, parola misteriosa, storie e
+  barzellette originali, punteggi locali; comandi testo/voce. Dettagli in
+  `docs/FASE-7-PERSONALITA-BENESSERE.md`.
+- **Visione privacy (Fase 8):** pulsante **Fotocamera**; comandi testo/voce
+  aprono solo il pannello e non attivano mai la camera. Attivazione, scatto
+  singolo e salvataggio richiedono tocchi espliciti; spegnimento dopo scatto,
+  chiusura pannello, pagina nascosta o 2 minuti. Foto solo in memoria di
+  sessione (mai IndexedDB/upload), cancellabile e assente dopo reload.
+  Alternativa immagine locale; lente/zoom, specchio, cambio camera, torcia se
+  supportata, rotazione/ritaglio/filtri. Analisi locale onesta di dimensioni,
+  orientamento, luminosità, contrasto, saturazione, dettaglio e colori
+  dominanti approssimativi; QR/codici con `BarcodeDetector` se disponibile.
+  Nessun riconoscimento di persone, volti o oggetti e nessuna descrizione AI
+  inventata. Dettagli in `docs/FASE-8-VISIONE-PRIVACY.md`.
+- **Dati e backup unico (Fase 9):** pulsante **Dati** con inventario locale
+  conteggi/spazio stimato, export/import JSON versionato di memoria,
+  Organizza, Benessere/personalità/routine, voce e personalizzazione/
+  configurazioni. Import validato prima della scrittura, anteprima conteggi,
+  conferma, duplicati saltati e configurazioni rinominate. Esclude foto
+  fotocamera, immagine personale, testi fumetto, cronologia, audio e
+  permessi. Cancellazioni confermate per categoria e spiegazioni
+  permessi/offline. Dettagli in `docs/FASE-9-FINALE.md`.
+
+## Privacy e dati locali
+
+- Personalizzazione, configurazioni, sfondi, fumetto, impostazioni voce,
+  cronologia e ricordi restano nel browser del dispositivo
+  (`localStorage` e/o IndexedDB separati). Cancellare i dati del sito può
+  eliminarli: export JSON e codice delle scelte sono i backup manuali.
+- La memoria assistente usa IndexedDB `robottino-adult-assistente`
+  (`messaggi`, `ricordi`, `impostazioni`) con fallback locale dichiarato.
+  Cancellarla non tocca personalizzazione, sfondi o configurazioni.
+- L'organizzatore usa IndexedDB separato `robottino-adult-organizzatore`
+  (`elementi`, `impostazioni`) con fallback locale dichiarato; massimo 200
+  elementi. Cancellarlo non tocca memoria, personalizzazione o sfondi.
+- Personalità/benessere usa IndexedDB separato
+  `robottino-adult-benessere` con fallback locale dichiarato: tono/battute,
+  routine/checklist/serie, diario umore (massimo 365 registrazioni) e
+  punteggi. Export/import JSON validato; cancellazione diario o dati
+  Benessere separata e non tocca memoria, Organizza o personalizzazione
+  (i promemoria acqua/movimento opt-in in Organizza vengono rimossi).
+  Il diario è facoltativo e non è una valutazione medica.
+- Cronologia: massimo 100 messaggi, solo se attivata. Ricordi: massimo 50,
+  solo dopo conferma. Messaggi/ricordi sensibili evidenti non vengono
+  salvati; il filtro è una rete di sicurezza, non una garanzia assoluta:
+  non inserire mai password, PIN, OTP, API key, documenti o dati bancari.
+- Il backup unico Fase 9 è un file manuale scelto da Betty: contiene dati
+  personali strutturati e va conservato con cura. Non contiene foto,
+  immagine personale, testi fumetto, cronologia, audio o permessi.
+- La foto Fase 8 resta solo in memoria di sessione e non viene scritta in
+  IndexedDB/`localStorage` né caricata; solo **Salva copia** scarica un PNG
+  su tocco esplicito. I contenuti QR/codici non vengono aperti automaticamente.
+- L'immagine personale e i testi delle nuvolette restano locali; gli export
+  JSON non contengono l'immagine personale né i testi del fumetto.
+- **Voce:** le voci dipendono da browser/sistema operativo e possono usare
+  servizi di sistema. Il riconoscimento del browser può elaborare l'audio
+  tramite un servizio online: non è garantito locale/offline. L'app non
+  salva l'audio; può salvare solo il testo riconosciuto se la cronologia è
+  attiva e il messaggio non è sensibile.
+- Nessuna API key, nessun account richiesto dall'app, nessun tracciamento
+  applicativo e nessuna richiesta di rete esterna nel codice dell'app. Le
+  uniche risorse caricate sono i file dell'app e gli sfondi inclusi.
+
+## Limiti noti
+
+- Prova reale sul telefono di Betty ancora necessaria per: fluidità 3D,
+  tastiera, rotazione, tocchi, selettore foto/file, posizione download,
+  voce italiana reale, permesso microfono, eco e riconoscimento.
+- I test automatici headless usano WebGL software e mock di
+  sintesi/riconoscimento: verificano logica e UI, non audio/microfono reali.
+- Offline: dopo un primo caricamento online completo, app/schede/sfondi
+  sono in cache e dati/memoria restano locali. Installazione reale,
+  apertura standalone e aggiornamento sul telefono di Betty sono ancora da
+  provare; cancellare dati/cache del sito può rimuovere la copia offline.
+  Voce/riconoscimento dipendono dal dispositivo e il riconoscimento può
+  richiedere Internet.
+- Sfondi, stanza e fumetto vivono nella scheda Personalizzazione; i comandi
+  chat/voce passano a quella vista mantenendo Robottino in primo piano.
+- La build è pesante per un telefono lento: le due schede avatar con Three.js
+  incorporato sono caricate una alla volta, ma restano chunk grandi.
+
+## Come provare
+
+1. Aprire il link fresco dell'anteprima sul telefono.
+2. Verificare apertura: solo Robottino grande e pulsanti discreti in basso.
+3. **Movimenti:** Saluta, Balla, Salta, Abbraccio.
+4. **Personalizza:** colore/maschera/accessorio; Sfondo → Spiaggia,
+   Biblioteca, Stanza 3D Giorno/Notte; Sfondo originale; Fumetto; Salva una
+   configurazione e richiamala.
+5. **Chat:** scrivere `Ciao`, `Balla`, `Metti la spiaggia`,
+   `Stanza rosa di notte`, `Salta`, `Abbracciami`, `Sfondo originale`.
+6. **Voce:** attivare **Voce**, scrivere `Ciao`; poi toccare **Parla** e dire
+   `Balla`. Provare anche **Ferma voce** e il rifiuto del permesso microfono.
+7. **Memoria:** Chat → Memoria; lasciare la cronologia spenta o attivarla
+   consapevolmente; scrivere `Chiamami Betty`, confermare **Salva ricordo**,
+   chiedere `Come mi chiamo?`; poi provare modifica/cancella/export/import.
+8. **Offline:** toccare **Installa** o seguire le istruzioni Android/iPhone;
+   riaprire da Home, attivare modalità aereo e riprovare avatar, sfondi,
+   chat e memoria. Vedi `docs/FASE-5-OFFLINE.md`.
+9. **Organizza:** creare promemoria/nota/spesa/timer, modificarli,
+   completarli e cancellarli con conferma; in Chat provare
+   `Ricordami domani alle 9…`, `Cosa devo fare oggi?`, `Timer 1 minuto`,
+   un calcolo e una conversione. Vedi `docs/FASE-6-ASSISTENTE.md`.
+10. **Benessere:** cambiare tono/battute, spuntare la routine, provare
+    respirazione con stop, pausa occhi, stretching, diario umore e i tre
+    giochi; in Chat provare `Tono allegro`, `Routine mattina`,
+    `Respira con me`, `Quiz`, `Indovina numero`, `Parola misteriosa`.
+    Vedi `docs/FASE-7-PERSONALITA-BENESSERE.md`.
+11. **Fotocamera:** verificare che all'apertura sia spenta; in Chat scrivere
+    `Scatta foto` e confermare che si apra solo il pannello; toccare
+    **Attiva fotocamera**, provare anteprima/zoom/torcia se presente,
+    **Scatta foto** e spegnimento automatico; analizzare luce/colori,
+    provare filtri/ritaglio, **Leggi QR/codici**, **Cancella foto** e reload
+    senza foto. Vedi `docs/FASE-8-VISIONE-PRIVACY.md`.
+12. **Dati:** controllare inventario, esportare backup unico, reimportarlo
+    leggendo l'anteprima e annullando o confermando; provare una
+    cancellazione di categoria con dati di prova. Vedi `docs/FASE-9-FINALE.md`.
+13. Compilare `docs/FASE-9-CHECKLIST-TELEFONO.md` con OK / NO / NON TESTATO.
+
+## Sviluppo
 
 ```bash
 npm install
 npm run dev        # sviluppo locale
 npm run typecheck  # controllo tipi
-npm run build      # build di produzione in dist/
+npm run build      # build produzione in dist/ + dist/sw.js generato
+npm run icons      # rigenera le icone PWA locali
 ```
+
+Struttura principale:
+
+- `app/src/App.tsx` — orchestrazione app/pannelli/comandi.
+- `app/src/avatar/` — schede avatar e ponte controllato `AvatarFrame.tsx`.
+- `app/src/assistant/` — intenti, risposte, voce, memoria e pannelli chat.
+- `app/public/backgrounds/` — 12 sfondi WebP inclusi nella build.
+- `app/public/manifest.webmanifest`, `offline.html`, `icons/` — PWA.
+- `app/src/pwa/` — registrazione service worker e UI installazione/stato.
+- `scripts/generate-service-worker.mjs` — precache/versionamento cache.
+- `docs/FASE-5-OFFLINE.md` — strategia offline, privacy e prova telefono.
+- `docs/FASE-6-ASSISTENTE.md` — organizzatore, notifiche, privacy e limiti.
+- `docs/FASE-7-PERSONALITA-BENESSERE.md` — personalità, routine, benessere, giochi e limiti.
+- `docs/FASE-8-VISIONE-PRIVACY.md` — fotocamera su tocco, foto di sessione, analisi locale, codici e limiti.
+- `docs/FASE-9-FINALE.md` — Dati/privacy, backup unico, audit e limiti.
+- `docs/FASE-9-CHECKLIST-TELEFONO.md` — accettazione finale Betty OK/NO/NON TESTATO.
+- `docs/AVATAR-INTEGRATION.md` — integrazione avatar/ponte/privacy.
+- `docs/FASE-4-CHECKLIST.md` — accettazione Betty Fase 1–4.
 
 ## Regole del progetto
 
@@ -45,5 +239,3 @@ npm run build      # build di produzione in dist/
 6. Preferire funzionamento locale e offline.
 7. Non dichiarare test superati senza averli eseguiti.
 8. Conservare il lavoro esistente e documentare ogni modifica.
-
-Dettagli di integrazione: `docs/AVATAR-INTEGRATION.md`.

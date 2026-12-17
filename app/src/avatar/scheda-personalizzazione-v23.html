@@ -9,7 +9,18 @@
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:linear-gradient(180deg,#4a7fd6 0%,#3563bd 55%,#2c55a8 100%);color:#eaf4ff;font-family:system-ui,sans-serif}
 /* Robottino sempre in primo piano: anteprima a tutto schermo */
 #preview{position:fixed;inset:0;height:100dvh;overflow:hidden;background:linear-gradient(180deg,#5b8fe0,#3a6ac4)}
-#app{position:absolute;inset:0 0 78px 0;transition:bottom .35s ease}
+#backgroundLayer,#backgroundPreset,#backgroundImage{position:absolute;inset:0;pointer-events:none}
+#backgroundLayer{z-index:0;overflow:hidden}
+#backgroundPreset,#backgroundImage{background-position:center;background-repeat:no-repeat}
+#backgroundImage{opacity:0;transition:opacity .25s ease}
+#backgroundImage.visible{opacity:1}
+.bg-azzurro{background-image:radial-gradient(circle at 18% 18%,rgba(255,255,255,.72) 0 5%,rgba(255,255,255,0) 18%),radial-gradient(circle at 82% 24%,rgba(191,219,254,.75) 0 7%,rgba(191,219,254,0) 24%),linear-gradient(180deg,#8ec5ff 0%,#5b8fe0 48%,#3563bd 100%)}
+.bg-rosa{background-image:radial-gradient(circle at 20% 20%,rgba(255,255,255,.8) 0 6%,rgba(255,255,255,0) 20%),radial-gradient(circle at 84% 72%,rgba(249,168,212,.65) 0 10%,rgba(249,168,212,0) 30%),linear-gradient(180deg,#ffe4f1 0%,#fbcfe8 48%,#f9a8d4 100%)}
+.bg-notte{background-image:radial-gradient(circle at 12% 16%,#fff 0 1.5px,transparent 2.5px),radial-gradient(circle at 78% 12%,#fef9c3 0 18px,rgba(254,249,195,.22) 19px 34px,transparent 35px),radial-gradient(circle at 34% 34%,#fff 0 1px,transparent 2px),radial-gradient(circle at 64% 42%,#bfdbfe 0 1.5px,transparent 2.5px),radial-gradient(circle at 88% 58%,#fff 0 1px,transparent 2px),linear-gradient(180deg,#071633 0%,#12295e 55%,#1e3a8a 100%);background-size:180px 180px,100% 100%,240px 240px,210px 210px,260px 260px,100% 100%}
+.bg-verde{background-image:radial-gradient(ellipse 90% 42% at 12% 108%,#4ade80 0 58%,transparent 59%),radial-gradient(ellipse 95% 48% at 92% 112%,#22c55e 0 58%,transparent 59%),radial-gradient(circle at 82% 16%,rgba(254,240,138,.95) 0 5%,rgba(254,240,138,0) 17%),linear-gradient(180deg,#bae6fd 0%,#bbf7d0 58%,#86efac 100%)}
+.bg-tramonto{background-image:radial-gradient(circle at 50% 68%,#fff7cc 0 8%,#fbbf24 9% 15%,rgba(251,191,36,0) 29%),radial-gradient(ellipse 100% 38% at 50% 112%,#7c2d12 0 58%,transparent 59%),linear-gradient(180deg,#312e81 0%,#9d4edd 38%,#fb7185 68%,#fdba74 100%)}
+.bg-stanza{background-image:linear-gradient(90deg,transparent 0 12%,#fff7cc 12% 34%,transparent 34% 100%),linear-gradient(180deg,#dceeff 0 68%,#c89b72 68% 100%)}
+#app{position:absolute;inset:0 0 78px 0;z-index:1;transition:bottom .35s ease}
 body.panel-open #app{bottom:calc(78px + 32dvh)}
 canvas{display:block;touch-action:none}
 #previewName{position:absolute;top:calc(10px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:19px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none;z-index:3}
@@ -58,6 +69,63 @@ input[type=range]{width:100%;height:32px}
 .accRow:last-child{border-bottom:0}
 .accRow .checkRow{flex:1 1 130px;padding:4px 0}
 .accRow input[type=color]{width:38px;height:32px;padding:0;border:2px solid rgba(255,255,255,.85);border-radius:999px;background:transparent;cursor:pointer}
+.backgroundGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.backgroundChoice{display:flex;align-items:center;gap:9px;text-align:left;padding:8px 10px;border:2px solid transparent;background:rgba(29,53,87,.78)}
+.backgroundChoice.on{border-color:#fff;box-shadow:0 0 0 2px rgba(16,35,63,.75)}
+.backgroundPreview{flex:0 0 42px;width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.75);background-position:center;background-repeat:no-repeat;background-size:cover}
+.backgroundChoice span:last-child{font-size:14px;font-weight:650;line-height:1.15}
+#panel-sfondo .actions{margin-top:8px}
+#panel-sfondo button:disabled{opacity:.45;cursor:default}
+#roomChoice{width:100%;margin:10px 0 4px}
+.galleryGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.galleryChoice{position:relative;overflow:hidden;padding:0;border:2px solid rgba(255,255,255,.35);border-radius:14px;background:rgba(16,35,63,.85);text-align:center}
+.galleryChoice img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.galleryChoice span{display:block;padding:6px 3px 7px;font-size:12px;font-weight:700;line-height:1.1}
+.galleryChoice.on{border-color:#fff;box-shadow:0 0 0 2px #10233f,0 0 0 4px #7ec8ff;background:#7ec8ff;color:#10233f}
+@media (min-width:700px){.galleryGrid{grid-template-columns:repeat(4,minmax(0,1fr))}main{margin:0}section.panel{width:430px}}
+#roomControls{margin:4px 0 8px}
+/* Fumetto ed emozioni: overlay leggeri, fuori da volto e corpo */
+body.comic-on #app{top:104px}
+body.comic-on.comic-grande #app{top:128px}
+body.user-comic-on #app{bottom:154px}
+body.panel-open.user-comic-on #app{bottom:calc(78px + 32dvh)}
+.comicBubble{position:absolute;z-index:4;max-width:62%;padding:12px 15px;border:3px solid #1d4ed8;border-radius:22px;background:rgba(255,255,255,.96);color:#10233f;font-weight:700;line-height:1.25;box-shadow:0 8px 24px rgba(16,35,63,.28);opacity:0;visibility:hidden;transform:translateY(-8px) scale(.96);transition:opacity .32s ease,transform .32s ease,visibility .32s;pointer-events:none;overflow-wrap:anywhere}
+.comicBubble.show{opacity:1;visibility:visible;transform:translateY(0) scale(1)}
+.comicBubble::after{content:"";position:absolute;width:18px;height:18px;background:#fff;border-right:3px solid #1d4ed8;border-bottom:3px solid #1d4ed8;transform:rotate(45deg)}
+#robotBubble{top:calc(52px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-8px) scale(.96);text-align:center}
+#robotBubble.show{transform:translate(-50%,0) scale(1)}
+#robotBubble::after{left:50%;bottom:-12px;margin-left:-9px}
+body[data-comic-position="sinistra"] #robotBubble{left:12px;transform:translateY(-8px) scale(.96);text-align:left}
+body[data-comic-position="sinistra"] #robotBubble.show{transform:translateY(0) scale(1)}
+body[data-comic-position="sinistra"] #robotBubble::after{left:34px}
+body[data-comic-position="destra"] #robotBubble{left:auto;right:12px;transform:translateY(-8px) scale(.96);text-align:left}
+body[data-comic-position="destra"] #robotBubble.show{transform:translateY(0) scale(1)}
+body[data-comic-position="destra"] #robotBubble::after{left:auto;right:34px}
+.comicBubble.size-piccola{font-size:13px;padding:9px 12px;max-width:52%}
+.comicBubble.size-media{font-size:16px}
+.comicBubble.size-grande{font-size:20px;padding:15px 18px;max-width:76%}
+#robotBubble.speaking{animation:comicPulse 1.15s ease-in-out infinite}
+@keyframes comicPulse{0%,100%{box-shadow:0 8px 24px rgba(16,35,63,.28)}50%{box-shadow:0 8px 30px rgba(56,189,248,.62)}}
+#userBubble{left:12px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:40%;border-color:#0f766e;background:rgba(236,253,245,.96);transform:translateY(8px) scale(.96)}
+#userBubble.show{transform:translateY(0) scale(1)}
+#userBubble::after{left:28px;bottom:-12px;border-color:#0f766e;background:#ecfdf5}
+body.panel-open #userBubble{bottom:calc(96px + 32dvh + env(safe-area-inset-bottom));max-width:34%}
+#emotionSymbols{position:absolute;z-index:4;top:calc(118px + env(safe-area-inset-top));left:12px;display:flex;gap:3px;align-items:flex-start;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .3s ease,transform .3s ease,visibility .3s}
+#emotionSymbols.show{opacity:1;visibility:visible;transform:translateY(0)}
+body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
+#emotionSymbols span{display:inline-block;font-size:38px;font-weight:900;line-height:1;color:#fff;text-shadow:0 2px 0 #1d4ed8,0 5px 12px rgba(16,35,63,.45);animation:emotionFloat 1.6s ease-in-out infinite}
+#emotionSymbols span:nth-child(2){animation-delay:.18s;font-size:30px;margin-top:10px}
+#emotionSymbols span:nth-child(3){animation-delay:.36s;font-size:34px;margin-top:3px}
+#emotionSymbols .pink{color:#fda4af}#emotionSymbols .gold{color:#fde68a}#emotionSymbols .cyan{color:#a5f3fc}#emotionSymbols .blue{color:#bfdbfe}
+@keyframes emotionFloat{0%,100%{transform:translateY(0) rotate(-3deg) scale(1)}50%{transform:translateY(-9px) rotate(4deg) scale(1.12)}}
+.emotionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.emotionGrid button{padding:11px 8px;font-weight:650}
+@media (min-width:700px){body.comic-on #app{top:118px}.comicBubble{max-width:420px}.comicBubble.size-grande{max-width:520px}#userBubble{max-width:330px;bottom:104px}body.panel-open #userBubble{max-width:300px}#emotionSymbols{left:28px;top:132px}#emotionSymbols span{font-size:44px}}
+@media (orientation:landscape) and (max-height:540px){body.comic-on #app{top:82px}body.comic-on.comic-grande #app{top:96px}#robotBubble{top:42px}.comicBubble.size-grande{font-size:17px}#userBubble{bottom:76px}body.panel-open #userBubble{bottom:calc(76px + 30dvh)}#emotionSymbols{top:92px}}
+@media (prefers-reduced-motion:reduce){.comicBubble,#emotionSymbols{transition:none}#emotionSymbols span,#robotBubble.speaking{animation:none}}
+
+#roomControls .actions{margin-top:6px}
+#backgroundStatus{min-height:20px}
 #sheetLink{position:fixed;left:10px;top:calc(66px + env(safe-area-inset-top));z-index:6;padding:8px 12px;border-radius:999px;background:rgba(16,35,63,.72);color:#fff;text-decoration:none;font-size:13px;font-weight:600;backdrop-filter:blur(6px)}
 @media (orientation:landscape) and (max-height:540px){#app{bottom:64px}body.panel-open #app{bottom:calc(64px + 30dvh)}#previewName{top:calc(6px + env(safe-area-inset-top));font-size:16px}#hint{top:calc(30px + env(safe-area-inset-top))}#sheetLink{top:calc(54px + env(safe-area-inset-top));padding:6px 10px;font-size:12px}section.panel{max-height:30dvh}#tabs button{padding:7px 10px;font-size:13px}} .moveGrid{display:flex;flex-wrap:wrap;gap:8px} .moveGrid button{flex:1 1 30%;padding:13px 8px;font-size:15px}
 </style>
@@ -73,7 +141,11 @@ input[type=range]{width:100%;height:32px}
 </head>
 <body>
 <div id="preview">
+  <div id="backgroundLayer" aria-hidden="true"><div id="backgroundPreset" class="bg-azzurro"></div><div id="backgroundImage"></div></div>
   <div id="app"></div>
+  <div id="robotBubble" class="comicBubble size-media" role="status" aria-live="polite"></div>
+  <div id="userBubble" class="comicBubble size-media" role="status" aria-live="polite"></div>
+  <div id="emotionSymbols" aria-hidden="true"></div>
   <div id="previewName">Robottino</div>
   <div id="hint">Gira il personaggio con il dito</div>
   <div id="btns"></div>
@@ -335,6 +407,110 @@ input[type=range]{width:100%;height:32px}
     <label class="field" for="greeting">Saluto preferito</label>
     <textarea id="greeting" maxlength="140">Ciao! Sono felice di vederti.</textarea>
   </section>
+  <section class="panel" id="panel-sfondo">
+    <label class="field">Ambiente</label>
+    <button type="button" class="backgroundChoice" id="roomChoice" aria-pressed="false"><span class="backgroundPreview bg-stanza"></span><span>Stanza 3D domestica</span></button>
+    <div id="roomControls" hidden>
+      <label class="field">Luce della stanza</label>
+      <div class="actions" id="roomLightChoices">
+        <button type="button" data-room-light="giorno">Giorno</button>
+        <button type="button" data-room-light="notte">Notte</button>
+      </div>
+      <label class="field">Arredo della stanza</label>
+      <div class="actions" id="roomVariantChoices">
+        <button type="button" data-room-variant="azzurra">Azzurra</button>
+        <button type="button" data-room-variant="rosa">Rosa</button>
+      </div>
+    </div>
+    <p class="note">Con stanza, galleria o immagine personale Robottino si riduce un po’ e appoggia i piedi al pavimento o al terreno dell’ambiente. Con lo sfondo originale torna alla grandezza normale.</p>
+    <label class="field">Grandezza in scena</label>
+    <div class="actions" id="sceneSizeChoices">
+      <button type="button" data-scene-size="automatica">Automatica</button>
+      <button type="button" data-scene-size="grande">Grande</button>
+      <button type="button" data-scene-size="media">Media</button>
+      <button type="button" data-scene-size="piccola">Piccola</button>
+    </div>
+    <p class="note">Automatica adatta scala e piedi a ogni ambiente. Grande, Media e Piccola mantengono la posizione sul pavimento.</p>
+    <label class="field">Galleria ambienti</label>
+    <div class="galleryGrid" id="backgroundGalleryChoices">
+      <button type="button" class="galleryChoice" data-background-gallery="salotto-moderno" aria-pressed="false"><img data-gallery-file="salotto-moderno.webp" alt="Anteprima sfondo Salotto moderno" loading="lazy" decoding="async"><span>Salotto moderno</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="studio-domestico" aria-pressed="false"><img data-gallery-file="studio-domestico.webp" alt="Anteprima sfondo Studio domestico" loading="lazy" decoding="async"><span>Studio domestico</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="camera-letto" aria-pressed="false"><img data-gallery-file="camera-letto.webp" alt="Anteprima sfondo Camera da letto" loading="lazy" decoding="async"><span>Camera da letto</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="giardino-parco" aria-pressed="false"><img data-gallery-file="giardino-parco.webp" alt="Anteprima sfondo Giardino e parco" loading="lazy" decoding="async"><span>Giardino e parco</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="spiaggia-tropicale" aria-pressed="false"><img data-gallery-file="spiaggia-tropicale.webp" alt="Anteprima sfondo Spiaggia tropicale" loading="lazy" decoding="async"><span>Spiaggia tropicale</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="montagna-natura" aria-pressed="false"><img data-gallery-file="montagna-natura.webp" alt="Anteprima sfondo Montagna e natura" loading="lazy" decoding="async"><span>Montagna e natura</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="paesaggio-invernale" aria-pressed="false"><img data-gallery-file="paesaggio-invernale.webp" alt="Anteprima sfondo Paesaggio invernale" loading="lazy" decoding="async"><span>Paesaggio invernale</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="ambiente-spaziale" aria-pressed="false"><img data-gallery-file="ambiente-spaziale.webp" alt="Anteprima sfondo Ambiente spaziale" loading="lazy" decoding="async"><span>Ambiente spaziale</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="aula-scolastica" aria-pressed="false"><img data-gallery-file="aula-scolastica.webp" alt="Anteprima sfondo Aula scolastica" loading="lazy" decoding="async"><span>Aula scolastica</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="castello-fantasy" aria-pressed="false"><img data-gallery-file="castello-fantasy.webp" alt="Anteprima sfondo Castello fantasy" loading="lazy" decoding="async"><span>Castello fantasy</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="caffetteria" aria-pressed="false"><img data-gallery-file="caffetteria.webp" alt="Anteprima sfondo Caffetteria" loading="lazy" decoding="async"><span>Caffetteria</span></button>
+      <button type="button" class="galleryChoice" data-background-gallery="biblioteca-elegante" aria-pressed="false"><img data-gallery-file="biblioteca-elegante.webp" alt="Anteprima sfondo Biblioteca elegante" loading="lazy" decoding="async"><span>Biblioteca elegante</span></button>
+    </div>
+    <div class="actions"><button type="button" id="originalBackgroundBtn">Sfondo originale</button></div>
+    <p class="note">Dodici ambienti illustrati: tocca un’anteprima per applicarlo subito dietro Robottino. La scelta viene ricordata su questo dispositivo e nelle configurazioni.</p>
+    <label class="field">Sfondi predefiniti</label>
+    <div class="backgroundGrid" id="backgroundChoices">
+      <button type="button" class="backgroundChoice" data-background="azzurro"><span class="backgroundPreview bg-azzurro"></span><span>Azzurro morbido</span></button>
+      <button type="button" class="backgroundChoice" data-background="rosa"><span class="backgroundPreview bg-rosa"></span><span>Rosa pastello</span></button>
+      <button type="button" class="backgroundChoice" data-background="notte"><span class="backgroundPreview bg-notte"></span><span>Notte stellata</span></button>
+      <button type="button" class="backgroundChoice" data-background="verde"><span class="backgroundPreview bg-verde"></span><span>Verde natura</span></button>
+      <button type="button" class="backgroundChoice" data-background="tramonto"><span class="backgroundPreview bg-tramonto"></span><span>Tramonto caldo</span></button>
+    </div>
+    <label class="field">Immagine personale</label>
+    <div class="actions">
+      <button type="button" id="changeBackgroundBtn">Carica immagine</button>
+      <button type="button" id="useBackgroundImageBtn" disabled>Usa immagine personale</button>
+      <button type="button" id="restoreBackgroundBtn">Sfondo originale</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="removeBackgroundBtn" disabled>Rimuovi immagine personale</button>
+    </div>
+    <input type="file" id="backgroundFile" accept="image/*" hidden>
+    <label class="field">Adattamento immagine</label>
+    <div class="actions" id="backgroundFitChoices">
+      <button type="button" data-background-fit="cover">Cover</button>
+      <button type="button" data-background-fit="contain">Intera</button>
+    </div>
+    <p class="note">L’immagine resta solo su questo dispositivo: viene ridimensionata e salvata localmente, mai inviata a servizi esterni. Nelle configurazioni esportate viene salvato solo il riferimento allo sfondo personale, non l’immagine.</p>
+    <p id="backgroundStatus" class="note" role="status"></p>
+  </section>
+
+  <section class="panel" id="panel-fumetto">
+    <label class="checkRow"><input type="checkbox" id="comicEnabled"> Nuvoletta di Robottino</label>
+    <label class="field" for="robotComicText">Testo di prova di Robottino</label>
+    <textarea id="robotComicText" maxlength="140">Ciao! Sono Robottino, felice di vederti.</textarea>
+    <label class="field">Dimensione nuvoletta</label>
+    <div class="actions" id="comicSizeChoices">
+      <button type="button" data-comic-size="piccola">Piccola</button>
+      <button type="button" data-comic-size="media">Media</button>
+      <button type="button" data-comic-size="grande">Grande</button>
+    </div>
+    <label class="field">Posizione nuvoletta</label>
+    <div class="actions" id="comicPositionChoices">
+      <button type="button" data-comic-position="sinistra">Sinistra</button>
+      <button type="button" data-comic-position="alto">Alto</button>
+      <button type="button" data-comic-position="destra">Destra</button>
+    </div>
+    <label class="checkRow"><input type="checkbox" id="comicUserEnabled"> Nuvoletta utente</label>
+    <label class="field" for="userComicText">Testo di prova utente</label>
+    <textarea id="userComicText" maxlength="140">Ciao Robottino!</textarea>
+    <label class="field">Simbolo emozionale</label>
+    <div class="emotionGrid" id="emotionSymbolChoices">
+      <button type="button" data-emotion-symbol="nessuno">Nessuno</button>
+      <button type="button" data-emotion-symbol="felicita">Felicità ♥ ★</button>
+      <button type="button" data-emotion-symbol="curiosita">Curiosità ?</button>
+      <button type="button" data-emotion-symbol="sorpresa">Sorpresa !</button>
+      <button type="button" data-emotion-symbol="pensiero">Pensiero •••</button>
+      <button type="button" data-emotion-symbol="affetto">Affetto ♥♥</button>
+      <button type="button" data-emotion-symbol="sonno">Sonno Zzz</button>
+      <button type="button" data-emotion-symbol="ascolto">Ascolto )))</button>
+      <button type="button" data-emotion-symbol="comprensione">Comprensione ✓</button>
+      <button type="button" data-emotion-symbol="tristezza">Tristezza ☹</button>
+    </div>
+    <p class="note">I simboli sono scelti da te e collegati alle espressioni esistenti, senza casualità. La nuvoletta si sincronizza con le risposte della chat locale. La voce si accende in Chat; il microfono parte solo al tocco e ascolta una frase.</p>
+    <p class="note">Dimensione, posizione, attivazione e simbolo fanno parte delle configurazioni. I testi delle nuvolette restano solo su questo dispositivo e non vengono inclusi in codice scelte, export JSON o scheda scaricata.</p>
+    <p id="comicStatus" class="note" role="status"></p>
+  </section>
   <section class="panel" id="panel-salva">
     <div class="actions">
       <button type="button" id="saveBtn">Salva</button>
@@ -349,6 +525,31 @@ input[type=range]{width:100%;height:32px}
       <button type="button" id="applyCodeBtn">Applica codice incollato</button>
     </div>
     <p class="note">Le scelte si salvano da sole a ogni modifica. Se il telefono non le ricorda, copia il codice qui sopra e incollalo la prossima volta. “Scarica scheda” crea un file di testo con tutte le scelte.</p>
+    <hr class="sep" />
+    <label class="field" for="variantName">Nome della configurazione</label>
+    <input type="text" id="variantName" maxlength="40" placeholder="Es. Robottino estate" />
+    <div class="actions">
+      <button type="button" id="saveVariantBtn">Salva con nome</button>
+      <button type="button" id="undoLoadBtn">Ripristina precedente</button>
+    </div>
+    <label class="field" for="variantList">Configurazioni salvate</label>
+    <select id="variantList"></select>
+    <div class="actions">
+      <button type="button" id="loadVariantBtn">Richiama</button>
+      <button type="button" id="deleteVariantBtn">Elimina</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="duplicateVariantBtn">Duplica</button>
+      <button type="button" id="renameVariantBtn">Rinomina</button>
+    </div>
+    <div class="actions">
+      <button type="button" id="exportVariantsBtn">Esporta JSON</button>
+      <button type="button" id="importVariantsBtn">Importa JSON</button>
+    </div>
+    <input type="file" id="importVariantsFile" accept=".json,application/json" hidden />
+    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata. Lo sfondo predefinito, l’ambiente della galleria, la stanza 3D con luce e arredo, il riferimento all’immagine personale e le impostazioni fumetto/simbolo fanno parte della configurazione; immagine personale e testi delle nuvolette restano sul dispositivo e non vengono inclusi nel JSON.</p>
+    <p id="variantStatus" class="note"></p>
+    
   </section>
 </main>
 <div id="saveToast" role="status"></div>
@@ -359,6 +560,8 @@ input[type=range]{width:100%;height:32px}
   <button type="button" data-panel="panel-aspetto">Aspetto</button>
   <button type="button" data-panel="panel-accessori">Accessori</button>
   <button type="button" data-panel="panel-personalita">Personalità</button>
+  <button type="button" data-panel="panel-sfondo">Sfondo</button>
+  <button type="button" data-panel="panel-fumetto">Fumetto</button>
   <button type="button" data-panel="panel-salva">Salva</button>
 </nav>
 </div>
@@ -418,7 +621,8 @@ input[type=range]{width:100%;height:32px}
     camera.position.set(0, 0.35, 6.5);
     camera.lookAt(0, 0.14, 0);
 
-    scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x3a5fa8, 0.55));
+    var hemi = new THREE.HemisphereLight(0xeaf6ff, 0x3a5fa8, 0.55);
+    scene.add(hemi);
     var key = new THREE.DirectionalLight(0xfff6ea, 0.95);
     key.position.set(3.2, 4.5, 5);
     key.castShadow = true;
@@ -448,6 +652,315 @@ input[type=range]{width:100%;height:32px}
     floor.position.y = -1.22;
     floor.receiveShadow = true;
     scene.add(floor);
+    // Ombra di contatto morbida: resta sotto i piedi anche sugli sfondi
+    // illustrati, dove il piano 3D trasparente da solo si vede poco.
+    var contactShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 40),
+      new THREE.MeshBasicMaterial({ color: 0x10233f, transparent: true,
+        opacity: 0.16, depthWrite: false })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.set(0, -1.165, 0.03);
+    contactShadow.renderOrder = 1;
+    scene.add(contactShadow);
+    var sceneScaleCurrent = 1, sceneScaleTarget = 1;
+    var sceneGroundCurrent = 0, sceneGroundTarget = 0;
+    var sceneShadowCurrent = 0.16, sceneShadowTarget = 0.16;
+
+    // ===== Fase 3.4: stanza domestica procedurale leggera =====
+    // Solo geometrie semplici e materiali colorati, nessun asset esterno.
+    // La stanza sta dietro Robottino: camera, scala e proporzioni non
+    // cambiano, cosi' resta grande e a figura intera in primo piano.
+    var roomGroup = new THREE.Group();
+    roomGroup.name = 'stanza-3d';
+    roomGroup.visible = false;
+    scene.add(roomGroup);
+    var roomMats = {};
+    function roomMat(name, hex, roughness){
+      var mat = new THREE.MeshStandardMaterial({
+        color: srgbColor(hex), roughness: roughness == null ? 0.88 : roughness,
+        metalness: 0
+      });
+      roomMats[name] = mat;
+      return mat;
+    }
+    var roomWallMat = roomMat('wall', '#dceeff');
+    var roomSideMat = roomMat('side', '#c7ddf7');
+    var roomTrimMat = roomMat('trim', '#ffffff');
+    var roomFloorMat = roomMat('floor', '#c89b72');
+    var roomPlankMat = roomMat('plank', '#a97850');
+    var roomRugMat = roomMat('rug', '#7ec8ff');
+    var roomRugInnerMat = roomMat('rugInner', '#dff4ff');
+    var roomCurtainMat = roomMat('curtain', '#5b8fe0');
+    var roomFrameMat = roomMat('frame', '#ffffff');
+    var roomDeskMat = roomMat('desk', '#8b5e3c');
+    var roomDeskTopMat = roomMat('deskTop', '#b07a4f');
+    var roomShelfMat = roomMat('shelf', '#6b4a2f');
+    var roomAccentMat = roomMat('accent', '#38bdf8');
+    var roomPictureMat = roomMat('picture', '#e0f2fe');
+    var roomPotMat = roomMat('pot', '#d97757');
+    var roomLeafMat = roomMat('leaf', '#3fae6a');
+    var roomLeafDarkMat = roomMat('leafDark', '#27824d');
+    var roomHillMat = roomMat('hill', '#7ed491');
+    var roomLampShadeMat = roomMat('lampShade', '#fff1c2');
+    roomLampShadeMat.side = THREE.DoubleSide;
+    var roomPaneMat = new THREE.MeshStandardMaterial({
+      color: srgbColor('#bfe6ff'), emissive: srgbColor('#7cc7ff'),
+      emissiveIntensity: 0.35, roughness: 0.65, metalness: 0
+    });
+    var roomBulbMat = new THREE.MeshStandardMaterial({
+      color: srgbColor('#fff7cc'), emissive: srgbColor('#ffd166'),
+      emissiveIntensity: 0.25, roughness: 0.4, metalness: 0
+    });
+    function roomBox(mat, w, h, d, x, y, z, rz){
+      var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      if (rz) mesh.rotation.z = rz;
+      roomGroup.add(mesh);
+      return mesh;
+    }
+    function roomPlane(mat, w, h, x, y, z, ry){
+      var mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      mesh.position.set(x, y, z);
+      if (ry) mesh.rotation.y = ry;
+      roomGroup.add(mesh);
+      return mesh;
+    }
+    function roomCylinder(mat, rTop, rBottom, h, x, y, z, rz, rx){
+      var mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(rTop, rBottom, h, 18), mat);
+      mesh.position.set(x, y, z);
+      if (rz) mesh.rotation.z = rz;
+      if (rx) mesh.rotation.x = rx;
+      roomGroup.add(mesh);
+      return mesh;
+    }
+    function roomSphere(mat, x, y, z, sx, sy, sz, rz){
+      var mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), mat);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx, sy, sz);
+      if (rz) mesh.rotation.z = rz;
+      roomGroup.add(mesh);
+      return mesh;
+    }
+    function roomCircle(mat, r, x, y, z, sx, sy){
+      var mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 28), mat);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx || 1, sy || 1, 1);
+      roomGroup.add(mesh);
+      return mesh;
+    }
+
+    // Pareti, pavimento e tappeto. Il pavimento della stanza e' appena
+    // sotto il piano ombra esistente, quindi l'ombra di Robottino resta.
+    roomPlane(roomWallMat, 9.6, 5.2, 0, 0.88, -2.58);
+    roomPlane(roomSideMat, 5.2, 5.2, -3.20, 0.88, -0.05, Math.PI / 2);
+    roomPlane(roomSideMat, 5.2, 5.2, 3.20, 0.88, -0.05, -Math.PI / 2);
+    roomBox(roomTrimMat, 9.6, 0.72, 0.05, 0, -0.88, -2.53);
+    roomBox(roomTrimMat, 9.6, 0.10, 0.07, 0, -1.17, -2.50);
+    var roomFloor = roomPlane(roomFloorMat, 9.6, 7.0, 0, -1.245, 0.75);
+    roomFloor.rotation.x = -Math.PI / 2;
+    [-2.05, -1.45, -0.85, -0.25, 0.35, 0.95, 1.55, 2.15].forEach(function(z){
+      roomBox(roomPlankMat, 9.6, 0.012, 0.025, 0, -1.236, z);
+    });
+    var roomRug = new THREE.Mesh(new THREE.CircleGeometry(1, 40), roomRugMat);
+    roomRug.rotation.x = -Math.PI / 2;
+    roomRug.position.set(0, -1.228, -0.18);
+    roomRug.scale.set(1.02, 0.42, 1);
+    roomGroup.add(roomRug);
+    var roomRugInner = new THREE.Mesh(
+      new THREE.CircleGeometry(0.72, 36), roomRugInnerMat);
+    roomRugInner.rotation.x = -Math.PI / 2;
+    roomRugInner.position.set(0, -1.222, -0.18);
+    roomRugInner.scale.set(1.02, 0.42, 1);
+    roomGroup.add(roomRugInner);
+
+    // Finestra a sinistra, quadro a destra e ghirlanda al centro:
+    // tre zone separate, senza sovrapposizioni tra loro.
+    roomPlane(roomPaneMat, 0.78, 1.00, -0.78, 1.40, -2.52);
+    roomCircle(roomHillMat, 0.34, -0.96, 0.98, -2.505, 0.47, 0.26);
+    roomCircle(roomHillMat, 0.30, -0.60, 0.96, -2.50, 0.47, 0.27);
+    var roomSun = roomCircle(new THREE.MeshBasicMaterial({
+      color: srgbColor('#ffd94d') }), 0.12, -1.00, 1.62, -2.49);
+    var roomClouds = new THREE.Group();
+    roomGroup.add(roomClouds);
+    [[-0.64, 1.66, 0.11], [-0.90, 1.34, 0.09], [-0.54, 1.28, 0.08]]
+      .forEach(function(c){
+        var cloud = new THREE.Mesh(new THREE.CircleGeometry(c[2], 24),
+          new THREE.MeshBasicMaterial({ color: srgbColor('#ffffff') }));
+        cloud.position.set(c[0], c[1], -2.488);
+        cloud.scale.set(1.45, 0.55, 1);
+        roomClouds.add(cloud);
+      });
+    var roomMoon = roomCircle(new THREE.MeshBasicMaterial({
+      color: srgbColor('#fff3b0') }), 0.11, -1.00, 1.62, -2.49);
+    var roomMoonShadow = roomCircle(roomPaneMat, 0.10, -0.95, 1.66, -2.487);
+    var roomStars = [];
+    [[-0.61, 1.72], [-0.51, 1.48], [-0.68, 1.18], [-1.04, 1.22],
+     [-0.78, 1.80], [-0.48, 1.08]].forEach(function(s){
+      roomStars.push(roomCircle(new THREE.MeshBasicMaterial({
+        color: srgbColor('#ffffff') }), 0.020, s[0], s[1], -2.486));
+    });
+    roomBox(roomFrameMat, 0.86, 0.06, 0.07, -0.78, 1.93, -2.47);
+    roomBox(roomFrameMat, 0.86, 0.06, 0.07, -0.78, 0.87, -2.47);
+    roomBox(roomFrameMat, 0.06, 1.12, 0.07, -1.18, 1.40, -2.47);
+    roomBox(roomFrameMat, 0.06, 1.12, 0.07, -0.38, 1.40, -2.47);
+    roomBox(roomFrameMat, 0.04, 1.00, 0.05, -0.78, 1.40, -2.46);
+    roomBox(roomFrameMat, 0.78, 0.04, 0.05, -0.78, 1.40, -2.46);
+    roomBox(roomFrameMat, 0.94, 0.06, 0.16, -0.78, 0.82, -2.42);
+    roomCylinder(roomDeskMat, 0.020, 0.020, 1.04, -0.78, 2.02, -2.40,
+      Math.PI / 2);
+    [-1.25, -0.31].forEach(function(x){
+      var curtain = roomCylinder(roomCurtainMat, 0.045, 0.058, 1.08,
+        x, 1.40, -2.39);
+      curtain.scale.z = 0.48;
+    });
+
+    // Quadro a destra, separato da finestra e libreria.
+    roomBox(roomDeskMat, 0.56, 0.46, 0.05, 0.78, 1.52, -2.50);
+    roomPlane(roomPictureMat, 0.48, 0.38, 0.78, 1.52, -2.465);
+    roomCircle(roomAccentMat, 0.11, 0.78, 1.58, -2.45, 1, 1);
+    roomBox(roomLeafMat, 0.36, 0.06, 0.02, 0.78, 1.40, -2.45, -0.08);
+    // Ghirlanda solo al centro, sopra la testa e lontana da finestra/quadro.
+    roomCylinder(roomPlankMat, 0.010, 0.010, 0.62, 0.10, 2.10, -2.46,
+      Math.PI / 2);
+    [-0.14, -0.02, 0.10, 0.22, 0.34].forEach(function(x, i){
+      roomSphere(i % 2 ? roomAccentMat : roomLampShadeMat,
+        x, 2.03 - Math.abs(i - 2) * 0.012, -2.44, 0.038, 0.038, 0.022);
+    });
+
+    // Scrivania a sinistra: zona propria, sedia davanti ma staccata
+    // in profondita', cosi' nessun mobile ne attraversa un altro.
+    roomBox(roomDeskTopMat, 0.64, 0.07, 0.36, -0.80, -0.485, -2.20);
+    roomBox(roomDeskMat, 0.42, 0.16, 0.30, -0.80, -0.60, -2.21);
+    roomSphere(roomTrimMat, -0.80, -0.60, -2.04, 0.030, 0.030, 0.022);
+    [-1.06, -0.54].forEach(function(x){
+      roomBox(roomDeskMat, 0.06, 0.70, 0.06, x, -0.87, -2.32);
+      roomBox(roomDeskMat, 0.06, 0.70, 0.06, x, -0.87, -2.08);
+    });
+    roomBox(roomAccentMat, 0.24, 0.030, 0.16, -0.76, -0.435, -2.14, -0.08);
+    roomBox(roomTrimMat, 0.20, 0.016, 0.13, -0.76, -0.412, -2.13, -0.08);
+    roomCylinder(roomTrimMat, 0.042, 0.036, 0.10, -0.56, -0.40, -2.12);
+    roomCylinder(roomDeskMat, 0.070, 0.085, 0.030, -0.98, -0.435, -2.26);
+    roomCylinder(roomDeskMat, 0.015, 0.015, 0.34, -0.98, -0.25, -2.26);
+    roomCylinder(roomLampShadeMat, 0.085, 0.13, 0.19, -0.98, 0.015, -2.26);
+    roomSphere(roomBulbMat, -0.98, -0.04, -2.22, 0.045, 0.045, 0.045);
+    var roomLampLight = new THREE.PointLight(0xffd9a0, 0, 5, 1.5);
+    roomLampLight.position.set(-0.98, 0.02, -1.98);
+    roomGroup.add(roomLampLight);
+    // Sedia davanti alla scrivania, con spazio libero tra schienale e piano.
+    roomBox(roomAccentMat, 0.36, 0.06, 0.30, -0.80, -0.82, -1.62);
+    roomBox(roomAccentMat, 0.36, 0.42, 0.05, -0.80, -0.58, -1.795);
+    [-0.94, -0.66].forEach(function(x){
+      roomBox(roomDeskMat, 0.04, 0.38, 0.04, x, -1.04, -1.50);
+      roomBox(roomDeskMat, 0.04, 0.38, 0.04, x, -1.04, -1.74);
+    });
+
+    // Libreria a destra: piu' stretta e separata da quadro e pianta.
+    roomBox(roomShelfMat, 0.64, 1.80, 0.06, 0.80, -0.32, -2.42);
+    roomBox(roomShelfMat, 0.06, 1.80, 0.28, 0.51, -0.32, -2.28);
+    roomBox(roomShelfMat, 0.06, 1.80, 0.28, 1.09, -0.32, -2.28);
+    [0.55, 0.13, -0.29, -0.71, -1.19].forEach(function(y){
+      roomBox(roomShelfMat, 0.64, 0.055, 0.28, 0.80, y, -2.28);
+    });
+    var roomBookColors = ['#ef476f', '#ffd166', '#06d6a0', '#118ab2',
+      '#9b5de5', '#f15bb5', '#00bbf9', '#fee440'];
+    [0.16, -0.26, -0.68].forEach(function(baseY, shelfIdx){
+      var bx = 0.575;
+      for (var bi = 0; bi < 5; bi++) {
+        var bw = 0.048 + ((bi + shelfIdx) % 3) * 0.010;
+        var bh = 0.24 + ((bi * 2 + shelfIdx) % 3) * 0.030;
+        var bookMat = new THREE.MeshStandardMaterial({
+          color: srgbColor(roomBookColors[(bi + shelfIdx * 3) %
+            roomBookColors.length]), roughness: 0.85, metalness: 0 });
+        roomBox(bookMat, bw, bh, 0.16, bx + bw / 2, baseY + bh / 2, -2.28);
+        bx += bw + 0.020;
+      }
+    });
+    roomSphere(roomAccentMat, 0.68, -0.98, -2.24, 0.105, 0.090, 0.10);
+    roomBox(roomTrimMat, 0.18, 0.16, 0.16, 0.92, -1.03, -2.26);
+
+    // Piante piccole ai due lati in primo piano, fuori da scrivania
+    // e libreria; cuscino e cubi separati tra loro e dal tappeto.
+    function roomPlant(x, z, scale){
+      roomCylinder(roomPotMat, 0.13 * scale, 0.10 * scale, 0.24 * scale,
+        x, -1.245 + 0.12 * scale, z);
+      roomCylinder(roomLeafDarkMat, 0.025 * scale, 0.035 * scale,
+        0.48 * scale, x, -1.245 + 0.48 * scale, z);
+      [[-0.14, -0.48, -0.55], [0.14, -0.45, 0.55], [0, -0.34, 0],
+       [-0.20, -0.62, -0.85], [0.20, -0.60, 0.85]].forEach(function(leaf, i){
+        roomSphere(i % 2 ? roomLeafDarkMat : roomLeafMat,
+          x + leaf[0] * scale, -1.245 + (leaf[1] + 1.245) * scale, z,
+          0.16 * scale, 0.07 * scale,
+          0.07 * scale, leaf[2]);
+      });
+    }
+    roomPlant(-1.32, -1.15, 0.52);
+    roomPlant(1.32, -1.15, 0.52);
+    roomSphere(roomAccentMat, 0.86, -1.135, -1.05, 0.18, 0.11, 0.14, -0.10);
+    roomBox(roomLampShadeMat, 0.15, 0.15, 0.15, -0.94, -1.145, -1.02, 0.10);
+    roomBox(roomAccentMat, 0.13, 0.13, 0.13, -0.68, -1.155, -1.18, -0.08);
+    roomGroup.traverse(function(obj){
+      if (obj.isMesh) {
+        obj.castShadow = false;
+        obj.receiveShadow = true;
+      }
+    });
+
+    function applyRoomStyle(variant, light, active){
+      var palette = variant === 'rosa' ? {
+        wall: '#ffd9e8', side: '#ffc4da', trim: '#fff7fb', floor: '#d9a37e',
+        plank: '#b97d5c', rug: '#f7a8c4', rugInner: '#fff0f6',
+        curtain: '#f472b6', frame: '#fff7fb', desk: '#9a6a4a',
+        deskTop: '#c08a63', shelf: '#7c4a3a', accent: '#fb7185',
+        picture: '#ffe4e6', pot: '#c96f4a', leaf: '#43b581',
+        leafDark: '#2c8a5f', hill: '#86d99a', lampShade: '#ffe4b5'
+      } : {
+        wall: '#cfe6ff', side: '#b9d4f5', trim: '#ffffff', floor: '#c89b72',
+        plank: '#a97850', rug: '#7ec8ff', rugInner: '#dff4ff',
+        curtain: '#5b8fe0', frame: '#ffffff', desk: '#8b5e3c',
+        deskTop: '#b07a4f', shelf: '#6b4a2f', accent: '#38bdf8',
+        picture: '#e0f2fe', pot: '#d97757', leaf: '#3fae6a',
+        leafDark: '#27824d', hill: '#7ed491', lampShade: '#fff1c2'
+      };
+      Object.keys(palette).forEach(function(name){
+        if (roomMats[name]) roomMats[name].color.copy(srgbColor(palette[name]));
+      });
+      var night = light === 'notte';
+      roomPaneMat.color.copy(srgbColor(night ? '#10295e' : '#bfe6ff'));
+      roomPaneMat.emissive.copy(srgbColor(night ? '#1d4ed8' : '#7cc7ff'));
+      roomPaneMat.emissiveIntensity = night ? 0.28 : 0.35;
+      roomSun.visible = !night;
+      roomClouds.visible = !night;
+      roomMoon.visible = night;
+      roomMoonShadow.visible = night;
+      roomStars.forEach(function(star){ star.visible = night; });
+      roomBulbMat.emissiveIntensity = active && night ? 1.6 : 0.25;
+      roomLampLight.intensity = active && night ? 1.15 : 0;
+      if (!active) {
+        hemi.color.copy(srgbColor(0xeaf6ff));
+        hemi.groundColor.copy(srgbColor(0x3a5fa8));
+        hemi.intensity = 0.55;
+        key.color.copy(srgbColor(0xfff6ea)); key.intensity = 0.95;
+        fill.color.copy(srgbColor(0x91c9ff)); fill.intensity = 0.45;
+        rim.color.copy(srgbColor(0x9fd8ff)); rim.intensity = 0.8;
+      } else if (night) {
+        hemi.color.copy(srgbColor('#bcd7ff'));
+        hemi.groundColor.copy(srgbColor('#1e2a4a'));
+        hemi.intensity = 0.34;
+        key.color.copy(srgbColor('#bcd7ff')); key.intensity = 0.42;
+        fill.color.copy(srgbColor('#7aa7ff')); fill.intensity = 0.24;
+        rim.color.copy(srgbColor('#9fd8ff')); rim.intensity = 1.0;
+      } else {
+        hemi.color.copy(srgbColor('#f4fbff'));
+        hemi.groundColor.copy(srgbColor('#8a6a4f'));
+        hemi.intensity = 0.62;
+        key.color.copy(srgbColor('#fff3d6')); key.intensity = 1.02;
+        fill.color.copy(srgbColor('#bfe3ff')); fill.intensity = 0.48;
+        rim.color.copy(srgbColor('#bfe3ff')); rim.intensity = 0.65;
+      }
+    }
+    applyRoomStyle('azzurra', 'giorno', false);
 
     var motion = 'idle';
     var motionStarted = 0;
@@ -456,25 +969,45 @@ input[type=range]{width:100%;height:32px}
     var previousMotionStarted = 0;
     var blendStarted = -10;
     var elapsed = 0;
-    var labels = { idle: 'Fermo', wave: 'Saluta', dance: 'Balla' };
+    // Integrazione Fase 2+3: i pulsanti rapidi visibili restano
+    // Fermo/Saluta/Balla, ma tutti i movimenti Fase 2 devono poter
+    // partire anche da Personalizza (stanza/sfondi/fumetto attivi)
+    // quando Betty usa il pannello Movimenti dell'app. Gli altri
+    // pulsanti sono nascosti e servono solo al bridge dell'app.
+    var labels = { idle: 'Fermo', wave: 'Saluta', walking: 'Cammina', dance: 'Balla', jump: 'Salta', yes: 'Sì', no: 'No', bow: 'Inchino', sitting: 'Seduto', bravo: 'Bravo', hug: 'Abbraccio' };
+    var quickMotions = { idle: true, wave: true, dance: true };
     var btns = document.getElementById('btns');
+    // Bridge app: imposta il movimento direttamente, senza dipendere dal
+    // click su pulsanti nascosti (Salta/Abbraccio ecc. non sono rapidi
+    // visibili in Personalizza). Lista chiusa, stesso stato dei pulsanti.
+    function setMotion(name){
+      if (!Object.prototype.hasOwnProperty.call(labels, name)) return false;
+      if (name !== motion) {
+        previousMotion = motion;
+        previousMotionStarted = motionStarted;
+        motion = name;
+        motionStarted = elapsed;
+        blendStarted = elapsed;
+      }
+      document.body.dataset.currentMotion = name;
+      btns.querySelectorAll('button[data-motion]').forEach(function(x){
+        x.classList.toggle('on', x.dataset.motion === name);
+      });
+      return true;
+    }
+    window.__robottinoSetMotion = setMotion;
+    document.body.dataset.currentMotion = motion;
     Object.keys(labels).forEach(function(name){
       var b = document.createElement('button');
       b.textContent = labels[name];
       b.dataset.motion = name;
+      if (!quickMotions[name]) {
+        b.style.display = 'none';
+        b.setAttribute('aria-hidden', 'true');
+        b.tabIndex = -1;
+      }
       if (name === 'idle') b.classList.add('on');
-      b.onclick = function(){
-        if (name !== motion) {
-          previousMotion = motion;
-          previousMotionStarted = motionStarted;
-          motion = name;
-          motionStarted = elapsed;
-          blendStarted = elapsed;
-        }
-        btns.querySelectorAll('button').forEach(function(x){
-          x.classList.toggle('on', x.dataset.motion === name);
-        });
-      };
+      b.onclick = function(){ setMotion(name); };
       btns.appendChild(b);
     });
 
@@ -592,7 +1125,12 @@ input[type=range]{width:100%;height:32px}
       scarfColor: '#14b8a6', recentColors: [],
       roundEyes: false, maskFace: false,
       maskType: 'classica', irisColor: '#2563eb', hairColor: '#241a16', mouthType: 'sorrisetto',
-      expression: 'felice'
+      expression: 'felice',
+      backgroundPreset: 'azzurro', backgroundMode: 'preset', backgroundFit: 'cover',
+      backgroundGallery: 'salotto-moderno', sceneSize: 'automatica',
+      roomLight: 'giorno', roomVariant: 'azzurra',
+      comicEnabled: false, comicSize: 'media', comicPosition: 'alto',
+      comicUserEnabled: false, emotionSymbol: 'nessuno'
     };
     var custom = JSON.parse(JSON.stringify(customDefaults));
     var storageKey = 'robottino-adult-personalizzazione-v1';
@@ -647,6 +1185,611 @@ input[type=range]{width:100%;height:32px}
       clearTimeout(autosaveTimer);
       autosaveTimer = setTimeout(function(){ saveNow(true); }, 500);
     }
+
+    // ===== Sfondo: predefiniti procedurali + immagine personale locale =====
+    var backgroundPresets = ['azzurro', 'rosa', 'notte', 'verde', 'tramonto'];
+    var backgroundGalleryItems = [
+      ['salotto-moderno', 'Salotto moderno'], ['studio-domestico', 'Studio domestico'],
+      ['camera-letto', 'Camera da letto'], ['giardino-parco', 'Giardino e parco'],
+      ['spiaggia-tropicale', 'Spiaggia tropicale'], ['montagna-natura', 'Montagna e natura'],
+      ['paesaggio-invernale', 'Paesaggio invernale'], ['ambiente-spaziale', 'Ambiente spaziale'],
+      ['aula-scolastica', 'Aula scolastica'], ['castello-fantasy', 'Castello fantasy'],
+      ['caffetteria', 'Caffetteria'], ['biblioteca-elegante', 'Biblioteca elegante']
+    ];
+    var backgroundGalleryIds = backgroundGalleryItems.map(function(item){ return item[0]; });
+    function backgroundGalleryName(id){
+      for (var i = 0; i < backgroundGalleryItems.length; i++) {
+        if (backgroundGalleryItems[i][0] === id) return backgroundGalleryItems[i][1];
+      }
+      return 'Salotto moderno';
+    }
+    function backgroundGalleryUrl(id){
+      var base = 'backgrounds/';
+      try {
+        if (/\/app\/src\/avatar\//.test(window.location.pathname)) base = '../../public/backgrounds/';
+      } catch (e) {}
+      return base + id + '.webp';
+    }
+    document.querySelectorAll('#backgroundGalleryChoices img[data-gallery-file]').forEach(function(img){
+      img.src = backgroundGalleryUrl(img.dataset.galleryFile.replace(/\.webp$/, ''));
+    });
+    // Chiave separata: la scheda Animazioni condivide la chiave generale e
+    // riscrivendola senza i nuovi campi cancellerebbe la scelta dello sfondo
+    // a ogni riapertura dell'app. Questa chiave locale la conserva.
+    var BG_SELECTION_KEY = 'robottino-adult-sfondo-v1';
+    var backgroundSelectionReady = false;
+    try {
+      var savedBackground = JSON.parse(localStorage.getItem(BG_SELECTION_KEY) || 'null');
+      if (savedBackground) {
+        if (backgroundPresets.indexOf(savedBackground.backgroundPreset) >= 0) custom.backgroundPreset = savedBackground.backgroundPreset;
+        if (savedBackground.backgroundMode === 'personale' || savedBackground.backgroundMode === 'preset' || savedBackground.backgroundMode === 'stanza' || savedBackground.backgroundMode === 'galleria') custom.backgroundMode = savedBackground.backgroundMode;
+        if (backgroundGalleryIds.indexOf(savedBackground.backgroundGallery) >= 0) custom.backgroundGallery = savedBackground.backgroundGallery;
+        if (savedBackground.backgroundFit === 'cover' || savedBackground.backgroundFit === 'contain') custom.backgroundFit = savedBackground.backgroundFit;
+        if (savedBackground.roomLight === 'giorno' || savedBackground.roomLight === 'notte') custom.roomLight = savedBackground.roomLight;
+        if (savedBackground.roomVariant === 'azzurra' || savedBackground.roomVariant === 'rosa') custom.roomVariant = savedBackground.roomVariant;
+        if (['automatica','grande','media','piccola'].indexOf(savedBackground.sceneSize) >= 0) custom.sceneSize = savedBackground.sceneSize;
+      }
+    } catch (e) {}
+    var backgroundSelectionDbTimer = null;
+    function persistBackgroundSelection(){
+      if (!backgroundSelectionReady) return;
+      var selection = {
+        backgroundPreset: custom.backgroundPreset,
+        backgroundMode: custom.backgroundMode,
+        backgroundFit: custom.backgroundFit,
+        backgroundGallery: custom.backgroundGallery,
+        roomLight: custom.roomLight,
+        roomVariant: custom.roomVariant,
+        sceneSize: custom.sceneSize
+      };
+      try { localStorage.setItem(BG_SELECTION_KEY, JSON.stringify(selection)); } catch (e) {}
+      clearTimeout(backgroundSelectionDbTimer);
+      backgroundSelectionDbTimer = setTimeout(function(){
+        if (typeof backgroundDbOp !== 'function' || typeof BG_STORE === 'undefined') return;
+        var row = { id: 'scelta', updated: new Date().toISOString() };
+        Object.keys(selection).forEach(function(k){ row[k] = selection[k]; });
+        backgroundDbOp('readwrite', function(st){ return st.put(row); }).catch(function(){});
+      }, 200);
+    }
+    var personalBackgroundUrl = '';
+    var personalBackgroundMeta = null;
+    function backgroundStatus(msg){
+      var el = document.getElementById('backgroundStatus');
+      if (el) el.textContent = msg || '';
+    }
+    function normalizeBackground(){
+      if (backgroundPresets.indexOf(custom.backgroundPreset) < 0) custom.backgroundPreset = 'azzurro';
+      if (custom.backgroundMode !== 'personale' && custom.backgroundMode !== 'stanza' && custom.backgroundMode !== 'galleria') custom.backgroundMode = 'preset';
+      if (backgroundGalleryIds.indexOf(custom.backgroundGallery) < 0) custom.backgroundGallery = 'salotto-moderno';
+      if (custom.backgroundFit !== 'contain') custom.backgroundFit = 'cover';
+      if (custom.roomLight !== 'notte') custom.roomLight = 'giorno';
+      if (custom.roomVariant !== 'rosa') custom.roomVariant = 'azzurra';
+      if (['automatica','grande','media','piccola'].indexOf(custom.sceneSize) < 0) custom.sceneSize = 'automatica';
+    }
+    // Correzione Betty 17/12: negli ambienti Robottino non deve sembrare
+    // fluttuante. Ogni sfondo ha scala e quota piedi proprie; la quota
+    // sposta insieme piedi e ombra di contatto sul pavimento/terreno.
+    function scenePlacement(){
+      var gallery = {
+        'salotto-moderno': [0.82, -0.10], 'studio-domestico': [0.80, -0.08],
+        'camera-letto': [0.82, -0.10], 'giardino-parco': [0.86, -0.12],
+        'spiaggia-tropicale': [0.88, -0.14], 'montagna-natura': [0.86, -0.12],
+        'paesaggio-invernale': [0.84, -0.12], 'ambiente-spaziale': [0.80, -0.06],
+        'aula-scolastica': [0.82, -0.08], 'castello-fantasy': [0.80, -0.08],
+        'caffetteria': [0.82, -0.08], 'biblioteca-elegante': [0.80, -0.08]
+      };
+      var place = [1, 0, 0.16];
+      if (custom.backgroundMode === 'galleria') {
+        var g = gallery[custom.backgroundGallery] || [0.82, -0.09];
+        place = [g[0], g[1], 0.38];
+      } else if (custom.backgroundMode === 'stanza') {
+        place = [0.84, -0.055, 0.36];
+      } else if (custom.backgroundMode === 'personale' && personalBackgroundUrl) {
+        place = [0.84, -0.07, 0.36];
+      }
+      if (custom.sceneSize === 'grande') place[0] = 1;
+      else if (custom.sceneSize === 'media') place[0] = 0.88;
+      else if (custom.sceneSize === 'piccola') place[0] = 0.76;
+      return place;
+    }
+    function applyBackground(){
+      normalizeBackground();
+      var presetEl = document.getElementById('backgroundPreset');
+      var imageEl = document.getElementById('backgroundImage');
+      var layerEl = document.getElementById('backgroundLayer');
+      if (!presetEl || !imageEl) return;
+      var showRoom = custom.backgroundMode === 'stanza';
+      roomGroup.visible = showRoom;
+      applyRoomStyle(custom.roomVariant, custom.roomLight, showRoom);
+      if (layerEl) layerEl.style.display = showRoom ? 'none' : '';
+      var previewEl = document.getElementById('preview');
+      if (previewEl) {
+        previewEl.style.background = showRoom
+          ? (custom.roomLight === 'notte'
+            ? 'linear-gradient(180deg,#24365f 0 64%,#6f5138 64% 100%)'
+            : custom.roomVariant === 'rosa'
+              ? 'linear-gradient(180deg,#ffd9e8 0 64%,#d9a37e 64% 100%)'
+              : 'linear-gradient(180deg,#cfe6ff 0 64%,#c89b72 64% 100%)')
+          : '';
+      }
+      presetEl.className = 'bg-' + custom.backgroundPreset;
+      var showGallery = custom.backgroundMode === 'galleria';
+      var showPersonal = custom.backgroundMode === 'personale' && !!personalBackgroundUrl;
+      var placement = scenePlacement();
+      sceneScaleTarget = placement[0];
+      sceneGroundTarget = placement[1];
+      sceneShadowTarget = placement[2];
+      document.body.dataset.sceneScale = String(sceneScaleTarget);
+      document.body.dataset.sceneGround = String(sceneGroundTarget);
+      document.body.dataset.sceneSize = custom.sceneSize;
+      document.querySelectorAll('#sceneSizeChoices button').forEach(function(b){
+        var selected = b.dataset.sceneSize === custom.sceneSize;
+        b.classList.toggle('on', selected);
+        b.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      imageEl.style.backgroundImage = showGallery
+        ? 'url("' + backgroundGalleryUrl(custom.backgroundGallery) + '")'
+        : personalBackgroundUrl ? 'url("' + personalBackgroundUrl + '")' : 'none';
+      imageEl.style.backgroundSize = showGallery ? 'cover' : custom.backgroundFit;
+      imageEl.classList.toggle('visible', showGallery || showPersonal);
+      document.querySelectorAll('#backgroundGalleryChoices button').forEach(function(b){
+        var selected = showGallery && b.dataset.backgroundGallery === custom.backgroundGallery;
+        b.classList.toggle('on', selected);
+        b.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      var originalBtn = document.getElementById('originalBackgroundBtn');
+      if (originalBtn) {
+        var isOriginal = custom.backgroundMode === 'preset' && custom.backgroundPreset === 'azzurro';
+        originalBtn.classList.toggle('on', isOriginal);
+        originalBtn.setAttribute('aria-pressed', isOriginal ? 'true' : 'false');
+      }
+      document.querySelectorAll('#backgroundChoices button').forEach(function(b){
+        b.classList.toggle('on', custom.backgroundMode === 'preset' && b.dataset.background === custom.backgroundPreset);
+        b.setAttribute('aria-pressed', custom.backgroundMode === 'preset' && b.dataset.background === custom.backgroundPreset ? 'true' : 'false');
+      });
+      document.querySelectorAll('#backgroundFitChoices button').forEach(function(b){
+        b.classList.toggle('on', b.dataset.backgroundFit === custom.backgroundFit);
+        b.setAttribute('aria-pressed', b.dataset.backgroundFit === custom.backgroundFit ? 'true' : 'false');
+      });
+      var roomChoice = document.getElementById('roomChoice');
+      if (roomChoice) {
+        roomChoice.classList.toggle('on', showRoom);
+        roomChoice.setAttribute('aria-pressed', showRoom ? 'true' : 'false');
+      }
+      var roomControls = document.getElementById('roomControls');
+      if (roomControls) roomControls.hidden = !showRoom;
+      document.querySelectorAll('#roomLightChoices button').forEach(function(b){
+        b.classList.toggle('on', b.dataset.roomLight === custom.roomLight);
+        b.setAttribute('aria-pressed', b.dataset.roomLight === custom.roomLight ? 'true' : 'false');
+      });
+      document.querySelectorAll('#roomVariantChoices button').forEach(function(b){
+        b.classList.toggle('on', b.dataset.roomVariant === custom.roomVariant);
+        b.setAttribute('aria-pressed', b.dataset.roomVariant === custom.roomVariant ? 'true' : 'false');
+      });
+      var changeBtn = document.getElementById('changeBackgroundBtn');
+      var useImageBtn = document.getElementById('useBackgroundImageBtn');
+      var removeBtn = document.getElementById('removeBackgroundBtn');
+      if (changeBtn) changeBtn.textContent = personalBackgroundUrl ? 'Cambia immagine' : 'Carica immagine';
+      if (useImageBtn) {
+        useImageBtn.disabled = !personalBackgroundUrl;
+        useImageBtn.classList.toggle('on', showPersonal);
+      }
+      if (removeBtn) removeBtn.disabled = !personalBackgroundUrl;
+      if (custom.backgroundMode === 'personale' && !personalBackgroundUrl) {
+        backgroundStatus('Questa configurazione usa un’immagine personale non presente su questo dispositivo: mostro lo sfondo predefinito.');
+      } else if (showPersonal) {
+        var statusEl2 = document.getElementById('backgroundStatus');
+        if (statusEl2 && statusEl2.textContent.indexOf('non presente su questo dispositivo') >= 0) backgroundStatus('');
+      }
+      persistBackgroundSelection();
+    }
+    var BG_DB = 'robottino-adult-sfondi', BG_STORE = 'immagini', BG_ID = 'personale';
+    var BG_FALLBACK = 'robottino-adult-sfondo-personale';
+    function openBackgroundDb(){
+      return new Promise(function(res, rej){
+        if (!window.indexedDB) { rej(new Error('no-indexeddb')); return; }
+        var r = indexedDB.open(BG_DB, 1);
+        r.onupgradeneeded = function(){
+          if (!r.result.objectStoreNames.contains(BG_STORE)) r.result.createObjectStore(BG_STORE, { keyPath: 'id' });
+        };
+        r.onsuccess = function(){ res(r.result); };
+        r.onerror = function(){ rej(r.error); };
+        r.onblocked = function(){ rej(new Error('indexeddb-blocked')); };
+      });
+    }
+    function backgroundDbOp(mode, makeReq){
+      return openBackgroundDb().then(function(db){
+        return new Promise(function(res, rej){
+          var t = db.transaction(BG_STORE, mode), req = makeReq(t.objectStore(BG_STORE));
+          t.oncomplete = function(){ db.close(); res(req.result); };
+          t.onerror = function(){ db.close(); rej(t.error); };
+          t.onabort = function(){ db.close(); rej(t.error); };
+        });
+      });
+    }
+    function blobToDataUrl(blob){
+      return new Promise(function(res, rej){
+        var reader = new FileReader();
+        reader.onload = function(){ res(String(reader.result || '')); };
+        reader.onerror = function(){ rej(reader.error); };
+        reader.readAsDataURL(blob);
+      });
+    }
+    function setPersonalBackground(blob, meta){
+      if (personalBackgroundUrl) URL.revokeObjectURL(personalBackgroundUrl);
+      personalBackgroundUrl = blob ? URL.createObjectURL(blob) : '';
+      personalBackgroundMeta = meta || null;
+      applyBackground();
+    }
+    function loadPersonalBackground(){
+      return backgroundDbOp('readonly', function(st){ return st.get(BG_ID); }).then(function(row){
+        if (row && row.blob) { setPersonalBackground(row.blob, row); return row; }
+        throw new Error('empty');
+      }).catch(function(){
+        try {
+          var raw = localStorage.getItem(BG_FALLBACK);
+          if (!raw) { applyBackground(); return null; }
+          var row = JSON.parse(raw);
+          if (row && typeof row.dataUrl === 'string' && row.dataUrl.indexOf('data:image/') === 0) {
+            if (personalBackgroundUrl) URL.revokeObjectURL(personalBackgroundUrl);
+            personalBackgroundUrl = row.dataUrl;
+            personalBackgroundMeta = row;
+            applyBackground();
+            return row;
+          }
+        } catch (e) {}
+        applyBackground();
+        return null;
+      });
+    }
+    function savePersonalBackground(blob, meta){
+      var row = { id: BG_ID, blob: blob, name: meta.name, type: blob.type, size: blob.size,
+        width: meta.width, height: meta.height, updated: new Date().toISOString() };
+      return backgroundDbOp('readwrite', function(st){ return st.put(row); }).then(function(){
+        try { localStorage.removeItem(BG_FALLBACK); } catch (e) {}
+        return row;
+      }).catch(function(){
+        return blobToDataUrl(blob).then(function(dataUrl){
+          var fallback = { id: BG_ID, dataUrl: dataUrl, name: meta.name, type: blob.type, size: blob.size,
+            width: meta.width, height: meta.height, updated: row.updated };
+          localStorage.setItem(BG_FALLBACK, JSON.stringify(fallback));
+          return fallback;
+        });
+      });
+    }
+    function deletePersonalBackground(){
+      try { localStorage.removeItem(BG_FALLBACK); } catch (e) {}
+      return backgroundDbOp('readwrite', function(st){ return st.delete(BG_ID); }).catch(function(){ return null; });
+    }
+    function canvasBlob(canvas, type, quality){
+      return new Promise(function(res, rej){
+        canvas.toBlob(function(blob){ blob ? res(blob) : rej(new Error('canvas-blob')); }, type, quality);
+      });
+    }
+    function decodeBackgroundImage(file){
+      if (window.createImageBitmap) {
+        return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function(){ return createImageBitmap(file); });
+      }
+      return new Promise(function(res, rej){
+        var url = URL.createObjectURL(file), img = new Image();
+        img.onload = function(){ URL.revokeObjectURL(url); res(img); };
+        img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('decode')); };
+        img.src = url;
+      });
+    }
+    function prepareBackgroundImage(file){
+      return decodeBackgroundImage(file).then(function(source){
+        var sw = source.width || source.naturalWidth, sh = source.height || source.naturalHeight;
+        if (!sw || !sh) throw new Error('decode');
+        function draw(maxSide){
+          var scale = Math.min(1, maxSide / Math.max(sw, sh));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(sw * scale));
+          canvas.height = Math.max(1, Math.round(sh * scale));
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#dbeafe'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+          return canvas;
+        }
+        var canvas = draw(1600);
+        var first = file.type === 'image/png'
+          ? canvasBlob(canvas, 'image/png')
+          : canvasBlob(canvas, 'image/jpeg', 0.82);
+        return first.then(function(blob){
+          if (blob.size <= 1400 * 1024) return { blob: blob, width: canvas.width, height: canvas.height };
+          return canvasBlob(canvas, 'image/jpeg', 0.72).then(function(smaller){
+            if (smaller.size <= 1400 * 1024) return { blob: smaller, width: canvas.width, height: canvas.height };
+            var smallCanvas = draw(1200);
+            return canvasBlob(smallCanvas, 'image/jpeg', 0.68).then(function(finalBlob){
+              return { blob: finalBlob, width: smallCanvas.width, height: smallCanvas.height };
+            });
+          });
+        }).then(function(result){
+          if (source.close) source.close();
+          return result;
+        }, function(err){ if (source.close) source.close(); throw err; });
+      });
+    }
+    document.querySelectorAll('#sceneSizeChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.sceneSize = b.dataset.sceneSize;
+        applyBackground(); saveNow(false);
+        backgroundStatus('✓ Grandezza in scena: ' + b.textContent.trim() +
+          '. I piedi restano appoggiati all’ambiente.');
+        setStatus('✓ Grandezza in scena applicata');
+      });
+    });
+    document.getElementById('roomChoice').addEventListener('click', function(){
+      custom.backgroundMode = 'stanza';
+      applyBackground(); saveNow(false);
+      backgroundStatus('✓ Stanza 3D applicata: ' +
+        (custom.roomVariant === 'rosa' ? 'Rosa' : 'Azzurra') + ', luce ' +
+        (custom.roomLight === 'notte' ? 'Notte' : 'Giorno') + '.');
+      setStatus('✓ Stanza 3D applicata');
+    });
+    document.querySelectorAll('#roomLightChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundMode = 'stanza';
+        custom.roomLight = b.dataset.roomLight;
+        applyBackground(); saveNow(false);
+        backgroundStatus(custom.roomLight === 'notte'
+          ? '✓ Stanza di notte: finestra scura e lampada accesa.'
+          : '✓ Stanza di giorno: luce naturale dalla finestra.');
+        setStatus('✓ Luce stanza applicata');
+      });
+    });
+    document.querySelectorAll('#roomVariantChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundMode = 'stanza';
+        custom.roomVariant = b.dataset.roomVariant;
+        applyBackground(); saveNow(false);
+        backgroundStatus('✓ Arredo stanza ' +
+          (custom.roomVariant === 'rosa' ? 'Rosa' : 'Azzurra') + ' applicato.');
+        setStatus('✓ Arredo stanza applicato');
+      });
+    });
+    document.querySelectorAll('#backgroundGalleryChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundGallery = b.dataset.backgroundGallery;
+        custom.backgroundMode = 'galleria';
+        applyBackground(); saveNow(false);
+        backgroundStatus('✓ Ambiente “' + backgroundGalleryName(custom.backgroundGallery) + '” applicato.');
+        setStatus('✓ Sfondo applicato');
+      });
+    });
+    document.getElementById('originalBackgroundBtn').addEventListener('click', function(){
+      custom.backgroundPreset = 'azzurro';
+      custom.backgroundMode = 'preset';
+      applyBackground(); saveNow(false);
+      backgroundStatus('✓ Sfondo originale ripristinato.');
+      setStatus('✓ Sfondo originale ripristinato');
+    });
+    document.querySelectorAll('#backgroundChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundPreset = b.dataset.background;
+        custom.backgroundMode = 'preset';
+        applyBackground(); saveNow(false);
+        backgroundStatus('✓ Sfondo “' + b.textContent.trim() + '” applicato.');
+        setStatus('✓ Sfondo applicato');
+      });
+    });
+    document.querySelectorAll('#backgroundFitChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundFit = b.dataset.backgroundFit;
+        applyBackground(); saveNow(false);
+        backgroundStatus(custom.backgroundFit === 'cover'
+          ? '✓ Cover: l’immagine riempie tutto lo sfondo.'
+          : '✓ Intera: l’immagine si vede tutta, con lo sfondo predefinito intorno.');
+      });
+    });
+    document.getElementById('changeBackgroundBtn').addEventListener('click', function(){
+      document.getElementById('backgroundFile').click();
+    });
+    document.getElementById('useBackgroundImageBtn').addEventListener('click', function(){
+      if (!personalBackgroundUrl) {
+        backgroundStatus('Non c’è ancora un’immagine personale: caricala prima.');
+        return;
+      }
+      custom.backgroundMode = 'personale';
+      applyBackground(); saveNow(false);
+      backgroundStatus('✓ Immagine personale applicata.');
+      setStatus('✓ Sfondo personale applicato');
+    });
+    document.getElementById('backgroundFile').addEventListener('change', function(event){
+      var file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!file.type || file.type.indexOf('image/') !== 0) {
+        backgroundStatus('Scegli un file immagine: sfondo non modificato.'); return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        backgroundStatus('Immagine troppo grande: scegli un file fino a 10 MB. Sfondo non modificato.'); return;
+      }
+      backgroundStatus('Preparo l’immagine sul dispositivo…');
+      prepareBackgroundImage(file).then(function(prepared){
+        return savePersonalBackground(prepared.blob, {
+          name: file.name || 'Immagine personale', width: prepared.width, height: prepared.height
+        }).then(function(row){
+          custom.backgroundMode = 'personale';
+          setPersonalBackground(prepared.blob, row);
+          saveNow(false);
+          backgroundStatus('✓ Immagine personale applicata e salvata solo su questo dispositivo (' +
+            prepared.width + '×' + prepared.height + ', ' + Math.max(1, Math.round(prepared.blob.size / 1024)) + ' KB).');
+          setStatus('✓ Sfondo personale applicato');
+        });
+      }).catch(function(){
+        backgroundStatus('Non sono riuscito a leggere o salvare questa immagine: sfondo non modificato.');
+      });
+    });
+    document.getElementById('restoreBackgroundBtn').addEventListener('click', function(){
+      custom.backgroundPreset = 'azzurro';
+      custom.backgroundMode = 'preset';
+      applyBackground(); saveNow(false);
+      backgroundStatus('✓ Sfondo originale ripristinato. L’immagine personale resta salvata sul dispositivo finché non la rimuovi.');
+      setStatus('✓ Sfondo originale ripristinato');
+    });
+    document.getElementById('removeBackgroundBtn').addEventListener('click', function(){
+      if (!personalBackgroundUrl) { backgroundStatus('Non c’è nessuna immagine personale da rimuovere.'); return; }
+      if (!window.confirm('Rimuovere l’immagine personale da questo dispositivo?')) {
+        backgroundStatus('Rimozione annullata.'); return;
+      }
+      deletePersonalBackground().then(function(){
+        custom.backgroundMode = 'preset';
+        setPersonalBackground(null, null);
+        saveNow(false);
+        backgroundStatus('✓ Immagine personale rimossa. Ora uso lo sfondo predefinito.');
+        setStatus('✓ Immagine personale rimossa');
+      });
+    });
+    loadPersonalBackground();
+
+    // ===== Fumetto ed emozioni (Fase 3.5) =====
+    // Le impostazioni stanno in custom/configurazioni; i testi sono locali
+    // in una chiave separata e non entrano in codice, export o scheda.
+    var COMIC_TEXT_KEY = 'robottino-adult-fumetto-testi-v1';
+    var COMIC_SELECTION_KEY = 'robottino-adult-fumetto-v1';
+    var comicTexts = {
+      robot: 'Ciao! Sono Robottino, felice di vederti.',
+      user: 'Ciao Robottino!'
+    };
+    try {
+      var savedComicTexts = JSON.parse(localStorage.getItem(COMIC_TEXT_KEY) || 'null');
+      if (savedComicTexts) {
+        if (typeof savedComicTexts.robot === 'string') comicTexts.robot = savedComicTexts.robot.slice(0, 140);
+        if (typeof savedComicTexts.user === 'string') comicTexts.user = savedComicTexts.user.slice(0, 140);
+      }
+    } catch (e) {}
+    function loadComicSelection(){
+      try {
+        var savedComic = JSON.parse(localStorage.getItem(COMIC_SELECTION_KEY) || 'null');
+        if (!savedComic) return;
+        if (typeof savedComic.comicEnabled === 'boolean') custom.comicEnabled = savedComic.comicEnabled;
+        if (typeof savedComic.comicUserEnabled === 'boolean') custom.comicUserEnabled = savedComic.comicUserEnabled;
+        if (['piccola','media','grande'].indexOf(savedComic.comicSize) >= 0) custom.comicSize = savedComic.comicSize;
+        if (['sinistra','alto','destra'].indexOf(savedComic.comicPosition) >= 0) custom.comicPosition = savedComic.comicPosition;
+        if (['nessuno','felicita','curiosita','sorpresa','pensiero','affetto','sonno','ascolto','comprensione','tristezza'].indexOf(savedComic.emotionSymbol) >= 0) custom.emotionSymbol = savedComic.emotionSymbol;
+      } catch (e) {}
+    }
+    loadComicSelection();
+    var emotionSymbolItems = {
+      nessuno: [], felicita: [['♥','pink'],['★','gold'],['♥','pink']],
+      curiosita: [['?','cyan'],['?','gold']],
+      sorpresa: [['!','gold'],['!','pink'],['!','cyan']],
+      pensiero: [['•','blue'],['•','cyan'],['•','blue']],
+      affetto: [['♥','pink'],['♥','pink'],['♥','pink']],
+      sonno: [['Z','blue'],['z','cyan'],['z','blue']],
+      ascolto: [[')','cyan'],[')','blue'],[')','cyan']],
+      comprensione: [['✓','cyan'],['★','gold']],
+      tristezza: [['☹','blue'],['•','cyan']]
+    };
+    var emotionExpressionMap = {
+      felicita: 'felice', curiosita: 'ascolta', sorpresa: 'sorpreso',
+      pensiero: 'calmo', affetto: 'felice', sonno: 'calmo',
+      ascolto: 'ascolta', comprensione: 'felice', tristezza: 'triste'
+    };
+    function comicStatus(msg){
+      var el = document.getElementById('comicStatus');
+      if (el) el.textContent = msg || '';
+    }
+    function normalizeComic(){
+      if (custom.comicSize !== 'piccola' && custom.comicSize !== 'grande') custom.comicSize = 'media';
+      if (custom.comicPosition !== 'sinistra' && custom.comicPosition !== 'destra') custom.comicPosition = 'alto';
+      if (!Object.prototype.hasOwnProperty.call(emotionSymbolItems, custom.emotionSymbol)) custom.emotionSymbol = 'nessuno';
+      custom.comicEnabled = !!custom.comicEnabled;
+      custom.comicUserEnabled = !!custom.comicUserEnabled;
+    }
+    function persistComicTexts(){
+      try { localStorage.setItem(COMIC_TEXT_KEY, JSON.stringify(comicTexts)); } catch (e) {}
+    }
+    function applyComic(){
+      normalizeComic();
+      document.body.classList.toggle('comic-on', custom.comicEnabled);
+      document.body.classList.toggle('comic-grande', custom.comicEnabled && custom.comicSize === 'grande');
+      document.body.classList.toggle('user-comic-on', custom.comicUserEnabled);
+      try { localStorage.setItem(COMIC_SELECTION_KEY, JSON.stringify({ comicEnabled: custom.comicEnabled, comicUserEnabled: custom.comicUserEnabled, comicSize: custom.comicSize, comicPosition: custom.comicPosition, emotionSymbol: custom.emotionSymbol })); } catch (e) {}
+      document.body.dataset.comicPosition = custom.comicPosition;
+      var robotBubble = document.getElementById('robotBubble');
+      var userBubble = document.getElementById('userBubble');
+      if (robotBubble) {
+        robotBubble.textContent = comicTexts.robot;
+        robotBubble.className = 'comicBubble size-' + custom.comicSize +
+          (custom.comicEnabled && comicTexts.robot.trim() ? ' show' : '') +
+          (custom.expression === 'parla' ? ' speaking' : '');
+      }
+      if (userBubble) {
+        userBubble.textContent = comicTexts.user;
+        userBubble.className = 'comicBubble size-' + custom.comicSize +
+          (custom.comicUserEnabled && comicTexts.user.trim() ? ' show' : '');
+      }
+      var symbols = document.getElementById('emotionSymbols');
+      if (symbols) {
+        symbols.innerHTML = '';
+        (emotionSymbolItems[custom.emotionSymbol] || []).forEach(function(item){
+          var span = document.createElement('span');
+          span.textContent = item[0]; span.className = item[1];
+          symbols.appendChild(span);
+        });
+        symbols.classList.toggle('show', custom.emotionSymbol !== 'nessuno');
+      }
+      var enabled = document.getElementById('comicEnabled');
+      var userEnabled = document.getElementById('comicUserEnabled');
+      var robotText = document.getElementById('robotComicText');
+      var userText = document.getElementById('userComicText');
+      if (enabled) enabled.checked = custom.comicEnabled;
+      if (userEnabled) userEnabled.checked = custom.comicUserEnabled;
+      if (robotText && robotText.value !== comicTexts.robot) robotText.value = comicTexts.robot;
+      if (userText && userText.value !== comicTexts.user) userText.value = comicTexts.user;
+      document.querySelectorAll('#comicSizeChoices button').forEach(function(b){
+        var on = b.dataset.comicSize === custom.comicSize;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('#comicPositionChoices button').forEach(function(b){
+        var on = b.dataset.comicPosition === custom.comicPosition;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('#emotionSymbolChoices button').forEach(function(b){
+        var on = b.dataset.emotionSymbol === custom.emotionSymbol;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (typeof fitToScreen === 'function') setTimeout(fitToScreen, 380);
+    }
+    document.getElementById('comicEnabled').addEventListener('change', function(e){
+      custom.comicEnabled = !!e.target.checked; applyComic(); saveNow(false);
+      comicStatus(custom.comicEnabled ? '✓ Nuvoletta di Robottino attiva.' : 'Nuvoletta di Robottino disattivata.');
+    });
+    document.getElementById('comicUserEnabled').addEventListener('change', function(e){
+      custom.comicUserEnabled = !!e.target.checked; applyComic(); saveNow(false);
+      comicStatus(custom.comicUserEnabled ? '✓ Nuvoletta utente attiva.' : 'Nuvoletta utente disattivata.');
+    });
+    document.getElementById('robotComicText').addEventListener('input', function(e){
+      comicTexts.robot = e.target.value.slice(0, 140); persistComicTexts(); applyComic();
+    });
+    document.getElementById('userComicText').addEventListener('input', function(e){
+      comicTexts.user = e.target.value.slice(0, 140); persistComicTexts(); applyComic();
+    });
+    document.querySelectorAll('#comicSizeChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.comicSize = b.dataset.comicSize; applyComic(); saveNow(false);
+        comicStatus('✓ Dimensione nuvoletta: ' + b.textContent.trim() + '.');
+      });
+    });
+    document.querySelectorAll('#comicPositionChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.comicPosition = b.dataset.comicPosition; applyComic(); saveNow(false);
+        comicStatus('✓ Posizione nuvoletta: ' + b.textContent.trim() + '.');
+      });
+    });
+    document.querySelectorAll('#emotionSymbolChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.emotionSymbol = b.dataset.emotionSymbol;
+        var expr = emotionExpressionMap[custom.emotionSymbol];
+        if (expr && typeof applyExpression === 'function') applyExpression(expr);
+        applyComic(); saveNow(false);
+        comicStatus(custom.emotionSymbol === 'nessuno'
+          ? 'Simbolo emozionale disattivato.'
+          : '✓ Simbolo emozionale: ' + b.textContent.trim() + '.');
+      });
+    });
 
     // Accessori semplici in stile peluche, agganciati alla testa.
     function accessoryMaterial(hex){
@@ -1128,6 +2271,9 @@ input[type=range]{width:100%;height:32px}
       if (!!custom.roundEyes !== roundEyes) eyeBtn.click();
       applyMaskType();
       applyExpression(custom.expression || 'felice');
+      backgroundSelectionReady = true;
+      applyBackground();
+      applyComic();
     }
     function applyMaskType(){
       if (custom.maskType === 'umana') custom.maskType = 'dolce'; // migrazione v10 -> v11
@@ -1210,6 +2356,7 @@ input[type=range]{width:100%;height:32px}
     function applyExpression(name){
       custom.expression = name;
       rig.setExpression(name);
+      if (typeof applyComic === 'function') applyComic();
       document.querySelectorAll('#expressionBtns button').forEach(function(b){
         b.classList.toggle('on', b.dataset.expression === name);
       });
@@ -1222,7 +2369,15 @@ input[type=range]{width:100%;height:32px}
       }
     }
     document.querySelectorAll('#expressionBtns button').forEach(function(b){
-      b.addEventListener('click', function(){ applyExpression(b.dataset.expression); });
+      b.addEventListener('click', function(){
+        applyExpression(b.dataset.expression);
+        var linkedSymbol = {
+          felice: 'felicita', calmo: 'pensiero', sorpreso: 'sorpresa',
+          triste: 'tristezza', ascolta: 'ascolto'
+        }[b.dataset.expression];
+        if (linkedSymbol) custom.emotionSymbol = linkedSymbol;
+        applyComic();
+      });
     });
 
     document.getElementById('saveBtn').addEventListener('click', function(){ saveNow(true); });
@@ -1252,11 +2407,387 @@ input[type=range]{width:100%;height:32px}
         setStatus('✓ Scelte ripristinate dal codice');
       } catch (e) { setStatus('Codice non valido, controlla di averlo incollato tutto'); }
     });
+    // ===== Configurazioni con nome (IndexedDB, fallback localStorage) =====
+    (function(){
+      var DB_NAME = 'robottino-adult', STORE = 'configurazioni', FALLBACK = 'robottino-adult-varianti';
+      var PRECEDENTE = '__precedente__';
+      var dbPromise = null;
+      function openDb(){
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise(function(res, rej){
+          if (!window.indexedDB) { rej(new Error('no-indexeddb')); return; }
+          var r = indexedDB.open(DB_NAME, 1);
+          r.onupgradeneeded = function(){ r.result.createObjectStore(STORE, { keyPath: 'nome' }); };
+          r.onsuccess = function(){ res(r.result); };
+          r.onerror = function(){ rej(r.error); };
+        });
+        return dbPromise;
+      }
+      function fbAll(){ try { return JSON.parse(localStorage.getItem(FALLBACK) || '{}'); } catch (e) { return {}; } }
+      function fbSave(o){ localStorage.setItem(FALLBACK, JSON.stringify(o)); }
+      function dbOp(mode, makeReq, fallback){
+        return openDb().then(function(db){
+          return new Promise(function(res, rej){
+            var t = db.transaction(STORE, mode), req = makeReq(t.objectStore(STORE));
+            t.oncomplete = function(){ res(req.result); };
+            t.onerror = function(){ rej(t.error); };
+            t.onabort = function(){ rej(t.error); };
+          });
+        }).catch(function(){ return fallback(); });
+      }
+      function allRows(){
+        return dbOp('readonly', function(st){ return st.getAll(); }, function(){
+          var o = fbAll(); return Object.keys(o).map(function(k){ return o[k]; });
+        });
+      }
+      function putRow(row){
+        return dbOp('readwrite', function(st){ return st.put(row); }, function(){
+          var o = fbAll(); o[row.nome] = row; fbSave(o); return row.nome;
+        });
+      }
+      function getRow(nome){
+        return dbOp('readonly', function(st){ return st.get(nome); }, function(){ return fbAll()[nome]; });
+      }
+      function delRow(nome){
+        return dbOp('readwrite', function(st){ return st.delete(nome); }, function(){
+          var o = fbAll(); delete o[nome]; fbSave(o);
+        });
+      }
+      function putRows(rows){
+        return openDb().then(function(db){
+          return new Promise(function(res, rej){
+            var t = db.transaction(STORE, 'readwrite'), st = t.objectStore(STORE);
+            rows.forEach(function(row){ st.put(row); });
+            t.oncomplete = function(){ res(rows.length); };
+            t.onerror = function(){ rej(t.error); };
+            t.onabort = function(){ rej(t.error); };
+          });
+        }).catch(function(){
+          var o = fbAll();
+          rows.forEach(function(row){ o[row.nome] = row; });
+          fbSave(o);
+          return rows.length;
+        });
+      }
+      function renameRow(oldName, row){
+        return openDb().then(function(db){
+          return new Promise(function(res, rej){
+            var t = db.transaction(STORE, 'readwrite'), st = t.objectStore(STORE);
+            st.put(row);
+            st.delete(oldName);
+            t.oncomplete = function(){ res(row.nome); };
+            t.onerror = function(){ rej(t.error); };
+            t.onabort = function(){ rej(t.error); };
+          });
+        }).catch(function(){
+          var o = fbAll();
+          o[row.nome] = row;
+          delete o[oldName];
+          fbSave(o);
+          return row.nome;
+        });
+      }
+      function snapshot(){ custom.roundEyes = roundEyes; return JSON.parse(JSON.stringify(custom)); }
+      function applyDati(dati){
+        Object.keys(customDefaults).forEach(function(k){ if (dati[k] !== undefined) custom[k] = dati[k]; });
+        suppressAutosave = true; rememberColorsEnabled = false;
+        applyAllToUI();
+        rememberColorsEnabled = true; suppressAutosave = false;
+        saveNow(false);
+      }
+      function vStatus(msg){ var el = document.getElementById('variantStatus'); if (el) el.textContent = msg; }
+      function refreshList(selected){
+        return allRows().then(function(rows){
+          var sel = document.getElementById('variantList');
+          sel.innerHTML = '';
+          rows.filter(function(r){ return r.nome !== PRECEDENTE; })
+            .sort(function(a, b){ return a.nome.localeCompare(b.nome); })
+            .forEach(function(r){
+              var op = document.createElement('option');
+              op.value = r.nome; op.textContent = r.nome; sel.appendChild(op);
+            });
+          if (selected) sel.value = selected;
+        });
+      }
+      function keepPrecedente(){ return putRow({ nome: PRECEDENTE, dati: snapshot(), data: new Date().toISOString() }); }
+      function cleanVariantName(nome){
+        return typeof nome === 'string' ? nome.trim().replace(/\s+/g, ' ') : '';
+      }
+      function isValidVariantName(nome){
+        return !!nome && nome.length <= 40 && nome !== PRECEDENTE;
+      }
+      function visibleRows(rows){
+        return rows.filter(function(r){ return r && r.nome !== PRECEDENTE; })
+          .sort(function(a, b){ return String(a.nome).localeCompare(String(b.nome)); });
+      }
+      function nameKey(nome){ return cleanVariantName(nome).toLocaleLowerCase('it-IT'); }
+      function uniqueVariantName(base, taken, suffix){
+        var cleanBase = cleanVariantName(base) || 'Configurazione';
+        var firstSuffix = suffix || '';
+        function fit(nameBase, nameSuffix){
+          var room = Math.max(1, 40 - nameSuffix.length);
+          return nameBase.slice(0, room).trim() + nameSuffix;
+        }
+        var candidate = fit(cleanBase, firstSuffix);
+        if (!taken[nameKey(candidate)]) return candidate;
+        for (var i = 2; i < 1000; i++) {
+          var numberedSuffix = /\)$/.test(firstSuffix)
+            ? firstSuffix.replace(/\)$/, ' ' + i + ')')
+            : firstSuffix + ' ' + i;
+          candidate = fit(cleanBase, numberedSuffix);
+          if (!taken[nameKey(candidate)]) return candidate;
+        }
+        return fit(cleanBase, ' ' + Date.now());
+      }
+      function isPlainObject(value){
+        return !!value && typeof value === 'object' && !Array.isArray(value);
+      }
+      function isHexColor(value){
+        return typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value);
+      }
+      function validDati(dati){
+        if (!isPlainObject(dati)) return null;
+        var keys = Object.keys(dati);
+        if (!keys.length) return null;
+        var clean = JSON.parse(JSON.stringify(customDefaults));
+        var stringRules = {
+          name: 60, greeting: 140,
+          personality: ['Dolce', 'Divertente', 'Calmo', 'Curioso'],
+          voice: ['Dolce', 'Allegra', 'Calma', 'Profonda'],
+          maskType: ['classica', 'viso', 'dolce', 'umana'],
+          mouthType: ['cuoricino', 'sorrisetto', 'gattino'],
+          expression: ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'],
+          backgroundPreset: ['azzurro', 'rosa', 'notte', 'verde', 'tramonto'],
+          backgroundMode: ['preset', 'personale', 'stanza', 'galleria'],
+          backgroundGallery: backgroundGalleryIds,
+          backgroundFit: ['cover', 'contain'],
+          roomLight: ['giorno', 'notte'],
+          roomVariant: ['azzurra', 'rosa'],
+          sceneSize: ['automatica', 'grande', 'media', 'piccola'],
+          comicSize: ['piccola', 'media', 'grande'],
+          comicPosition: ['sinistra', 'alto', 'destra'],
+          emotionSymbol: ['nessuno', 'felicita', 'curiosita', 'sorpresa', 'pensiero', 'affetto', 'sonno', 'ascolto', 'comprensione', 'tristezza']
+        };
+        var colorKeys = ['bodyColor', 'maskColor', 'borderColor', 'eyeColor', 'bowColor',
+          'capColor', 'glassesColor', 'starColor', 'heartColor', 'headphonesColor',
+          'scarfColor', 'irisColor', 'hairColor'];
+        var numberRules = {
+          headScale: [0.85, 1.15], bodyScale: [0.85, 1.15],
+          armLength: [0.80, 1.25], legLength: [0.80, 1.25],
+          legWidth: [0.80, 1.20], footSize: [0.80, 1.25]
+        };
+        var booleanKeys = ['bow', 'cap', 'glasses', 'star', 'heart', 'headphones',
+          'scarf', 'roundEyes', 'maskFace', 'comicEnabled', 'comicUserEnabled'];
+        for (var i = 0; i < keys.length; i++) {
+          var key = keys[i], value = dati[key];
+          if (!Object.prototype.hasOwnProperty.call(customDefaults, key)) return null;
+          if (Object.prototype.hasOwnProperty.call(stringRules, key)) {
+            var rule = stringRules[key];
+            if (typeof value !== 'string') return null;
+            if (Array.isArray(rule) ? rule.indexOf(value) < 0 : value.length > rule) return null;
+          } else if (colorKeys.indexOf(key) >= 0) {
+            if (!isHexColor(value)) return null;
+          } else if (Object.prototype.hasOwnProperty.call(numberRules, key)) {
+            var range = numberRules[key];
+            if (typeof value !== 'number' || !isFinite(value) || value < range[0] || value > range[1]) return null;
+          } else if (booleanKeys.indexOf(key) >= 0) {
+            if (typeof value !== 'boolean') return null;
+          } else if (key === 'recentColors') {
+            if (!Array.isArray(value) || value.length > 24 || !value.every(isHexColor)) return null;
+          } else {
+            return null;
+          }
+          clean[key] = JSON.parse(JSON.stringify(value));
+        }
+        return clean;
+      }
+      function validRow(row){
+        if (!isPlainObject(row)) return null;
+        var nome = cleanVariantName(row.nome);
+        var dati = validDati(row.dati);
+        if (!isValidVariantName(nome) || !dati) return null;
+        var data = row.data;
+        if (data !== undefined && (typeof data !== 'string' || isNaN(Date.parse(data)))) return null;
+        return { nome: nome, data: data || new Date().toISOString(), dati: dati };
+      }
+      function parseImport(text){
+        var parsed;
+        try { parsed = JSON.parse(text); } catch (e) { return null; }
+        if (!isPlainObject(parsed) || parsed.app !== 'robottino-adult' ||
+            parsed.tipo !== 'configurazioni-personalizzazione' || parsed.versione !== 1 ||
+            !Array.isArray(parsed.configurazioni) || !parsed.configurazioni.length ||
+            parsed.configurazioni.length > 200) return null;
+        var rows = [];
+        for (var i = 0; i < parsed.configurazioni.length; i++) {
+          var row = validRow(parsed.configurazioni[i]);
+          if (!row) return null;
+          rows.push(row);
+        }
+        return rows;
+      }
+
+      document.getElementById('saveVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantName').value.trim();
+        if (!nome) { vStatus('Scrivi un nome, poi tocca Salva con nome.'); return; }
+        putRow({ nome: nome, dati: snapshot(), data: new Date().toISOString() })
+          .then(function(){ return refreshList(nome); })
+          .then(function(){ vStatus('✓ Salvata come “' + nome + '”'); })
+          .catch(function(){ vStatus('Non sono riuscito a salvare, riprova.'); });
+      });
+      document.getElementById('loadVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantList').value;
+        if (!nome) { vStatus('Non c’è nessuna configurazione da richiamare.'); return; }
+        keepPrecedente()
+          .then(function(){ return getRow(nome); })
+          .then(function(row){
+            if (!row) { vStatus('Configurazione non trovata.'); return; }
+            applyDati(row.dati);
+            vStatus('✓ Richiamata “' + nome + '”');
+          })
+          .catch(function(){ vStatus('Non sono riuscito a richiamarla.'); });
+      });
+      document.getElementById('deleteVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantList').value;
+        if (!nome) { vStatus('Non c’è nessuna configurazione da eliminare.'); return; }
+        if (!window.confirm('Eliminare la configurazione “' + nome + '”?')) { vStatus('Eliminazione annullata.'); return; }
+        delRow(nome).then(function(){ return refreshList(); })
+          .then(function(){ vStatus('Eliminata “' + nome + '”'); })
+          .catch(function(){ vStatus('Non sono riuscito a eliminarla.'); });
+      });
+      document.getElementById('duplicateVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantList').value;
+        if (!nome) { vStatus('Non c’è nessuna configurazione da duplicare.'); return; }
+        Promise.all([getRow(nome), allRows()]).then(function(result){
+          var source = validRow(result[0]);
+          if (!source) { vStatus('Configurazione non trovata o non valida.'); return null; }
+          var taken = {};
+          visibleRows(result[1]).forEach(function(r){ taken[nameKey(r.nome)] = true; });
+          var copyName = uniqueVariantName(source.nome, taken, ' copia');
+          return putRow({ nome: copyName, dati: source.dati, data: new Date().toISOString() })
+            .then(function(){ return refreshList(copyName); })
+            .then(function(){ vStatus('✓ Duplicata come “' + copyName + '”'); });
+        }).catch(function(){ vStatus('Non sono riuscito a duplicarla, riprova.'); });
+      });
+      document.getElementById('renameVariantBtn').addEventListener('click', function(){
+        var nome = document.getElementById('variantList').value;
+        if (!nome) { vStatus('Non c’è nessuna configurazione da rinominare.'); return; }
+        var answer = window.prompt('Nuovo nome per la configurazione “' + nome + '”:', nome);
+        if (answer === null) { vStatus('Rinomina annullata.'); return; }
+        var newName = cleanVariantName(answer);
+        if (!isValidVariantName(newName)) {
+          vStatus('Nome non valido: scrivi da 1 a 40 caratteri e non usare “' + PRECEDENTE + '”.');
+          return;
+        }
+        if (newName === nome) { vStatus('Il nome è già “' + nome + '”.'); return; }
+        Promise.all([getRow(nome), allRows()]).then(function(result){
+          var source = validRow(result[0]);
+          if (!source) { vStatus('Configurazione non trovata o non valida.'); return null; }
+          var duplicate = visibleRows(result[1]).some(function(r){
+            return r.nome !== nome && nameKey(r.nome) === nameKey(newName);
+          });
+          if (duplicate) {
+            vStatus('Esiste già una configurazione chiamata “' + newName + '”.');
+            return null;
+          }
+          return renameRow(nome, { nome: newName, dati: source.dati, data: source.data })
+            .then(function(){ return refreshList(newName); })
+            .then(function(){ vStatus('✓ Rinominata in “' + newName + '”'); });
+        }).catch(function(){ vStatus('Non sono riuscito a rinominarla, riprova.'); });
+      });
+      document.getElementById('exportVariantsBtn').addEventListener('click', function(){
+        allRows().then(function(rows){
+          var visible = visibleRows(rows);
+          if (!visible.length) { vStatus('Non c’è nessuna configurazione da esportare.'); return; }
+          var configurazioni = [];
+          for (var i = 0; i < visible.length; i++) {
+            var row = validRow(visible[i]);
+            if (!row) { vStatus('Una configurazione salvata non è valida: esportazione annullata.'); return; }
+            configurazioni.push(row);
+          }
+          var payload = {
+            app: 'robottino-adult',
+            tipo: 'configurazioni-personalizzazione',
+            versione: 1,
+            esportatoIl: new Date().toISOString(),
+            configurazioni: configurazioni
+          };
+          var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = 'robottino-configurazioni-' + new Date().toISOString().slice(0, 10) + '.json';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+          vStatus('✓ Esportate ' + configurazioni.length + (configurazioni.length === 1 ? ' configurazione.' : ' configurazioni.'));
+        }).catch(function(){ vStatus('Non sono riuscito a esportare, riprova.'); });
+      });
+      document.getElementById('importVariantsBtn').addEventListener('click', function(){
+        document.getElementById('importVariantsFile').click();
+      });
+      document.getElementById('importVariantsFile').addEventListener('change', function(event){
+        var file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+          vStatus('File troppo grande: importazione annullata, nessuna modifica.');
+          return;
+        }
+        var readText = file.text ? file.text() : new Promise(function(res, rej){
+          var reader = new FileReader();
+          reader.onload = function(){ res(String(reader.result || '')); };
+          reader.onerror = function(){ rej(reader.error); };
+          reader.readAsText(file);
+        });
+        readText.then(function(text){
+          var imported = parseImport(text);
+          if (!imported) {
+            vStatus('File JSON non valido: importazione annullata, nessuna modifica.');
+            return null;
+          }
+          return allRows().then(function(rows){
+            var taken = {};
+            visibleRows(rows).forEach(function(r){ taken[nameKey(r.nome)] = true; });
+            var renamed = 0;
+            var toSave = imported.map(function(row){
+              var finalName = row.nome;
+              if (taken[nameKey(finalName)]) {
+                finalName = uniqueVariantName(row.nome, taken, ' (importata)');
+                renamed++;
+              }
+              taken[nameKey(finalName)] = true;
+              return { nome: finalName, data: row.data, dati: row.dati };
+            });
+            return putRows(toSave).then(function(){
+              return refreshList(toSave[toSave.length - 1].nome);
+            }).then(function(){
+              vStatus('✓ Importate ' + toSave.length + (toSave.length === 1 ? ' configurazione' : ' configurazioni') +
+                (renamed ? '; ' + renamed + (renamed === 1 ? ' rinominata per evitare un doppione.' : ' rinominate per evitare doppioni.') : '.'));
+            });
+          });
+        }).catch(function(){ vStatus('Non sono riuscito a importare il file: nessuna configurazione è stata aggiunta.'); });
+      });
+      document.getElementById('undoLoadBtn').addEventListener('click', function(){
+        getRow(PRECEDENTE).then(function(row){
+          if (!row) { vStatus('Non c’è una configurazione precedente da ripristinare.'); return; }
+          applyDati(row.dati);
+          vStatus('✓ Ripristinata la configurazione precedente');
+        }).catch(function(){ vStatus('Non sono riuscito a ripristinarla.'); });
+      });
+
+      refreshList().catch(function(){});
+    })();
+
     // Salvataggio automatico a ogni modifica (colori, schede, cursori...).
     ['input','change','click'].forEach(function(ev){
       document.addEventListener(ev, function(e){
         var id = e.target && e.target.id;
-        if (id === 'resetBtn' || id === 'codeBox' || id === 'copyCodeBtn' || id === 'applyCodeBtn' || id === 'downloadBtn') return;
+        if (id === 'resetBtn' || id === 'codeBox' || id === 'copyCodeBtn' || id === 'applyCodeBtn' || id === 'downloadBtn' ||
+            id === 'duplicateVariantBtn' || id === 'renameVariantBtn' || id === 'exportVariantsBtn' ||
+            id === 'importVariantsBtn' || id === 'importVariantsFile' ||
+            id === 'changeBackgroundBtn' || id === 'backgroundFile' ||
+            id === 'restoreBackgroundBtn' || id === 'removeBackgroundBtn') return;
         scheduleAutosave();
       }, true);
     });
@@ -1280,6 +2811,8 @@ input[type=range]{width:100%;height:32px}
         'Occhi: ' + (custom.roundEyes ? 'tondi' : 'felici'),
         'Maschera: ' + (custom.maskType === 'dolce' ? 'dolce (faccina cartone, occhi stellati ' + (custom.irisColor || '#2563eb') + ', capelli ' + (custom.hairColor || '#241a16') + ', bocca ' + (custom.mouthType || 'sorrisetto') + ')' : custom.maskType === 'viso' ? 'con viso (sopracciglia, naso, bocca)' : 'classica'),
         'Espressione: ' + (custom.expression || 'felice'),
+        'Fumetto: ' + (custom.comicEnabled ? 'Robottino attivo' : 'Robottino disattivo') + ', dimensione ' + custom.comicSize + ', posizione ' + custom.comicPosition + ', utente ' + (custom.comicUserEnabled ? 'attivo' : 'disattivo') + ', simbolo ' + custom.emotionSymbol + ' (testi esclusi)',
+        'Sfondo: ' + (custom.backgroundMode === 'galleria' ? 'galleria — ' + backgroundGalleryName(custom.backgroundGallery) : custom.backgroundMode === 'stanza' ? 'stanza 3D ' + custom.roomVariant + ', luce ' + custom.roomLight : custom.backgroundMode === 'personale' ? 'immagine personale sul dispositivo (' + (custom.backgroundFit === 'contain' ? 'intera' : 'cover') + ')' : custom.backgroundPreset),
         'Grandezza testa: ' + Math.round(custom.headScale * 100) + '%',
         'Grandezza corpo: ' + Math.round(custom.bodyScale * 100) + '%',
         'Lunghezza braccia: ' + Math.round(custom.armLength * 100) + '%',
@@ -1324,6 +2857,7 @@ input[type=range]{width:100%;height:32px}
         setStatus('Ho ricaricato le tue scelte salvate.');
       }
     } catch (e) {}
+    loadComicSelection();
     applyAllToUI();
     rememberColorsEnabled = true;
     saveNow(false);
@@ -1407,37 +2941,48 @@ input[type=range]{width:100%;height:32px}
       p.rightElbowX = -0.10 + breath * 0.020;
 
       if (name === 'wave') {
-        // Ciclo di 3,4 s: alza il braccio con easing, saluta con
-        // l'avambraccio, poi abbassa e riposa un attimo.
+        // Ciclo di 3,4 s in tre tempi morbidi: prima il gomito si
+        // piega e porta la mano in avanti, poi la spalla alza il
+        // braccio e infine l'avambraccio si assesta verso l'alto.
+        // Questo percorso evita che la mano esca lateralmente dal
+        // quadro o attraversi testa e corpo. Nella posa di saluto
+        // il gomito resta fuori dalla sagoma, l'avambraccio e'
+        // visibile in diagonale e la mano resta dentro l'inquadratura,
+        // davanti e sotto l'angolo della testa, senza toccarla.
+        // La rotazione del palmo porta il pollice sul lato interno
+        // della mano sollevata, con il palmo rivolto verso chi guarda.
+        // L'oscillazione e' piccola e continua; il ritorno ripercorre
+        // gli stessi tempi al contrario, senza scatti.
         var t = phase % 3.4;
-        var raise = segment(t, 0.05, 0.65) * (1 - segment(t, 2.45, 3.05));
-        var waveAmp = segment(t, 0.55, 0.85) * (1 - segment(t, 2.25, 2.55));
-        var waveSwing = Math.sin((t - 0.65) * 7.4) * 0.20 * waveAmp;
-        // v45: nel saluto la mano NON deve toccare la testa (Betty).
-        // La testa e' grande (semilarghezza 0,815) e la spalla sta
-        // dentro la sua sagoma: con l'avambraccio verticale la mano
-        // entrava nella testa. Ora il braccio si alza piu' esterno,
-        // di lato, e l'avambraccio oscilla sul piano frontale ben
-        // fuori dalla sagoma (centro mano x circa 1,03-1,07, distanza
-        // minima mano/avambraccio dalla testa oltre 0,08 anche
-        // all'estremo interno dell'oscillazione). Profondita' (z)
-        // costante: niente sbattimento avanti/indietro. La rotazione
-        // Y del gomito e' fissa e presenta il palmo in avanti, col
-        // pollice visibile; non partecipa all'oscillazione. Testa
-        // inclinata appena, per non avvicinarla alla mano.
-        p.rightArmZ = mix(p.rightArmZ, 1.35, raise);
-        p.rightArmX = mix(p.rightArmX, 0, raise);
-        p.rightArmY = 0;
-        p.rightElbowX = mix(p.rightElbowX, 0, raise);
-        p.rightElbowY = 1.35 * raise;
-        p.rightElbowZ = 0.30 * raise + waveSwing;
-        p.leftArmZ = mix(p.leftArmZ, -0.16, raise);
-        p.leftElbowX = mix(p.leftElbowX, -0.22, raise);
-        p.headRoll += -0.030 * raise;
-        p.headYaw += 0.03 * raise;
-        p.headPitch += -0.035 * raise;
-        p.torsoRoll += -0.020 * raise;
-        p.rootY += 0.012 * raise;
+        var prep = segment(t, 0.05, 0.45) *
+          (1 - segment(t, 2.60, 3.10));
+        var lift = segment(t, 0.38, 0.82) *
+          (1 - segment(t, 2.35, 2.80));
+        var settle = segment(t, 0.72, 1.05) *
+          (1 - segment(t, 2.25, 2.65));
+        var waveAmp = segment(t, 0.85, 1.10) *
+          (1 - segment(t, 2.15, 2.40));
+        var waveSwing = Math.sin((t - 0.90) * 7.0) * waveAmp;
+        var palmTurn = segment(t, 0.45, 1.05) *
+          (1 - segment(t, 2.25, 2.85));
+        p.rightArmX = mix(mix(mix(p.rightArmX, -0.35, prep),
+          0.15, lift), 0.65, settle);
+        p.rightArmY = mix(mix(mix(0, -0.85, prep),
+          -1.05, lift), -1.45, settle);
+        p.rightArmZ = mix(mix(mix(p.rightArmZ, 0.35, prep),
+          1.35, lift), 2.34, settle) + 0.05 * waveSwing;
+        p.rightElbowX = mix(mix(mix(p.rightElbowX, -0.70, prep),
+          -0.40, lift), -0.25, settle) - 0.06 * waveSwing;
+        p.rightElbowY = 1.45 * palmTurn;
+        p.rightElbowZ = mix(mix(mix(0, 0.90, prep),
+          1.00, lift), 0.91, settle) + 0.14 * waveSwing;
+        p.leftArmZ = mix(p.leftArmZ, -0.16, settle);
+        p.leftElbowX = mix(p.leftElbowX, -0.22, settle);
+        p.headRoll += -0.030 * settle;
+        p.headYaw += 0.03 * settle;
+        p.headPitch += -0.035 * settle;
+        p.torsoRoll += -0.020 * settle;
+        p.rootY += 0.012 * settle;
       } else if (name === 'walking') {
         // Passo tranquillo: gambe alternate, braccia in controfase,
         // ginocchia che si piegano mentre la gamba avanza, piccolo
@@ -1474,12 +3019,12 @@ input[type=range]{width:100%;height:32px}
         p.rootYaw = Math.sin(beat * 0.5) * 0.16;
         p.torsoRoll = Math.sin(beat) * 0.11;
         p.torsoPitch = 0.035 + Math.sin(beat * 2) * 0.025;
-        p.leftArmZ = -1.02 - Math.sin(beat) * 0.42;
-        p.rightArmZ = 1.02 - Math.sin(beat) * 0.42;
+        p.leftArmZ = -0.78 - Math.sin(beat) * 0.22;
+        p.rightArmZ = 0.78 - Math.sin(beat) * 0.22;
         p.leftArmX = -0.18 + Math.cos(beat) * 0.14;
         p.rightArmX = -0.18 - Math.cos(beat) * 0.14;
-        p.leftElbowX = -0.38 - Math.max(0, Math.sin(beat)) * 0.30;
-        p.rightElbowX = -0.38 - Math.max(0, -Math.sin(beat)) * 0.30;
+        p.leftElbowX = -0.90 - Math.max(0, Math.sin(beat)) * 0.22;
+        p.rightElbowX = -0.90 - Math.max(0, -Math.sin(beat)) * 0.22;
         p.leftElbowZ = Math.sin(beat) * 0.10;
         p.rightElbowZ = Math.sin(beat) * 0.10;
         p.leftLegX = Math.sin(beat) * 0.16;
@@ -1500,7 +3045,7 @@ input[type=range]{width:100%;height:32px}
           ? Math.sin(air * Math.PI) : 0;
         var land = segment(jt, 1.02, 1.16) * (1 - segment(jt, 1.16, 1.55));
         var armsUp = segment(jt, 0.36, 0.58) * (1 - segment(jt, 0.98, 1.20));
-        p.rootY += -0.065 * crouch + airborne * 0.46 - 0.050 * land;
+        p.rootY += -0.065 * crouch + airborne * 0.30 - 0.050 * land;
         p.squash = Math.max(crouch * 0.025, land * 0.030);
         p.torsoPitch = 0.13 * crouch - 0.045 * airborne + 0.10 * land;
         p.headPitch += -0.06 * crouch + 0.05 * airborne - 0.04 * land;
@@ -1603,20 +3148,36 @@ input[type=range]{width:100%;height:32px}
         p.leftKneeX = 0.08 * up;
         p.rightKneeX = 0.08 * up;
       } else if (name === 'hug') {
-        // Abbraccio in 3,8 s: braccia aperte in avanti, poi si
-        // chiudono stringendo, testa inclinata, breve pausa e
-        // rilascio dolce.
+        // Abbraccio in 3,8 s: le braccia si aprono in avanti con i
+        // gomiti gia' piegati, poi gli avambracci girano intorno ai
+        // fianchi e le mani si appoggiano ai fianchi, con i
+        // pollici rivolti verso il corpo e i palmi non rivolti a chi
+        // guarda. I gomiti restano all'esterno del torso; nessuna
+        // parte del braccio lo attraversa. Il gomito anticipa
+        // leggermente la spalla nella chiusura, cosi' il percorso
+        // resta intorno al corpo invece di tagliarlo. Breve tenuta,
+        // poi rilascio dolce ripercorrendo il movimento.
         var ht = phase % 3.8;
-        var open = segment(ht, 0.10, 0.85) * (1 - segment(ht, 3.05, 3.65));
-        var close = segment(ht, 1.15, 1.85) * (1 - segment(ht, 2.75, 3.35));
-        p.leftArmX = mix(p.leftArmX, mix(-0.72, -1.22, close), open);
-        p.rightArmX = mix(p.rightArmX, mix(-0.72, -1.22, close), open);
-        p.leftArmZ = mix(p.leftArmZ, mix(-1.12, -0.24, close), open);
-        p.rightArmZ = mix(p.rightArmZ, mix(1.12, 0.24, close), open);
-        p.leftArmY = 0.28 * close;
-        p.rightArmY = -0.28 * close;
-        p.leftElbowX = mix(p.leftElbowX, mix(-0.18, -0.58, close), open);
-        p.rightElbowX = mix(p.rightElbowX, mix(-0.18, -0.58, close), open);
+        var open = segment(ht, 0.10, 0.75) *
+          (1 - segment(ht, 3.05, 3.65));
+        var close = segment(ht, 1.20, 2.00) *
+          (1 - segment(ht, 2.75, 3.35));
+        var elbowClose = segment(ht, 1.00, 1.55) *
+          (1 - segment(ht, 2.90, 3.50));
+        p.leftArmX = mix(mix(p.leftArmX, -0.45, open), -0.20, close);
+        p.rightArmX = mix(mix(p.rightArmX, -0.45, open), -0.20, close);
+        p.leftArmY = mix(mix(0, 0.85, open), 0.65, close);
+        p.rightArmY = mix(mix(0, -0.85, open), -0.65, close);
+        p.leftArmZ = mix(mix(p.leftArmZ, -0.42, open), -0.73, close);
+        p.rightArmZ = mix(mix(p.rightArmZ, 0.42, open), 0.73, close);
+        p.leftElbowX = mix(mix(p.leftElbowX, -0.65, open),
+          0.82, elbowClose);
+        p.rightElbowX = mix(mix(p.rightElbowX, -0.65, open),
+          0.82, elbowClose);
+        p.leftElbowY = -0.66 * elbowClose;
+        p.rightElbowY = 0.66 * elbowClose;
+        p.leftElbowZ = mix(mix(0, -0.85, open), 0.94, elbowClose);
+        p.rightElbowZ = mix(mix(0, 0.85, open), -0.94, elbowClose);
         p.headRoll += 0.11 * close;
         p.headPitch += 0.06 * close;
         p.torsoPitch = mix(p.torsoPitch, 0.09, close);
@@ -1646,7 +3207,10 @@ input[type=range]{width:100%;height:32px}
 
     function animate(){
       requestAnimationFrame(animate);
-      var dt = Math.min(clock.getDelta(), 0.05);
+      // Tempo reale anche se la stanza 3D abbassa gli FPS: con il vecchio
+      // tetto 0,05 s Salta/Abbraccio avanzavano in slow-motion quasi fermo
+      // da Personalizza, mentre Saluta/Balla continui sembravano ok.
+      var dt = Math.min(clock.getDelta(), 0.25);
       elapsed += dt;
 
       var target = computePose(motion, elapsed - motionStarted);
@@ -1659,23 +3223,55 @@ input[type=range]{width:100%;height:32px}
         target = blendPoses(previous, target, smoothstep(blendAge / blendTime));
       }
 
-      Object.keys(pose).forEach(function(k){
-        var omega = (k === 'rootY' || k === 'squash') ? 18 : 11;
-        var result = smoothDamp(pose[k], target[k], poseVelocity[k], omega, dt);
-        pose[k] = result.value;
-        poseVelocity[k] = result.velocity;
-      });
+      var poseSteps = Math.max(1, Math.ceil(dt / 0.05));
+      var poseDt = dt / poseSteps;
+      for (var step = 0; step < poseSteps; step++) {
+        Object.keys(pose).forEach(function(k){
+          var omega = (k === 'rootY' || k === 'squash') ? 18 : 11;
+          var result = smoothDamp(pose[k], target[k], poseVelocity[k], omega, poseDt);
+          pose[k] = result.value;
+          poseVelocity[k] = result.velocity;
+        });
+      }
+
+      // Transizione morbida di scala/quota quando cambia l'ambiente.
+      var sceneBlend = 1 - Math.exp(-dt * 5.5);
+      sceneScaleCurrent += (sceneScaleTarget - sceneScaleCurrent) * sceneBlend;
+      var effectiveGroundTarget = sceneGroundTarget +
+        (camera.aspect > 1.05 && sceneScaleTarget < 1
+          ? (custom.backgroundMode === 'stanza' ? 0.035 : 0.12) : 0);
+      sceneGroundCurrent += (effectiveGroundTarget - sceneGroundCurrent) * sceneBlend;
+      sceneShadowCurrent += (sceneShadowTarget - sceneShadowCurrent) * sceneBlend;
+      document.body.dataset.sceneScaleCurrent = sceneScaleCurrent.toFixed(3);
+      document.body.dataset.sceneGroundCurrent = sceneGroundCurrent.toFixed(3);
+      document.body.dataset.poseRootY = pose.rootY.toFixed(3);
+      document.body.dataset.poseLeftArmZ = pose.leftArmZ.toFixed(3);
+      document.body.dataset.poseRightArmZ = pose.rightArmZ.toFixed(3);
 
       // Squash massimo 3%, compensato in altezza cosi' i piedi
       // restano appoggiati durante preparazione e atterraggio.
       var squash = Math.max(0, Math.min(0.03, pose.squash));
-      rig.root.scale.set(1 + squash * 0.45, 1 - squash, 1 + squash * 0.45);
+      rig.root.scale.set(sceneScaleCurrent * (1 + squash * 0.45),
+        sceneScaleCurrent * (1 - squash),
+        sceneScaleCurrent * (1 + squash * 0.45));
       var sitBlend = smoothstep(blendAge / blendTime);
       var sitFactor = motion === 'sitting'
         ? (previousMotion === 'sitting' ? 1 : sitBlend)
         : (previousMotion === 'sitting' ? 1 - sitBlend : 0);
       rig.root.position.set(pose.rootX,
-        pose.rootY - squash * 1.16 + legGroundOffset * (1 - sitFactor), 0);
+        pose.rootY - squash * 1.16 + legGroundOffset * (1 - sitFactor) +
+          (sceneScaleCurrent - 1) * (1.1608 + legGroundOffset) +
+          sceneGroundCurrent, 0);
+      // L'ombra resta sul terreno durante salti e movimenti: si allarga
+      // e si attenua solo in base all'altezza dei piedi dal suolo.
+      var footHeight = Math.max(0, pose.rootY);
+      contactShadow.position.set(pose.rootX,
+        -1.165 + sceneGroundCurrent, 0.03);
+      contactShadow.scale.set(
+        0.72 * sceneScaleCurrent * (1 + footHeight * 0.35),
+        0.22 * sceneScaleCurrent * (1 + footHeight * 0.20), 1);
+      contactShadow.material.opacity = sceneShadowCurrent *
+        Math.max(0.45, 1 - footHeight * 0.9);
       rig.root.rotation.y = pose.rootYaw + yaw;
       rig.torso.scale.set(custom.bodyScale * (1 + pose.torsoBreath),
         0.72 * custom.bodyScale * (1 + pose.torsoBreath * 0.35),

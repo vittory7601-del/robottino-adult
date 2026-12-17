@@ -14,13 +14,22 @@ export type Motion =
   | 'bow' | 'sitting' | 'bravo' | 'hug';
 export type Expression = 'felice' | 'calmo' | 'sorpreso' | 'triste' | 'ascolta' | 'parla';
 
+export type AssistantCommand =
+  | { type: 'background' | 'preset' | 'room-light' | 'room-variant' | 'scene-size' | 'emotion' | 'comic'; value: string }
+  | { type: 'room' | 'original-background' }
+  | { type: 'comic-text'; robot: string; user: string };
+
 export interface AvatarHandle {
   sendMotion: (motion: Motion) => void;
   sendExpression: (expression: Expression) => void;
+  sendAssistantCommand: (command: AssistantCommand) => void;
 }
 
 const MOTIONS: Motion[] = ['idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no', 'bow', 'sitting', 'bravo', 'hug'];
 const EXPRESSIONS: Expression[] = ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'];
+const BACKGROUNDS = ['salotto-moderno','studio-domestico','camera-letto','giardino-parco','spiaggia-tropicale','montagna-natura','paesaggio-invernale','ambiente-spaziale','aula-scolastica','castello-fantasy','caffetteria','biblioteca-elegante'];
+const PRESETS = ['azzurro','rosa','notte','verde','tramonto'];
+const EMOTIONS = ['nessuno','felicita','curiosita','sorpresa','pensiero','affetto','sonno','ascolto','comprensione','tristezza'];
 
 // Small controlled bridge injected into the sheet at runtime (sheet files on
 // disk stay byte-identical to Betty's originals). It only accepts allowlisted
@@ -32,7 +41,7 @@ const BRIDGE = `<style>
    link never show inside the app; sheet tabs/panels show only when Betty
    taps Animazioni/Personalizza in the app's discreet bottom bar. */
 #previewName,#hint,#sheetLink{display:none!important}
-body:not(.app-ui) #tabs,body:not(.app-ui) section.panel{display:none!important}
+body:not(.app-ui) #tabs,body:not(.app-ui) section.panel,body:not(.app-ui) #btns{display:none!important}
 body:not(.app-ui) #app{bottom:0!important}
 /* Keep Robottino the same large size when controls open: the canvas keeps
    its full height and rises above the discreet lower panel instead of the
@@ -41,20 +50,68 @@ body:not(.app-ui) #app{bottom:0!important}
 body.app-ui section.panel{max-height:24dvh}
 body.app-ui.panel-open #app{bottom:0!important;transform:translateY(-15dvh)}
 body.app-panel-open #app{bottom:0!important;transform:translateY(-56px)}
+body.app-chat-open #app{bottom:0!important;transform:translateY(-23dvh)}
 @media (orientation:landscape) and (max-height:540px){
   body.app-ui section.panel{max-height:26dvh}
   body.app-ui.panel-open #app{bottom:calc(64px + 26dvh)!important;transform:none}
   body.app-panel-open #app{transform:translateY(-44px)}
+  body.app-chat-open #app{transform:translateY(-24dvh)}
 }
 </style><script>
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
   var EXPRESSIONS = ${JSON.stringify(EXPRESSIONS)};
-  var pending = null;
+  var BACKGROUNDS = ${JSON.stringify(BACKGROUNDS)};
+  var PRESETS = ${JSON.stringify(PRESETS)};
+  var EMOTIONS = ${JSON.stringify(EMOTIONS)};
+  var pending = [];
+  function clickSelector(selector) {
+    var btn = document.querySelector(selector);
+    if (!btn) return false;
+    btn.click();
+    return true;
+  }
+  function setComicText(id, value) {
+    var el = document.getElementById(id);
+    if (!el) return false;
+    el.value = String(value || '').slice(0, 140);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+  function runCommand(command) {
+    if (command.kind === 'motion') {
+      // Direct allowlisted setter in Personalizzazione: hidden quick-motion
+      // buttons must not be the only path for Salta/Abbraccio. Animazioni
+      // sheet has visible buttons and falls back to click below.
+      if (typeof window.__robottinoSetMotion === 'function' &&
+          window.__robottinoSetMotion(command.value)) return true;
+      return clickSelector('[data-motion="' + command.value + '"]');
+    }
+    if (command.kind === 'click') return clickSelector(command.selector);
+    if (command.kind === 'comic-toggle') {
+      var box = document.getElementById(command.id);
+      if (!box) return false;
+      if (box.checked !== command.checked) box.click();
+      return true;
+    }
+    if (command.kind === 'comic-text') {
+      var a = setComicText('robotComicText', command.robot);
+      var b = setComicText('userComicText', command.user);
+      return a && b;
+    }
+    return true;
+  }
   function tryPending() {
-    if (!pending) return;
-    var btn = document.querySelector(pending);
-    if (btn) { pending = null; btn.click(); }
+    pending = pending.filter(function(command) { return !runCommand(command); });
+  }
+  function queue(command) {
+    pending.push(command);
+    tryPending();
+    var tries = 0;
+    var timer = setInterval(function() {
+      tryPending();
+      if (!pending.length || ++tries > 40) clearInterval(timer);
+    }, 250);
   }
   window.addEventListener('message', function (event) {
     // srcDoc iframes can report an opaque origin ("null") on some phone
@@ -65,12 +122,38 @@ body.app-panel-open #app{bottom:0!important;transform:translateY(-56px)}
     if (!data || data.source !== 'robottino-app') return;
     var selector = null;
     if (data.type === 'motion' && MOTIONS.indexOf(data.value) >= 0) {
-      selector = '[data-motion="' + data.value + '"]';
+      queue({ kind: 'motion', value: data.value });
+      return;
     } else if (data.type === 'expression' && EXPRESSIONS.indexOf(data.value) >= 0) {
       selector = '[data-expression="' + data.value + '"]';
+    } else if (data.type === 'background' && BACKGROUNDS.indexOf(data.value) >= 0) {
+      selector = '[data-background-gallery="' + data.value + '"]';
+    } else if (data.type === 'preset' && PRESETS.indexOf(data.value) >= 0) {
+      selector = '[data-background="' + data.value + '"]';
+    } else if (data.type === 'room') {
+      selector = '#roomChoice';
+    } else if (data.type === 'original-background') {
+      selector = '#originalBackgroundBtn';
+    } else if (data.type === 'room-light' && ['giorno','notte'].indexOf(data.value) >= 0) {
+      selector = '[data-room-light="' + data.value + '"]';
+    } else if (data.type === 'room-variant' && ['azzurra','rosa'].indexOf(data.value) >= 0) {
+      selector = '[data-room-variant="' + data.value + '"]';
+    } else if (data.type === 'scene-size' && ['automatica','grande','media','piccola'].indexOf(data.value) >= 0) {
+      selector = '[data-scene-size="' + data.value + '"]';
+    } else if (data.type === 'emotion' && EMOTIONS.indexOf(data.value) >= 0) {
+      selector = '[data-emotion-symbol="' + data.value + '"]';
+    } else if (data.type === 'comic' && ['show','hide','user-show','user-hide'].indexOf(data.value) >= 0) {
+      queue({ kind: 'comic-toggle',
+        id: data.value.indexOf('user-') === 0 ? 'comicUserEnabled' : 'comicEnabled',
+        checked: data.value === 'show' || data.value === 'user-show' });
+      return;
+    } else if (data.type === 'comic-text') {
+      queue({ kind: 'comic-text', robot: data.robot, user: data.user });
+      return;
     }
     if (data.type === 'panel') {
       document.body.classList.toggle('app-panel-open', data.value === 'open');
+      document.body.classList.toggle('app-chat-open', data.value === 'chat');
       return;
     }
     if (data.type === 'ui') {
@@ -92,17 +175,7 @@ body.app-panel-open #app{bottom:0!important;transform:translateY(-56px)}
       window.dispatchEvent(new Event('resize'));
       return;
     }
-    if (selector) {
-      // Motion buttons are created by the sheet init; if a command arrives
-      // before they exist, keep it and retry instead of dropping it.
-      pending = selector;
-      tryPending();
-      var tries = 0;
-      var timer = setInterval(function () {
-        tryPending();
-        if (!pending || ++tries > 20) clearInterval(timer);
-      }, 250);
-    }
+    if (selector) queue({ kind: 'click', selector: selector });
   });
   document.addEventListener('click', function (event) {
     var link = event.target.closest ? event.target.closest('a[href*="scheda-"]') : null;
@@ -128,7 +201,7 @@ interface Props {
   /** Show the sheet's own tabs/panels (only after Betty taps a control). */
   showSheetControls: boolean;
   /** App Movimenti/Chat panel: raise character without shrinking it. */
-  panelOpen: boolean;
+  panelOpen: boolean | 'chat';
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
@@ -137,27 +210,50 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [srcDoc, setSrcDoc] = useState('');
+  const [srcDocView, setSrcDocView] = useState<AvatarView | null>(null);
+  const [loadedView, setLoadedView] = useState<AvatarView | null>(null);
+  const pendingRef = useRef<Record<string, unknown>[]>([]);
+  const readyRef = useRef(false);
+  readyRef.current = Boolean(srcDoc && srcDocView === view && loadedView === view);
+
   useEffect(() => {
     let cancelled = false;
+    setLoadedView(null);
     loadSheet(view).then((html) => {
-      if (!cancelled) setSrcDoc(withBridge(html));
+      if (!cancelled) {
+        setSrcDoc(withBridge(html));
+        setSrcDocView(view);
+      }
     });
     return () => {
       cancelled = true;
     };
   }, [view]);
 
+  const postCommand = (command: Record<string, unknown>) => {
+    const message = { source: 'robottino-app', ...command };
+    if (!readyRef.current) {
+      // Chat/voice can switch Animazioni -> Personalizzazione and issue a
+      // motion/background/comic command before the new sheet has loaded.
+      // Queue in the parent instead of posting to the previous iframe,
+      // where the command would be lost when srcDoc is replaced.
+      pendingRef.current = [...pendingRef.current.slice(-29), message];
+      return;
+    }
+    iframeRef.current?.contentWindow?.postMessage(message, '*');
+  };
+
+  const flushPending = () => {
+    const pending = pendingRef.current;
+    pendingRef.current = [];
+    pending.forEach((message) =>
+      iframeRef.current?.contentWindow?.postMessage(message, '*'));
+  };
+
   useImperativeHandle(ref, () => ({
-    sendMotion: (motion) =>
-      iframeRef.current?.contentWindow?.postMessage(
-        { source: 'robottino-app', type: 'motion', value: motion },
-        '*',
-      ),
-    sendExpression: (expression) =>
-      iframeRef.current?.contentWindow?.postMessage(
-        { source: 'robottino-app', type: 'expression', value: expression },
-        '*',
-      ),
+    sendMotion: (motion) => postCommand({ type: 'motion', value: motion }),
+    sendExpression: (expression) => postCommand({ type: 'expression', value: expression }),
+    sendAssistantCommand: (command) => postCommand({ ...command }),
   }));
 
   const sendUi = () => {
@@ -166,7 +262,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       '*',
     );
     iframeRef.current?.contentWindow?.postMessage(
-      { source: 'robottino-app', type: 'panel', value: panelOpen ? 'open' : 'closed' },
+      { source: 'robottino-app', type: 'panel', value: panelOpen === 'chat' ? 'chat' : panelOpen ? 'open' : 'closed' },
       '*',
     );
   };
@@ -193,7 +289,14 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       className="avatar-frame"
       title={view === 'animazioni' ? 'Robottino — animazioni' : 'Robottino — personalizzazione'}
       srcDoc={srcDoc}
-      onLoad={sendUi}
+      onLoad={() => {
+        if (srcDoc && srcDocView === view) {
+          setLoadedView(view);
+          readyRef.current = true;
+          sendUi();
+          flushPending();
+        }
+      }}
     />
   );
 });

@@ -1,10 +1,59 @@
-import { useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import AvatarFrame, {
   type AvatarHandle,
   type AvatarView,
   type Expression,
   type Motion,
 } from './avatar/AvatarFrame';
+import AssistantPanel from './assistant/AssistantPanel';
+import PwaStatus from './pwa/PwaStatus';
+import { interpret, normalize } from './assistant/intents';
+import {
+  RecognitionController,
+  SpeechController,
+  isClearTranscript,
+  italianVoices,
+  loadVoiceSettings,
+  saveVoiceSettings,
+  type VoiceLike,
+  type VoiceSettings,
+} from './assistant/speech';
+import type { AssistantAction, ChatMessage } from './assistant/types';
+import {
+  MAX_MEMORIES, MemoryStore, buildExport, describeMemories, normalizeMemoryText,
+  parseImport, parseMemoryCommand, sensitiveReason, validateMemoryText,
+  type MemoryRecord, type MemorySettings,
+} from './assistant/memory';
+import type { PendingProposal } from './assistant/MemoryPanel';
+import OrganizerPanel from './assistant/OrganizerPanel';
+import {
+  MAX_ORGANIZER_ITEMS, OrganizerStore, buildOrganizerExport, describeDay,
+  describeList, findItems, formatDueAt, formatDuration, itemLabel,
+  makeOrganizerItem, parseOrganizerCommand, parseOrganizerImport,
+  type OrganizerItem, type OrganizerKind, type OrganizerSettings,
+} from './assistant/organizer';
+import { knowledgeReply } from './assistant/knowledge';
+import { FALLBACKS } from './assistant/replies';
+import WellbeingPanel, { type WellbeingAvatarCue } from './assistant/WellbeingPanel';
+import CameraPanel, { type CameraAvatarCue } from './assistant/CameraPanel';
+import {
+  buildUnifiedBackup, clearPersonalImage, clearPersonalization, jsonBytes,
+  parseUnifiedBackup, readPersonalization, writePersonalization,
+  type BackupCurrent, type BackupPreview,
+} from './assistant/backup';
+import type { DataCategory } from './assistant/DataPanel';
+const DataPanel = lazy(() => import('./assistant/DataPanel'));
+import {
+  cameraFacingLabel, parseVisionCommand, type CameraFacing,
+} from './assistant/vision';
+import {
+  JOKES7, MOVEMENT_REMINDER_TEXT, MYSTERY_WORDS, QUIZ, STORIES7, TONE_LABELS,
+  WATER_REMINDER_TEXT, WellbeingStore, addMood, buildWellbeingExport,
+  dateKey, defaultState, describeMood, describeRoutine, describeScores,
+  greetingFor, maskWord, parseWellbeingCommand, parseWellbeingImport,
+  pickAvoid, routineProgress,
+  type ActiveGame, type WellbeingState,
+} from './assistant/wellbeing';
 
 const MOTION_BUTTONS: { motion: Motion; label: string }[] = [
   { motion: 'idle', label: 'Fermo' },
@@ -29,7 +78,14 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'parla', label: 'Parla' },
 ];
 
-type Panel = 'chat' | 'movimenti' | null;
+type Panel = 'chat' | 'movimenti' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | null;
+
+interface DueAlert {
+  id: string;
+  kind: OrganizerKind;
+  title: string;
+  text: string;
+}
 type SheetUi = AvatarView | null;
 
 export default function App() {
@@ -37,40 +93,1416 @@ export default function App() {
   const [view, setView] = useState<AvatarView>('animazioni');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
-  const [chatText, setChatText] = useState('');
-  const [messages, setMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [thinking, setThinking] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(() => loadVoiceSettings());
+  const [voices, setVoices] = useState<VoiceLike[]>([]);
+  const [speaking, setSpeaking] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState('Voce spenta. Accendila se vuoi ascoltare le risposte.');
+  const [memories, setMemories] = useState<MemoryRecord[]>([]);
+  const [memorySettings, setMemorySettings] = useState<MemorySettings>({ historyEnabled: false });
+  const [memoryBackend, setMemoryBackend] = useState<'indexeddb' | 'localstorage'>('localstorage');
+  const [pendingProposal, setPendingProposal] = useState<PendingProposal | null>(null);
+  const [organizerItems, setOrganizerItems] = useState<OrganizerItem[]>([]);
+  const [organizerSettings, setOrganizerSettings] = useState<OrganizerSettings>({ notificationsEnabled: false });
+  const [organizerBackend, setOrganizerBackend] = useState<'indexeddb' | 'localstorage'>('localstorage');
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(
+    () => ('Notification' in window ? Notification.permission : 'unsupported'),
+  );
+  const [dueAlert, setDueAlert] = useState<DueAlert | null>(null);
+  const [wellbeing, setWellbeing] = useState<WellbeingState>(() => defaultState());
+  const [game, setGame] = useState<ActiveGame>(null);
+  const [gameMessage, setGameMessage] = useState('');
+  const [cameraDeleteNonce, setCameraDeleteNonce] = useState(0);
+  const [cameraRequestedFacing, setCameraRequestedFacing] = useState<CameraFacing | null>(null);
+  const [cameraRequestedFacingNonce, setCameraRequestedFacingNonce] = useState(0);
+  const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
+  const [historyCount, setHistoryCount] = useState(0);
+  const [dataRefreshKey, setDataRefreshKey] = useState(0);
+  const [avatarReloadKey, setAvatarReloadKey] = useState(0);
+  const cameraPhotoPresentRef = useRef(false);
+  const messageId = useRef(0);
+  const timers = useRef<number[]>([]);
+  const voiceSettingsRef = useRef(voiceSettings);
+  const speakingRef = useRef(false);
+  const listeningRef = useRef(false);
+  const finalExpressionRef = useRef<Expression>('felice');
+  const recognitionOutcomeRef = useRef<'none' | 'final' | 'error' | 'cancelled'>('none');
+  const sendChatRef = useRef<(text: string, fromVoice?: boolean) => void>(() => undefined);
+  const memoryStoreRef = useRef<MemoryStore | null>(null);
+  if (!memoryStoreRef.current) memoryStoreRef.current = new MemoryStore();
+  const memoriesRef = useRef<MemoryRecord[]>([]);
+  const memorySettingsRef = useRef<MemorySettings>({ historyEnabled: false });
+  const pendingProposalRef = useRef<PendingProposal | null>(null);
+  const pendingConfirmRef = useRef<{ label: string; run: () => Promise<string> } | null>(null);
+  const storedMessagesRef = useRef<ChatMessage[]>([]);
+  const organizerStoreRef = useRef<OrganizerStore | null>(null);
+  if (!organizerStoreRef.current) organizerStoreRef.current = new OrganizerStore();
+  const organizerItemsRef = useRef<OrganizerItem[]>([]);
+  const organizerSettingsRef = useRef<OrganizerSettings>({ notificationsEnabled: false });
+  const dueAlertRef = useRef<DueAlert | null>(null);
+  const wellbeingStoreRef = useRef<WellbeingStore | null>(null);
+  if (!wellbeingStoreRef.current) wellbeingStoreRef.current = new WellbeingStore();
+  const wellbeingRef = useRef<WellbeingState>(wellbeing);
+  const gameRef = useRef<ActiveGame>(null);
+  const lastTopicRef = useRef<string>('');
+  const lastReplyRef = useRef<string>('');
+
+  const speechRef = useRef<SpeechController | null>(null);
+  if (!speechRef.current) {
+    speechRef.current = new SpeechController({
+      onStart: () => {
+        speakingRef.current = true;
+        setSpeaking(true);
+        setVoiceStatus('Robottino sta parlando…');
+        avatarRef.current?.sendExpression('parla');
+      },
+      onEnd: (reason) => {
+        speakingRef.current = false;
+        setSpeaking(false);
+        avatarRef.current?.sendExpression(finalExpressionRef.current);
+        if (reason === 'stopped') setVoiceStatus('Voce fermata.');
+        else if (reason === 'timeout') setVoiceStatus('Voce fermata per sicurezza: il browser non ha segnalato la fine.');
+        else if (reason === 'ended') setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
+      },
+      onError: (message) => setVoiceStatus(message),
+      onVoices: (nextVoices) => setVoices(nextVoices),
+    });
+  }
+
+  const recognitionRef = useRef<RecognitionController | null>(null);
+  if (!recognitionRef.current) {
+    recognitionRef.current = new RecognitionController({
+      onStart: () => {
+        listeningRef.current = true;
+        setListening(true);
+        setVoiceStatus('Sto ascoltando una frase…');
+        setView('personalizzazione');
+        setSheetUi(null);
+        avatarRef.current?.sendExpression('ascolta');
+        avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'ascolto' });
+      },
+      onInterim: (text) => {
+        setDraft(text);
+        setVoiceStatus('Sto ascoltando…');
+      },
+      onFinal: (text, confidence) => {
+        recognitionOutcomeRef.current = 'final';
+        setDraft(text);
+        avatarRef.current?.sendExpression('felice');
+        avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
+        if (isClearTranscript(text, confidence)) {
+          setVoiceStatus('Ho capito. Invio la frase…');
+          sendChatRef.current(text, true);
+        } else {
+          setVoiceStatus('Ho sentito questa frase, ma non sono sicuro: controllala e premi Invia.');
+        }
+      },
+      onError: (message) => {
+        recognitionOutcomeRef.current = 'error';
+        setVoiceStatus(message);
+        if (!speakingRef.current) avatarRef.current?.sendExpression('calmo');
+      },
+      onEnd: () => {
+        listeningRef.current = false;
+        setListening(false);
+        if (recognitionOutcomeRef.current === 'none') {
+          setVoiceStatus('Ascolto terminato. Puoi riprovare o scrivere.');
+        }
+      },
+    });
+  }
+
+  const applyOrganizerItems = async (next: OrganizerItem[]) => {
+    const clean = await organizerStoreRef.current!.saveItems(next);
+    organizerItemsRef.current = clean;
+    setOrganizerItems(clean);
+    return clean;
+  };
+
+  const showSystemNotification = async (alert: DueAlert) => {
+    if (!organizerSettingsRef.current.notificationsEnabled
+      || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const options: NotificationOptions = {
+      body: alert.text,
+      icon: 'icons/icon-192.png',
+      badge: 'icons/icon-72.png',
+      tag: `robottino-${alert.id}`,
+    };
+    try {
+      const registration = await navigator.serviceWorker?.ready;
+      if (registration) {
+        await registration.showNotification(alert.title, options);
+        return;
+      }
+    } catch { /* fall through to page notification / in-app alert */ }
+    try { new Notification(alert.title, options); } catch { /* in-app alert remains */ }
+  };
+
+  const presentDueAlert = (alert: DueAlert) => {
+    dueAlertRef.current = alert;
+    setDueAlert(alert);
+    setView('personalizzazione');
+    setSheetUi(null);
+    finalExpressionRef.current = 'felice';
+    avatarRef.current?.sendMotion(alert.kind === 'timer' ? 'jump' : 'bravo');
+    avatarRef.current?.sendExpression('sorpreso');
+    avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'sorpresa' });
+    avatarRef.current?.sendAssistantCommand({
+      type: 'comic-text', robot: `${alert.title}: ${alert.text}`, user: '',
+    });
+    void showSystemNotification(alert);
+    if (voiceSettingsRef.current.enabled) {
+      speechRef.current?.speak(`${alert.title}. ${alert.text}`, voiceSettingsRef.current);
+    }
+  };
+
+  const checkDueItems = () => {
+    if (dueAlertRef.current) return;
+    const now = Date.now();
+    const due = organizerItemsRef.current
+      .filter((item) => !item.done && !item.notifiedAt && !item.pausedRemainingSec
+        && item.dueAt && item.dueAt <= now
+        && (item.kind === 'promemoria' || item.kind === 'timer'))
+      .sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0));
+    if (!due.length) return;
+    const first = due[0];
+    const next = organizerItemsRef.current.map((item) => {
+      if (!due.some((d) => d.id === item.id)) return item;
+      return {
+        ...item,
+        notifiedAt: now,
+        done: item.kind === 'timer' ? true : item.done,
+        updatedAt: now,
+      };
+    });
+    // Fase 7 opt-in habits renew themselves through Organizza while active.
+    const renewals: OrganizerItem[] = [];
+    due.forEach((item) => {
+      const wb = wellbeingRef.current.settings;
+      const habit = item.text === WATER_REMINDER_TEXT && wb.waterOptIn
+        ? wb.waterEveryMin
+        : item.text === MOVEMENT_REMINDER_TEXT && wb.movementOptIn
+          ? wb.movementEveryMin : null;
+      if (habit && !next.some((i) => !i.done && !i.notifiedAt && i.text === item.text)) {
+        renewals.push(makeOrganizerItem('promemoria', item.text, {
+          dueAt: now + habit * 60_000, done: false,
+        }));
+      }
+    });
+    void applyOrganizerItems([...next, ...renewals]);
+    presentDueAlert({
+      id: first.id,
+      kind: first.kind,
+      title: first.kind === 'timer' ? 'Timer finito!' : 'Promemoria',
+      text: due.length > 1
+        ? `${first.text} (e altri ${due.length - 1} avvisi in Organizza)`
+        : first.text,
+    });
+  };
+
+  useEffect(() => {
+    // Fase 6: load the separate local organizer.
+    organizerStoreRef.current?.load().then((state) => {
+      organizerItemsRef.current = state.items;
+      setOrganizerItems(state.items);
+      organizerSettingsRef.current = state.settings;
+      setOrganizerSettings(state.settings);
+      setOrganizerBackend(state.backend);
+      if ('Notification' in window) setNotificationPermission(Notification.permission);
+      window.setTimeout(checkDueItems, 600);
+    }).catch(() => undefined);
+    const dueTimer = window.setInterval(checkDueItems, 1000);
+    // Fase 7: load personality/wellbeing (separate IndexedDB).
+    wellbeingStoreRef.current?.load().then((state) => {
+      wellbeingRef.current = state;
+      setWellbeing(state);
+    }).catch(() => undefined);
+    // Fase 4.3: load controllable local memory (separate IndexedDB).
+    memoryStoreRef.current?.load().then((state) => {
+      memoriesRef.current = state.memories;
+      setMemories(state.memories);
+      memorySettingsRef.current = state.settings;
+      setMemorySettings(state.settings);
+      setMemoryBackend(state.backend);
+      storedMessagesRef.current = state.messages;
+      setHistoryCount(state.messages.length);
+      messageId.current = Math.max(messageId.current, ...state.messages.map((m) => m.id), 0);
+      if (state.settings.historyEnabled && state.messages.length) {
+        setMessages((prev) => (prev.length ? prev : state.messages));
+      }
+    }).catch(() => undefined);
+    const speech = speechRef.current;
+    setVoices(speech?.voices() ?? []);
+    if (!speech?.supported) {
+      setVoiceStatus('Sintesi vocale non supportata da questo browser: le risposte restano scritte.');
+    } else if (!recognitionRef.current?.supported) {
+      setVoiceStatus('Puoi ascoltare le risposte; il riconoscimento vocale non è supportato qui, usa la tastiera.');
+    } else if (voiceSettingsRef.current.enabled) {
+      setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
+    }
+    return () => {
+      window.clearInterval(dueTimer);
+      timers.current.forEach((timer) => window.clearTimeout(timer));
+      speechRef.current?.dispose();
+      recognitionRef.current?.cancel();
+    };
+    // Controllers and initial status are intentionally created once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const stopVoiceAndListening = () => {
+    speechRef.current?.stop();
+    if (listeningRef.current) {
+      recognitionOutcomeRef.current = 'cancelled';
+      recognitionRef.current?.cancel();
+    }
+  };
 
   const togglePanel = (next: Exclude<Panel, null>) => {
+    if (panel === 'chat' && next !== 'chat') stopVoiceAndListening();
+    if (panel === 'chat' && next === 'chat') stopVoiceAndListening();
+    if (panel === 'benessere' && next !== 'benessere') speechRef.current?.stop();
     setSheetUi(null);
     setPanel((current) => (current === next ? null : next));
   };
 
-  // Fase 1 default: ONLY Robottino, large and centred. Sheet tabs appear
-  // only when Betty taps Animazioni; tapping again hides them.
-  // Personalisation is postponed to Fase 3: its button is hidden and
-  // opening its sheet is disabled, but its file stays in the repository.
+  // Fase 3.1 default: ONLY Robottino, large and centred. Sheet tabs appear
+  // only when Betty taps Animazioni or Personalizza; tapping the active
+  // sheet button again hides its controls without covering the character.
   const toggleSheet = (next: AvatarView) => {
-    if (next === 'personalizzazione') return;
+    stopVoiceAndListening();
     setPanel(null);
     setView(next);
     setSheetUi((current) => (current === next ? null : next));
   };
 
   const handleViewChange = (next: AvatarView) => {
-    if (next === 'personalizzazione') return;
+    setPanel(null);
     setView(next);
+    setSheetUi(next);
   };
 
-  const sendChat = () => {
-    const text = chatText.trim();
-    if (!text) return;
-    setMessages((prev) => [...prev, text]);
-    setChatText('');
-    // Phase 1 placeholder: react with listening/speaking expressions only.
-    // Real assistant replies come in a later phase; no paid services.
-    avatarRef.current?.sendExpression('parla');
-    window.setTimeout(() => avatarRef.current?.sendExpression('felice'), 1600);
+  const runAction = (action: AssistantAction) => {
+    if (action.type === 'motion') avatarRef.current?.sendMotion(action.value);
+    else if (action.type === 'expression') avatarRef.current?.sendExpression(action.value);
+    else avatarRef.current?.sendAssistantCommand(action);
   };
+
+  const updateVoiceSettings = (next: VoiceSettings, announce = false) => {
+    const saved = saveVoiceSettings(next);
+    voiceSettingsRef.current = saved;
+    setVoiceSettings(saved);
+    if (!saved.enabled) {
+      speechRef.current?.stop();
+      setVoiceStatus('Voce spenta. Le risposte restano scritte in chat e nel fumetto.');
+      return;
+    }
+    if (!speechRef.current?.supported) {
+      setVoiceStatus('Sintesi vocale non supportata da questo browser: le risposte restano scritte.');
+      return;
+    }
+    setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
+    if (announce) {
+      setView('personalizzazione');
+      setSheetUi(null);
+      finalExpressionRef.current = 'felice';
+      avatarRef.current?.sendAssistantCommand({
+        type: 'comic-text', robot: 'Voce accesa! Ora posso leggerti le risposte.', user: '',
+      });
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
+      avatarRef.current?.sendExpression('parla');
+      speechRef.current.speak('Voce accesa! Ora posso leggerti le risposte.', saved);
+    }
+  };
+
+  const toggleListening = () => {
+    if (listeningRef.current) {
+      recognitionOutcomeRef.current = 'cancelled';
+      recognitionRef.current?.cancel();
+      setVoiceStatus('Ascolto annullato.');
+      avatarRef.current?.sendExpression('calmo');
+      return;
+    }
+    if (speakingRef.current) {
+      setVoiceStatus('Aspetta che Robottino finisca di parlare: così non ascolta la propria voce.');
+      return;
+    }
+    recognitionOutcomeRef.current = 'none';
+    setDraft('');
+    recognitionRef.current?.start();
+  };
+
+  const stopVoice = () => {
+    if (speakingRef.current) speechRef.current?.stop();
+    else if (listeningRef.current) toggleListening();
+  };
+
+  const persistMessages = (next: ChatMessage[]) => {
+    if (!memorySettingsRef.current.historyEnabled) return;
+    storedMessagesRef.current = next.slice(-100);
+    setHistoryCount(storedMessagesRef.current.length);
+    memoryStoreRef.current?.saveMessages(storedMessagesRef.current)
+      .then((clean) => {
+        storedMessagesRef.current = clean;
+        setHistoryCount(clean.length);
+      })
+      .catch(() => undefined);
+  };
+
+  const applyMemories = async (next: MemoryRecord[]) => {
+    const clean = await memoryStoreRef.current!.saveMemories(next);
+    memoriesRef.current = clean;
+    setMemories(clean);
+    return clean;
+  };
+
+  const confirmProposal = async (): Promise<string> => {
+    const proposal = pendingProposalRef.current;
+    if (!proposal) return 'Non c’è nessun ricordo in attesa.';
+    pendingProposalRef.current = null;
+    setPendingProposal(null);
+    const valid = validateMemoryText(proposal.text);
+    if (!valid.ok) return valid.error;
+    let next = memoriesRef.current;
+    if (proposal.kind === 'nome') next = next.filter((r) => r.kind !== 'nome');
+    if (next.length >= MAX_MEMORIES) return `La memoria è piena (${MAX_MEMORIES} ricordi): cancellane uno da Memoria.`;
+    const record = memoryStoreRef.current!.makeRecord(proposal.kind, valid.text);
+    await applyMemories([...next, record]);
+    return proposal.kind === 'nome'
+      ? `Fatto: ti chiamerò ${valid.text}. È salvato solo su questo dispositivo.`
+      : `Fatto, lo ricordo solo su questo dispositivo: ${valid.text}`;
+  };
+
+  const cancelProposal = () => {
+    pendingProposalRef.current = null;
+    setPendingProposal(null);
+  };
+
+  const toggleHistory = (enabled: boolean) => {
+    memorySettingsRef.current = { historyEnabled: enabled };
+    setMemorySettings(memorySettingsRef.current);
+    memoryStoreRef.current?.saveSettings(memorySettingsRef.current).catch(() => undefined);
+    if (enabled) {
+      setMessages((prev) => {
+        const merged = [...storedMessagesRef.current, ...prev]
+          .filter((m, i, all) => all.findIndex((x) => x.id === m.id && x.text === m.text) === i)
+          .slice(-100);
+        persistMessages(merged);
+        return merged;
+      });
+    }
+  };
+
+  const addOrganizerItem = (
+    item: Omit<OrganizerItem, 'id' | 'createdAt' | 'updatedAt'>,
+  ): string | null => {
+    if (organizerItemsRef.current.length >= MAX_ORGANIZER_ITEMS) {
+      return `L’organizzatore è pieno (${MAX_ORGANIZER_ITEMS} elementi): cancellane uno.`;
+    }
+    const record = makeOrganizerItem(item.kind, item.text, item);
+    void applyOrganizerItems([...organizerItemsRef.current, record]);
+    return null;
+  };
+
+  const updateOrganizerItem = (item: OrganizerItem): string | null => {
+    void applyOrganizerItems(organizerItemsRef.current.map((current) =>
+      current.id === item.id ? item : current));
+    return null;
+  };
+
+  const requestNotifications = async (): Promise<string> => {
+    if (!('Notification' in window)) {
+      setNotificationPermission('unsupported');
+      return 'Questo browser non supporta le notifiche: userò avvisi dentro l’app.';
+    }
+    let permission = Notification.permission;
+    if (permission === 'default') permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
+    if (permission !== 'granted') {
+      organizerSettingsRef.current = { notificationsEnabled: false };
+      setOrganizerSettings(organizerSettingsRef.current);
+      void organizerStoreRef.current?.saveSettings(organizerSettingsRef.current);
+      return 'Permesso non concesso: userò avvisi dentro l’app, senza notifiche di sistema.';
+    }
+    organizerSettingsRef.current = { notificationsEnabled: true };
+    setOrganizerSettings(organizerSettingsRef.current);
+    await organizerStoreRef.current?.saveSettings(organizerSettingsRef.current);
+    return 'Notifiche attive. Se app/browser sono chiusi o il sistema le blocca, al ritorno troverai comunque l’avviso in app.';
+  };
+
+  const disableNotifications = () => {
+    organizerSettingsRef.current = { notificationsEnabled: false };
+    setOrganizerSettings(organizerSettingsRef.current);
+    void organizerStoreRef.current?.saveSettings(organizerSettingsRef.current);
+  };
+
+  const dismissDueAlert = () => {
+    dueAlertRef.current = null;
+    setDueAlert(null);
+    window.setTimeout(checkDueItems, 300);
+  };
+
+  const applyWellbeing = (next: WellbeingState) => {
+    wellbeingRef.current = next;
+    setWellbeing(next);
+    void wellbeingStoreRef.current?.save(next).then((clean) => {
+      wellbeingRef.current = clean;
+      setWellbeing(clean);
+    }).catch(() => undefined);
+  };
+
+  const wellbeingCue = (cue: WellbeingAvatarCue, comic?: string) => {
+    setView('personalizzazione');
+    setSheetUi(null);
+    if (cue === 'calm') {
+      avatarRef.current?.sendExpression('calmo');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'pensiero' });
+    } else if (cue === 'happy') {
+      avatarRef.current?.sendExpression('felice');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'felicita' });
+    } else if (cue === 'win') {
+      avatarRef.current?.sendMotion('bravo');
+      avatarRef.current?.sendExpression('felice');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'felicita' });
+    } else if (cue === 'love') {
+      avatarRef.current?.sendMotion('hug');
+      avatarRef.current?.sendExpression('calmo');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'affetto' });
+    } else if (cue === 'stretch') {
+      avatarRef.current?.sendMotion('bow');
+      avatarRef.current?.sendExpression('calmo');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
+    } else {
+      avatarRef.current?.sendExpression('ascolta');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'curiosita' });
+    }
+    if (comic) {
+      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: comic, user: '' });
+    }
+  };
+
+  const habitToggle = (habit: 'water' | 'movement', enabled: boolean, everyMin: number) => {
+    const wb = wellbeingRef.current;
+    const minutes = Math.min(480, Math.max(5, Math.round(everyMin) || 60));
+    applyWellbeing({
+      ...wb,
+      settings: {
+        ...wb.settings,
+        ...(habit === 'water'
+          ? { waterOptIn: enabled, waterEveryMin: minutes }
+          : { movementOptIn: enabled, movementEveryMin: minutes }),
+      },
+    });
+    const text = habit === 'water' ? WATER_REMINDER_TEXT : MOVEMENT_REMINDER_TEXT;
+    const withoutPending = organizerItemsRef.current.filter(
+      (item) => !(item.kind === 'promemoria' && item.text === text && !item.done && !item.notifiedAt));
+    if (enabled) {
+      void applyOrganizerItems([...withoutPending, makeOrganizerItem('promemoria', text, {
+        dueAt: Date.now() + minutes * 60_000, done: false,
+      })]);
+    } else {
+      void applyOrganizerItems(withoutPending);
+    }
+  };
+
+  const setActiveGame = (next: ActiveGame, message: string) => {
+    gameRef.current = next;
+    setGame(next);
+    setGameMessage(message);
+  };
+
+  const startGame = (kind: 'number' | 'quiz' | 'word'): string => {
+    const wb = wellbeingRef.current;
+    if (kind === 'number') {
+      const secret = 1 + Math.floor(Math.random() * 100);
+      applyWellbeing({ ...wb, scores: { ...wb.scores, numberGames: wb.scores.numberGames + 1 } });
+      const msg = 'Ho pensato un numero da 1 a 100. Dimmi un numero e ti dico se è più alto o più basso. “Basta gioco” per uscire.';
+      setActiveGame({ kind: 'number', secret, attempts: 0 }, msg);
+      lastTopicRef.current = 'giochi';
+      return msg;
+    }
+    if (kind === 'quiz') {
+      const index = Math.floor(Math.random() * QUIZ.length);
+      const q = QUIZ[index];
+      const msg = `Quiz! ${q.q} A. ${q.options[0]} · B. ${q.options[1]} · C. ${q.options[2]}. Rispondi con la lettera o la risposta.`;
+      setActiveGame({ kind: 'quiz', index, asked: 0, correct: 0 }, msg);
+      lastTopicRef.current = 'giochi';
+      return msg;
+    }
+    const picked = MYSTERY_WORDS[Math.floor(Math.random() * MYSTERY_WORDS.length)];
+    applyWellbeing({ ...wb, scores: { ...wb.scores, wordGames: wb.scores.wordGames + 1 } });
+    const msg = `Parola misteriosa: ${maskWord(picked.word, [])}. Indizio: ${picked.hint} Dimmi una lettera o prova la parola intera.`;
+    setActiveGame({ kind: 'word', word: picked.word, hint: picked.hint, guessed: [], wrong: 0 }, msg);
+    lastTopicRef.current = 'giochi';
+    return msg;
+  };
+
+  const answerGame = (raw: string): { reply: string; won: boolean } | null => {
+    const current = gameRef.current;
+    if (!current) return null;
+    const wb = wellbeingRef.current;
+    const text = raw.trim().toLowerCase();
+    if (current.kind === 'number') {
+      const guess = Number(text.replace(/[^0-9]/g, ''));
+      if (!guess || guess < 1 || guess > 100) {
+        return { reply: 'Dimmi un numero da 1 a 100, oppure “basta gioco”.', won: false };
+      }
+      const attempts = current.attempts + 1;
+      if (guess === current.secret) {
+        const best = wb.scores.numberBestAttempts;
+        applyWellbeing({
+          ...wb,
+          scores: {
+            ...wb.scores,
+            numberWins: wb.scores.numberWins + 1,
+            numberBestAttempts: best ? Math.min(best, attempts) : attempts,
+          },
+        });
+        const msg = `Esatto! Era ${current.secret}: indovinato in ${attempts} tentativ${attempts === 1 ? 'o' : 'i'}. Bravo! Vuoi rigiocare? Dimmi “indovina numero”, “quiz” o “parola misteriosa”.`;
+        setActiveGame(null, msg);
+        return { reply: msg, won: true };
+      }
+      const msg = guess < current.secret
+        ? `Più alto di ${guess}. Tentativo ${attempts}: riprova!`
+        : `Più basso di ${guess}. Tentativo ${attempts}: riprova!`;
+      setActiveGame({ ...current, attempts }, msg);
+      return { reply: msg, won: false };
+    }
+    if (current.kind === 'quiz') {
+      const q = QUIZ[current.index % QUIZ.length];
+      const letter = text.match(/^[abc]$/)?.[0];
+      const chosen = letter
+        ? 'abc'.indexOf(letter)
+        : q.options.findIndex((option) => text.includes(option.toLowerCase()));
+      if (chosen < 0) {
+        return { reply: `Rispondi con A, B o C. ${q.q}`, won: false };
+      }
+      const correct = chosen === q.answer;
+      const asked = current.asked + 1;
+      const correctCount = current.correct + (correct ? 1 : 0);
+      applyWellbeing({
+        ...wb,
+        scores: {
+          ...wb.scores,
+          quizTotal: wb.scores.quizTotal + 1,
+          quizCorrect: wb.scores.quizCorrect + (correct ? 1 : 0),
+        },
+      });
+      const feedback = correct
+        ? `Giusto! ${q.why}`
+        : `Non proprio: la risposta era ${q.options[q.answer]}. ${q.why}`;
+      if (asked >= 5) {
+        const msg = `${feedback} Quiz finito: ${correctCount}/5 risposte giuste. Bravo! Dimmi “quiz” per rigiocare.`;
+        setActiveGame(null, msg);
+        return { reply: msg, won: correctCount >= 3 };
+      }
+      const nextIndex = (current.index + 1 + Math.floor(Math.random() * 3)) % QUIZ.length;
+      const nextQ = QUIZ[nextIndex];
+      const msg = `${feedback} Domanda ${asked + 1}/5: ${nextQ.q} A. ${nextQ.options[0]} · B. ${nextQ.options[1]} · C. ${nextQ.options[2]}.`;
+      setActiveGame({ kind: 'quiz', index: nextIndex, asked, correct: correctCount }, msg);
+      return { reply: msg, won: false };
+    }
+    // word
+    const normalizedGuess = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
+    if (!normalizedGuess) return { reply: 'Dimmi una lettera o la parola intera.', won: false };
+    if (normalizedGuess.length > 1) {
+      if (normalizedGuess === current.word) {
+        applyWellbeing({ ...wb, scores: { ...wb.scores, wordWins: wb.scores.wordWins + 1 } });
+        const msg = `Esatto, la parola era “${current.word}”! Bravo! Dimmi “parola misteriosa” per rigiocare.`;
+        setActiveGame(null, msg);
+        return { reply: msg, won: true };
+      }
+      const wrong = current.wrong + 1;
+      const msg = `Non è “${normalizedGuess}”. ${maskWord(current.word, current.guessed)} — indizio: ${current.hint}`;
+      setActiveGame({ ...current, wrong }, msg);
+      return { reply: msg, won: false };
+    }
+    if (current.guessed.includes(normalizedGuess)) {
+      return { reply: `La lettera ${normalizedGuess.toUpperCase()} l’hai già provata: ${maskWord(current.word, current.guessed)}`, won: false };
+    }
+    const guessed = [...current.guessed, normalizedGuess];
+    const complete = current.word.split('').every((ch) => guessed.includes(ch));
+    if (complete) {
+      applyWellbeing({ ...wb, scores: { ...wb.scores, wordWins: wb.scores.wordWins + 1 } });
+      const msg = `Completata: “${current.word}”! Bravo! Dimmi “parola misteriosa” per rigiocare.`;
+      setActiveGame(null, msg);
+      return { reply: msg, won: true };
+    }
+    const present = current.word.includes(normalizedGuess);
+    const msg = present
+      ? `Sì, la ${normalizedGuess.toUpperCase()} c’è! ${maskWord(current.word, guessed)}`
+      : `La ${normalizedGuess.toUpperCase()} non c’è. ${maskWord(current.word, guessed)} — indizio: ${current.hint}`;
+    setActiveGame({ ...current, guessed, wrong: current.wrong + (present ? 0 : 1) }, msg);
+    return { reply: msg, won: false };
+  };
+
+
+  const currentBackupSnapshot = async (): Promise<BackupCurrent> => ({
+    memories: memoriesRef.current,
+    memorySettings: memorySettingsRef.current,
+    organizerItems: organizerItemsRef.current,
+    organizerSettings: organizerSettingsRef.current,
+    wellbeing: wellbeingRef.current,
+    voice: voiceSettingsRef.current,
+    personalization: await readPersonalization(),
+  });
+  const exportUnifiedBackup = async (): Promise<string> => {
+    const backup = buildUnifiedBackup(await currentBackupSnapshot());
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `robottino-backup-unico-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return 'Backup unico esportato. Esclude foto fotocamera, immagine personale, testi fumetto, cronologia, audio e permessi.';
+  };
+  const previewUnifiedBackup = async (file: File) => {
+    if (file.size > 2 * 1024 * 1024) {
+      return { ok: false as const, error: 'File troppo grande: massimo 2 MB. Import annullato.' };
+    }
+    return parseUnifiedBackup(await file.text(), await currentBackupSnapshot());
+  };
+  const applyUnifiedBackup = async (preview: BackupPreview): Promise<string> => {
+    const before = await currentBackupSnapshot();
+    try {
+      if (preview.memoryAdded.length) {
+        await applyMemories([...memoriesRef.current, ...preview.memoryAdded]);
+      }
+      memorySettingsRef.current = {
+        historyEnabled: preview.backup.memoria.impostazioni.historyEnabled,
+      };
+      setMemorySettings(memorySettingsRef.current);
+      await memoryStoreRef.current!.saveSettings(memorySettingsRef.current);
+      if (preview.organizerAdded.length) {
+        await applyOrganizerItems([...organizerItemsRef.current, ...preview.organizerAdded]);
+      }
+      organizerSettingsRef.current = {
+        notificationsEnabled: preview.backup.organizzatore.impostazioni.notificationsEnabled,
+      };
+      setOrganizerSettings(organizerSettingsRef.current);
+      await organizerStoreRef.current!.saveSettings(organizerSettingsRef.current);
+      const cleanWellbeing = await wellbeingStoreRef.current!.save(preview.mergedWellbeing);
+      wellbeingRef.current = cleanWellbeing;
+      setWellbeing(cleanWellbeing);
+      const savedVoice = saveVoiceSettings(preview.backup.voce);
+      voiceSettingsRef.current = savedVoice;
+      setVoiceSettings(savedVoice);
+      if (!savedVoice.enabled) speechRef.current?.stop();
+      await writePersonalization(
+        preview.backup.personalizzazione.scelteAttuali,
+        preview.configurationsToAdd,
+      );
+      setAvatarReloadKey((value) => value + 1);
+      setDataRefreshKey((value) => value + 1);
+      return `Importazione completata: ${preview.counts.memoriesAdded} ricordi, `
+        + `${preview.counts.organizerAdded} elementi Organizza, `
+        + `${preview.counts.routineAdded} voci routine, `
+        + `${preview.counts.moodAdded} registrazioni umore e `
+        + `${preview.counts.configurationsAdded} configurazioni aggiunti. `
+        + 'Duplicati saltati o rinominati; foto e immagine personale non erano nel file.';
+    } catch {
+      // Best-effort rollback across separate local stores.
+      try {
+        await applyMemories(before.memories);
+        memorySettingsRef.current = before.memorySettings;
+        setMemorySettings(before.memorySettings);
+        await memoryStoreRef.current!.saveSettings(before.memorySettings);
+        await applyOrganizerItems(before.organizerItems);
+        organizerSettingsRef.current = before.organizerSettings;
+        setOrganizerSettings(before.organizerSettings);
+        await organizerStoreRef.current!.saveSettings(before.organizerSettings);
+        const restored = await wellbeingStoreRef.current!.save(before.wellbeing);
+        wellbeingRef.current = restored;
+        setWellbeing(restored);
+        voiceSettingsRef.current = saveVoiceSettings(before.voice);
+        setVoiceSettings(voiceSettingsRef.current);
+        await writePersonalization(
+          before.personalization.current,
+          before.personalization.configurations,
+          true,
+        );
+        setAvatarReloadKey((value) => value + 1);
+        setDataRefreshKey((value) => value + 1);
+      } catch { /* status below stays honest */ }
+      return 'Importazione non riuscita durante la scrittura: ho provato a ripristinare lo stato precedente. Controlla Dati prima di riprovare.';
+    }
+  };
+  const deleteDataCategory = async (category: DataCategory): Promise<string> => {
+    if (category === 'memoria') {
+      await applyMemories([]);
+      cancelProposal();
+      return 'Ricordi cancellati. Cronologia, Organizza, Benessere e personalizzazione intatti.';
+    }
+    if (category === 'cronologia') {
+      storedMessagesRef.current = [];
+      setHistoryCount(0);
+      setMessages([]);
+      await memoryStoreRef.current!.clearHistory();
+      return 'Cronologia cancellata. I ricordi restano.';
+    }
+    if (category === 'organizzatore') {
+      await applyOrganizerItems([]);
+      dueAlertRef.current = null;
+      setDueAlert(null);
+      return 'Organizza cancellato. Memoria, Benessere e personalizzazione intatti.';
+    }
+    if (category === 'benessere') {
+      const fresh = defaultState(wellbeingRef.current.backend);
+      const clean = await wellbeingStoreRef.current!.save(fresh);
+      wellbeingRef.current = clean;
+      setWellbeing(clean);
+      setActiveGame(null, '');
+      await applyOrganizerItems(organizerItemsRef.current.filter(
+        (item) => !(item.kind === 'promemoria' && !item.done && !item.notifiedAt
+          && (item.text === WATER_REMINDER_TEXT || item.text === MOVEMENT_REMINDER_TEXT))));
+      return 'Benessere cancellato e promemoria acqua/movimento rimossi. Memoria e personalizzazione intatte.';
+    }
+    if (category === 'personalizzazione') {
+      await clearPersonalization();
+      setAvatarReloadKey((value) => value + 1);
+      setDataRefreshKey((value) => value + 1);
+      return 'Personalizzazione e configurazioni cancellate. Immagine personale, memoria e Organizza intatti.';
+    }
+    if (category === 'immagine-personale') {
+      await clearPersonalImage();
+      setAvatarReloadKey((value) => value + 1);
+      setDataRefreshKey((value) => value + 1);
+      return 'Immagine personale cancellata. Le altre scelte restano.';
+    }
+    if (category === 'voce') {
+      speechRef.current?.stop();
+      const reset = saveVoiceSettings({ enabled: false, rate: 1, pitch: 1, voiceURI: '' });
+      voiceSettingsRef.current = reset;
+      setVoiceSettings(reset);
+      setVoiceStatus('Voce spenta. Accendila se vuoi ascoltare le risposte.');
+      return 'Impostazioni voce azzerate.';
+    }
+    if (cameraPhotoPresentRef.current) setCameraDeleteNonce((value) => value + 1);
+    return cameraPhotoPresentRef.current
+      ? 'Foto in sessione cancellata. Non era salvata né caricata.'
+      : 'Non c’è nessuna foto in sessione da cancellare.';
+  };
+
+  const cameraCue = (cue: CameraAvatarCue, comic?: string) => {
+    setView('personalizzazione');
+    setSheetUi(null);
+    if (cue === 'look') {
+      avatarRef.current?.sendExpression('ascolta');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'curiosita' });
+    } else if (cue === 'happy') {
+      avatarRef.current?.sendMotion('bravo');
+      avatarRef.current?.sendExpression('felice');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'felicita' });
+    } else if (cue === 'surprise') {
+      avatarRef.current?.sendExpression('sorpreso');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'sorpresa' });
+    } else {
+      avatarRef.current?.sendExpression('calmo');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
+    }
+    if (comic) {
+      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: comic, user: '' });
+    }
+  };
+
+  const sendChat = (rawText: string, fromVoice = false) => {
+    const text = rawText.trim();
+    if (!text || thinking) return;
+    // A new typed/quick command interrupts speech and any manual listening.
+    // A final voice result only stops recognition gracefully.
+    speechRef.current?.stop(false);
+    speakingRef.current = false;
+    setSpeaking(false);
+    if (fromVoice) recognitionRef.current?.stop();
+    else if (listeningRef.current) {
+      recognitionOutcomeRef.current = 'cancelled';
+      recognitionRef.current?.cancel();
+    }
+
+    const normalized = normalize(text);
+    let suppressSpeech = false;
+    let skipPersist = Boolean(sensitiveReason(text));
+    // --- Fase 4.3 memory commands (text and voice share this path) ---
+    let memoryResult: ReturnType<typeof interpret> | null = null;
+    const memReply = (reply: string, expression: Expression = 'felice') => ({
+      reply, actions: [{ type: 'emotion', value: 'comprensione' } as AssistantAction],
+      expression, needsPersonalisation: true,
+    });
+    const trimmedNorm = normalized.trim();
+    if (pendingProposalRef.current && ['si', 'si salva', 'salva', 'confermo', 'ok salva'].includes(trimmedNorm)) {
+      const proposal = pendingProposalRef.current;
+      void confirmProposal();
+      memoryResult = memReply(proposal.kind === 'nome'
+        ? `Fatto: ti chiamerò ${proposal.text}. È salvato solo su questo dispositivo.`
+        : `Fatto, lo ricordo solo su questo dispositivo: ${proposal.text}`);
+    } else if (pendingProposalRef.current && ['no', 'annulla', 'non salvare'].includes(trimmedNorm)) {
+      cancelProposal();
+      memoryResult = memReply('Va bene, non salvo niente.', 'calmo');
+    } else if (pendingConfirmRef.current && ['si', 'confermo', 'si cancella', 'cancella'].includes(trimmedNorm)) {
+      const pending = pendingConfirmRef.current;
+      pendingConfirmRef.current = null;
+      skipPersist = true;
+      void pending.run();
+      memoryResult = memReply(`Fatto: ${pending.label}. Personalizzazione e sfondi sono intatti.`, 'calmo');
+    } else if (pendingConfirmRef.current && ['no', 'annulla', 'non cancellare'].includes(trimmedNorm)) {
+      pendingConfirmRef.current = null;
+      memoryResult = memReply('Va bene, non cancello niente.', 'calmo');
+    } else {
+
+      // --- Fase 9 dati/privacy: apre solo il pannello; export/import/delete
+      // richiedono tocchi e conferme nel pannello.
+      if (/\b(apri dati|dati e privacy|backup unico|privacy|inventario dati)\b/.test(` ${trimmedNorm} `)) {
+        lastTopicRef.current = 'dati';
+        setPanel('dati');
+        memoryResult = memReply(
+          'Ecco Dati e privacy: inventario locale, backup unico e cancellazioni per categoria. Non esporto, importo o cancello nulla da un comando: servono tocco e conferma nel pannello.',
+          'calmo',
+        );
+      }
+
+      // --- Fase 8 visione privacy: i comandi aprono solo il pannello.
+      // La fotocamera parte esclusivamente dal pulsante nel pannello.
+      const visionCommand = memoryResult ? null : parseVisionCommand(text);
+      if (visionCommand) {
+        lastTopicRef.current = 'fotocamera';
+        setPanel('fotocamera');
+        const visionReply = (reply: string, expression: Expression = 'ascolta') => ({
+          reply,
+          actions: [{ type: 'emotion', value: 'curiosita' } as AssistantAction],
+          expression,
+          needsPersonalisation: true,
+        });
+        if (visionCommand.type === 'facing') {
+          setCameraRequestedFacing(visionCommand.facing);
+          setCameraRequestedFacingNonce((value) => value + 1);
+          memoryResult = visionReply(
+            `Scelta salvata: fotocamera ${cameraFacingLabel(visionCommand.facing)}. `
+            + 'Non l’ho accesa: tocca tu “Attiva fotocamera” nel pannello.',
+            'calmo',
+          );
+        } else if (visionCommand.type === 'delete') {
+          if (cameraPhotoPresentRef.current) {
+            setCameraDeleteNonce((value) => value + 1);
+            memoryResult = visionReply('Foto cancellata dalla memoria della sessione. Non era salvata né caricata.', 'calmo');
+          } else {
+            memoryResult = visionReply('Non c’è nessuna foto in memoria da cancellare.', 'calmo');
+          }
+        } else if (visionCommand.type === 'download-request') {
+          memoryResult = visionReply(cameraPhotoPresentRef.current
+            ? 'Ecco la foto: tocca “Salva copia” nel pannello per salvarla esplicitamente. Non scarico nulla da un comando vocale/testuale.'
+            : 'Non c’è nessuna foto in memoria. Apri Fotocamera e scatta o scegli un’immagine locale, poi tocca “Salva copia”.', 'calmo');
+        } else if (visionCommand.type === 'capture-request') {
+          memoryResult = visionReply('Ecco Fotocamera, ancora spenta. Per privacy devi toccare tu “Attiva fotocamera”, poi “Scatta foto”.');
+        } else if (visionCommand.type === 'analyze') {
+          memoryResult = visionReply(cameraPhotoPresentRef.current
+            ? 'Ecco l’analisi locale della foto in memoria: luce, contrasto e colori approssimativi. Non riconosco persone, volti o oggetti.'
+            : 'Non c’è ancora una foto in memoria. Scatta o scegli un’immagine locale, poi tocca “Analizza foto”.');
+        } else if (visionCommand.type === 'codes') {
+          memoryResult = visionReply('Ecco Fotocamera. Attivala con il pulsante o apri una foto, poi tocca “Leggi QR/codici”: la lettura è locale e non apro link automaticamente.');
+        } else {
+          memoryResult = visionReply('Ecco Fotocamera, spenta. Si accende solo con il pulsante; la foto resta solo nella memoria di questa sessione.');
+        }
+      }
+
+      // --- Fase 7 personalità / benessere / giochi (testo e voce) ---
+      const wbReply = (
+        reply: string,
+        expression: Expression = 'felice',
+        actions: AssistantAction[] = [{ type: 'emotion', value: 'comprensione' }],
+      ) => ({ reply, actions, expression, needsPersonalisation: true });
+      const wb = wellbeingRef.current;
+      const wbCommand = memoryResult ? null : parseWellbeingCommand(text);
+      const greetingOnly = /^(ciao|buongiorno|buonasera|buon pomeriggio|salve|ehi)( robottino)?$/.test(trimmedNorm);
+      const followUp = ['e poi', 'continua', 'altro', 'ancora', 'e dopo'].includes(trimmedNorm);
+      if (!memoryResult && gameRef.current && wbCommand?.type !== 'game-stop'
+        && !(wbCommand && ['game-number', 'game-quiz', 'game-word'].includes(wbCommand.type))) {
+        const answered = answerGame(text);
+        if (answered) {
+          memoryResult = answered.won
+            ? wbReply(answered.reply, 'felice', [
+              { type: 'motion', value: 'bravo' }, { type: 'emotion', value: 'felicita' }])
+            : wbReply(answered.reply, 'ascolta', [{ type: 'emotion', value: 'curiosita' }]);
+        }
+      } else if (wbCommand?.type === 'game-stop') {
+        const wasActive = Boolean(gameRef.current);
+        setActiveGame(null, 'Gioco fermato.');
+        memoryResult = wbReply(wasActive ? 'Va bene, gioco fermato.' : 'Non c’è nessun gioco in corso. Dimmi “indovina numero”, “quiz” o “parola misteriosa”.', 'calmo');
+      } else if (wbCommand?.type === 'game-number' || wbCommand?.type === 'game-quiz' || wbCommand?.type === 'game-word') {
+        const kind = wbCommand.type === 'game-number' ? 'number' : wbCommand.type === 'game-quiz' ? 'quiz' : 'word';
+        memoryResult = wbReply(startGame(kind), 'sorpreso', [{ type: 'emotion', value: 'sorpresa' }]);
+      } else if (wbCommand?.type === 'tone') {
+        applyWellbeing({ ...wb, settings: { ...wb.settings, tone: wbCommand.tone } });
+        lastTopicRef.current = 'personalita';
+        memoryResult = wbReply(`Tono ${TONE_LABELS[wbCommand.tone]} attivo. ${wbCommand.tone === 'allegro' ? 'Si sorride!' : wbCommand.tone === 'calmo' ? 'Con calma, insieme.' : wbCommand.tone === 'professionale' ? 'Dimmi pure cosa ti serve.' : 'Eccomi, dolcemente.'}`);
+      } else if (wbCommand?.type === 'jokes') {
+        applyWellbeing({ ...wb, settings: { ...wb.settings, jokeLevel: wbCommand.level } });
+        lastTopicRef.current = 'personalita';
+        memoryResult = wbReply(wbCommand.level === 0
+          ? 'Va bene: niente battute, resto serio e dolce.'
+          : wbCommand.level === 1 ? 'Va bene: solo poche battute, ogni tanto.'
+            : wbCommand.level === 3 ? 'Evviva: tante battute in arrivo!' : 'Battute normali, come prima.', 'calmo');
+      } else if (wbCommand?.type === 'joke') {
+        lastTopicRef.current = 'battute';
+        memoryResult = wb.settings.jokeLevel === 0
+          ? wbReply('Le battute sono spente, come hai scelto. Dimmi “poche battute” se vuoi riaccenderle.', 'calmo')
+          : wbReply(pickAvoid(JOKES7, messageId.current + 3, lastReplyRef.current), 'felice',
+            [{ type: 'emotion', value: 'felicita' }]);
+      } else if (wbCommand?.type === 'story') {
+        lastTopicRef.current = 'storie';
+        memoryResult = wbReply(pickAvoid(STORIES7, messageId.current + 5, lastReplyRef.current), 'calmo',
+          [{ type: 'emotion', value: 'pensiero' }]);
+      } else if (wbCommand?.type === 'routine-query') {
+        lastTopicRef.current = 'routine';
+        memoryResult = wbReply(describeRoutine(wb, wbCommand.when), 'calmo');
+      } else if (wbCommand?.type === 'routine-add') {
+        lastTopicRef.current = 'routine';
+        const key = wbCommand.when === 'mattina' ? 'morning' : 'evening';
+        if (wb[key].some((i) => i.text.toLowerCase() === wbCommand.text.toLowerCase())) {
+          memoryResult = wbReply('Questa voce è già nella routine.', 'calmo');
+        } else if (wb[key].length >= 20) {
+          memoryResult = wbReply('Routine piena (20 voci): rimuovine una in Benessere → Routine.', 'calmo');
+        } else {
+          applyWellbeing({ ...wb, [key]: [...wb[key], { id: `r-${Date.now()}`, text: wbCommand.text }] });
+          memoryResult = wbReply(`Aggiunto alla routine ${wbCommand.when}: ${wbCommand.text}. Solo su questo dispositivo.`);
+        }
+      } else if (wbCommand?.type === 'routine-remove') {
+        lastTopicRef.current = 'routine';
+        const needle = wbCommand.text.toLowerCase();
+        const matches = [...wb.morning, ...wb.evening]
+          .filter((i) => i.text.toLowerCase().includes(needle));
+        if (!matches.length) {
+          memoryResult = wbReply(`Non ho trovato “${wbCommand.text}” nella routine.`, 'calmo');
+        } else if (matches.length > 1) {
+          memoryResult = wbReply(`Ho trovato più voci simili: ${matches.map((m) => m.text).join('; ')}. Dimmi il nome esatto.`, 'ascolta',
+            [{ type: 'emotion', value: 'curiosita' }]);
+        } else {
+          const id = matches[0].id;
+          applyWellbeing({
+            ...wb,
+            morning: wb.morning.filter((i) => i.id !== id),
+            evening: wb.evening.filter((i) => i.id !== id),
+            checklistDone: wb.checklistDone.filter((d) => d !== id),
+          });
+          memoryResult = wbReply(`Rimosso dalla routine: ${matches[0].text}.`, 'calmo');
+        }
+      } else if (wbCommand?.type === 'habit') {
+        lastTopicRef.current = 'benessere';
+        const every = wbCommand.everyMin
+          ?? (wbCommand.habit === 'water' ? wb.settings.waterEveryMin : wb.settings.movementEveryMin);
+        habitToggle(wbCommand.habit, wbCommand.enabled, every);
+        const label = wbCommand.habit === 'water' ? 'bere acqua' : 'alzarti e muoverti';
+        memoryResult = wbReply(wbCommand.enabled
+          ? `Fatto: ti ricorderò di ${label} ogni ${every} minuti, con promemoria in Organizza. Puoi spegnerlo quando vuoi.`
+          : `Promemoria per ${label} spento.`, wbCommand.enabled ? 'felice' : 'calmo');
+      } else if (wbCommand?.type === 'breathing' || wbCommand?.type === 'eye-pause' || wbCommand?.type === 'stretching') {
+        lastTopicRef.current = 'benessere';
+        setPanel('benessere');
+        memoryResult = wbReply(
+          wbCommand.type === 'breathing'
+            ? 'Apri Benessere → Benessere e tocca “Inizia respirazione”: ti guido con il cerchio, e a voce se l’hai accesa. Puoi fermarla quando vuoi.'
+            : wbCommand.type === 'eye-pause'
+              ? 'Apri Benessere → Benessere e tocca “Inizia pausa occhi”: guarda lontano per 20 secondi.'
+              : 'Apri Benessere → Benessere e tocca “Inizia stretching”: movimenti dolci, senza forzare. Non è un consiglio medico.',
+          'calmo', [{ type: 'emotion', value: 'pensiero' }]);
+      } else if (wbCommand?.type === 'mood-add') {
+        lastTopicRef.current = 'benessere';
+        const added = addMood(wb, wbCommand.mood, wbCommand.note);
+        if (added.error) memoryResult = wbReply(added.error, 'calmo');
+        else {
+          applyWellbeing(added.state);
+          const labels = ['', 'molto giù', 'giù', 'così così', 'bene', 'molto bene'];
+          memoryResult = wbCommand.mood <= 2
+            ? wbReply(`Mi dispiace che ti senti ${labels[wbCommand.mood]}. L’ho segnato nel diario locale, solo per te. Vuoi un abbraccio, una respirazione guidata o una piccola storia?`, 'calmo',
+              [{ type: 'motion', value: 'hug' }, { type: 'emotion', value: 'affetto' }])
+            : wbReply(`Umore registrato: ${labels[wbCommand.mood]}. Resta solo su questo dispositivo, nel diario facoltativo.`, 'felice',
+              [{ type: 'emotion', value: 'affetto' }]);
+        }
+      } else if (wbCommand?.type === 'mood-query') {
+        lastTopicRef.current = 'benessere';
+        memoryResult = wbReply(describeMood(wb), 'calmo');
+      } else if (wbCommand?.type === 'scores') {
+        lastTopicRef.current = 'giochi';
+        memoryResult = wbReply(describeScores(wb.scores), 'calmo');
+      } else if (wbCommand?.type === 'open-panel') {
+        lastTopicRef.current = 'giochi';
+        setPanel('benessere');
+        memoryResult = wbReply('Ecco Benessere e giochi: personalità, routine, respirazione, diario umore e giochi locali. Oppure dimmi “quiz”, “indovina numero” o “parola misteriosa”.');
+      } else if (!memoryResult && greetingOnly) {
+        lastTopicRef.current = 'saluto';
+        const name = memoriesRef.current.find((r) => r.kind === 'nome')?.text;
+        const progress = routineProgress(wb);
+        const openToday = organizerItemsRef.current.filter((i) => !i.done
+          && (i.kind === 'compito' || i.kind === 'spesa'
+            || (i.dueAt && dateKey(new Date(i.dueAt)) === dateKey())));
+        const extra = progress.total > 0 && progress.done < progress.total
+          ? `Routine di oggi: ${progress.done}/${progress.total} fatte.`
+          : openToday.length
+            ? `In Organizza hai ${openToday.length} element${openToday.length === 1 ? 'o aperto' : 'i aperti'} per oggi.`
+            : wb.streakCount > 1 ? `Serie routine: ${wb.streakCount} giorni, bravo!` : undefined;
+        memoryResult = wbReply(
+          greetingFor(wb.settings, new Date().getHours(), name, messageId.current + 1, lastReplyRef.current, extra),
+          'felice',
+          [{ type: 'motion', value: 'wave' }, { type: 'emotion', value: 'felicita' }]);
+      } else if (!memoryResult && followUp && lastTopicRef.current) {
+        const topic = lastTopicRef.current;
+        if (topic === 'battute') {
+          memoryResult = wb.settings.jokeLevel === 0
+            ? wbReply('Le battute sono spente: dimmi “poche battute” per riaccenderle.', 'calmo')
+            : wbReply(pickAvoid(JOKES7, messageId.current + 7, lastReplyRef.current), 'felice',
+              [{ type: 'emotion', value: 'felicita' }]);
+        } else if (topic === 'storie') {
+          memoryResult = wbReply(pickAvoid(STORIES7, messageId.current + 11, lastReplyRef.current), 'calmo',
+            [{ type: 'emotion', value: 'pensiero' }]);
+        } else if (topic === 'routine') {
+          memoryResult = wbReply(describeRoutine(wb, 'oggi'), 'calmo');
+        } else if (topic === 'giochi') {
+          memoryResult = wbReply(`${describeScores(wb.scores)} Dimmi “quiz”, “indovina numero” o “parola misteriosa” per giocare.`, 'calmo');
+        } else if (topic === 'benessere') {
+          memoryResult = wbReply('Possiamo fare respirazione guidata, pausa occhi o mini stretching: apri Benessere, oppure dimmi “respira con me”.', 'calmo',
+            [{ type: 'emotion', value: 'pensiero' }]);
+        } else if (topic === 'organizza') {
+          memoryResult = wbReply(describeDay(organizerItemsRef.current, 0), 'calmo');
+        }
+      }
+
+      // --- Fase 6 organizer commands (same text/voice path) ---
+      const orgCommand = memoryResult ? null : parseOrganizerCommand(text);
+      const orgReply = (
+        reply: string,
+        expression: Expression = 'felice',
+        actions: AssistantAction[] = [{ type: 'emotion', value: 'comprensione' }],
+      ) => ({ reply, actions, expression, needsPersonalisation: true });
+      if (orgCommand?.type === 'add') {
+        const candidate = orgCommand.item;
+        const duplicate = organizerItemsRef.current.some((item) => !item.done
+          && item.kind === candidate.kind
+          && item.text.toLowerCase() === candidate.text.toLowerCase()
+          && (item.listName ?? '') === (candidate.listName ?? '')
+          && (candidate.kind === 'spesa' || candidate.kind === 'compito'
+            || item.dueAt === candidate.dueAt));
+        if (duplicate) {
+          memoryResult = orgReply(`È già nell’organizzatore: ${candidate.text}.`, 'calmo');
+        } else {
+          const error = addOrganizerItem(candidate);
+          if (error) memoryResult = orgReply(error, 'calmo');
+          else if (candidate.kind === 'promemoria') {
+            memoryResult = orgReply(
+              `Promemoria salvato: ${candidate.text}, ${formatDueAt(candidate.dueAt!)}. Resta solo su questo dispositivo.`,
+            );
+          } else if (candidate.kind === 'timer') {
+            memoryResult = orgReply(
+              `Timer avviato: ${candidate.text}, ${formatDuration(candidate.durationSec!)}. Ti avviso in app${organizerSettingsRef.current.notificationsEnabled ? ' e con notifica se il sistema lo permette' : ''}.`,
+              'sorpreso',
+              [{ type: 'emotion', value: 'sorpresa' }],
+            );
+          } else if (candidate.kind === 'nota') {
+            memoryResult = orgReply(`Nota salvata solo su questo dispositivo: ${candidate.text}`);
+          } else {
+            memoryResult = orgReply(`Aggiunto alla lista ${candidate.listName ?? 'compiti'}: ${candidate.text}.`);
+          }
+        }
+      } else if (orgCommand?.type === 'query-day') {
+        {
+          const progress = routineProgress(wellbeingRef.current);
+          const routineNote = orgCommand.dayOffset === 0 && progress.total > 0
+            ? ` Routine di oggi: ${progress.done}/${progress.total} fatte (serie ${wellbeingRef.current.streakCount} giorni).`
+            : '';
+          lastTopicRef.current = 'organizza';
+          memoryResult = orgReply(describeDay(organizerItemsRef.current, orgCommand.dayOffset) + routineNote, 'calmo');
+        }
+      } else if (orgCommand?.type === 'query-list') {
+        memoryResult = orgReply(describeList(organizerItemsRef.current, orgCommand.listName), 'calmo');
+      } else if (orgCommand?.type === 'query-notes') {
+        const notes = orgCommand.query
+          ? findItems(organizerItemsRef.current, orgCommand.query, ['nota'])
+          : organizerItemsRef.current.filter((item) => item.kind === 'nota');
+        memoryResult = orgReply(notes.length
+          ? `Le tue note locali:\n${notes.map((n) => `• ${n.text}`).join('\n')}`
+          : 'Non ho trovato note nell’organizzatore locale.', 'calmo');
+      } else if (orgCommand?.type === 'needs-date') {
+        memoryResult = orgReply(
+          `Quando devo ricordartelo${orgCommand.text ? `: “${orgCommand.text}”` : ''}? Dimmi per esempio “domani alle 9” oppure “tra 10 minuti”.`,
+          'ascolta',
+          [{ type: 'emotion', value: 'curiosita' }],
+        );
+      } else if (orgCommand?.type === 'invalid') {
+        memoryResult = orgReply(orgCommand.error, 'calmo');
+      } else if (orgCommand?.type === 'complete' || orgCommand?.type === 'reopen') {
+        const matches = findItems(organizerItemsRef.current, orgCommand.query)
+          .filter((item) => orgCommand.type === 'complete' ? !item.done : item.done);
+        if (!matches.length) {
+          memoryResult = orgReply(`Non ho trovato “${orgCommand.query}” da ${orgCommand.type === 'complete' ? 'completare' : 'riaprire'} in Organizza.`, 'calmo');
+        } else if (matches.length > 1) {
+          memoryResult = orgReply(
+            `Ho trovato più elementi simili: ${matches.map((m) => itemLabel(m)).join('; ')}. Dimmi il nome esatto, così non sbaglio.`,
+            'ascolta',
+            [{ type: 'emotion', value: 'curiosita' }],
+          );
+        } else {
+          const target = matches[0];
+          void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+            item.id === target.id
+              ? { ...item, done: orgCommand.type === 'complete', updatedAt: Date.now() }
+              : item));
+          memoryResult = orgCommand.type === 'complete'
+            ? orgReply(`Fatto: ${target.text}. Bravo!`, 'felice', [
+              { type: 'motion', value: 'bravo' },
+              { type: 'emotion', value: 'felicita' },
+            ])
+            : orgReply(`Riapro: ${target.text}.`, 'calmo');
+        }
+      } else if (orgCommand?.type === 'delete') {
+        const queryNorm = orgCommand.query.toLowerCase();
+        let matches: OrganizerItem[] = [];
+        if (orgCommand.all) {
+          const kindByWord: Record<string, OrganizerKind> = {
+            promemoria: 'promemoria', note: 'nota', compiti: 'compito',
+            spesa: 'spesa', timer: 'timer',
+          };
+          const listMatch = queryNorm.match(/^lista\s+(.+)$/);
+          matches = organizerItemsRef.current.filter((item) => listMatch
+            ? (item.listName ?? '').toLowerCase() === listMatch[1]
+            : item.kind === kindByWord[queryNorm]);
+        } else {
+          matches = findItems(organizerItemsRef.current, orgCommand.query, orgCommand.kinds);
+        }
+        if (!matches.length && !/^che\b/i.test(orgCommand.query)) {
+          memoryResult = orgReply(`Non ho trovato “${orgCommand.query}” in Organizza, quindi non cancello niente.`, 'calmo');
+        } else if (matches.length > 1 && !orgCommand.all) {
+          memoryResult = orgReply(
+            `Ho trovato più elementi simili: ${matches.map((m) => itemLabel(m)).join('; ')}. Dimmi il nome esatto oppure “cancella tutti…” se vuoi eliminarli tutti.`,
+            'ascolta',
+            [{ type: 'emotion', value: 'curiosita' }],
+          );
+        } else if (matches.length) {
+          const ids = new Set(matches.map((m) => m.id));
+          pendingConfirmRef.current = {
+            label: matches.length === 1
+              ? `“${matches[0].text}” cancellato da Organizza`
+              : `${matches.length} elementi cancellati da Organizza`,
+            run: async () => {
+              await applyOrganizerItems(organizerItemsRef.current.filter((item) => !ids.has(item.id)));
+              return 'cancellato';
+            },
+          };
+          memoryResult = orgReply(
+            `Confermi la cancellazione di ${matches.length === 1 ? `“${matches[0].text}”` : `${matches.length} elementi`}? Dimmi “sì” oppure “annulla”.`,
+            'calmo',
+          );
+        }
+      }
+
+      const command = memoryResult ? null : parseMemoryCommand(text);
+      const sensitive = sensitiveReason(text);
+      if (command?.type === 'propose') {
+        const valid = validateMemoryText(command.text);
+        if (!valid.ok) {
+          skipPersist = true;
+          memoryResult = memReply(valid.error, 'calmo');
+        } else if (memoriesRef.current.some((r) => r.kind === command.kind
+          && normalizeMemoryText(r.text) === normalizeMemoryText(valid.text))) {
+          memoryResult = memReply('Questo lo ricordo già, solo su questo dispositivo.');
+        } else if (command.kind !== 'nome' && memoriesRef.current.length >= MAX_MEMORIES) {
+          memoryResult = memReply(`La memoria è piena (${MAX_MEMORIES} ricordi): cancellane uno da Memoria.`, 'calmo');
+        } else {
+          const proposal = { kind: command.kind, text: valid.text };
+          pendingProposalRef.current = proposal;
+          setPendingProposal(proposal);
+          memoryResult = memReply(command.kind === 'nome'
+            ? `Vuoi che ti chiami ${valid.text} e lo ricordi solo su questo dispositivo? Tocca “Salva ricordo” oppure dimmi sì.`
+            : `Vuoi che ricordi “${valid.text}”, solo su questo dispositivo? Tocca “Salva ricordo” oppure dimmi sì.`);
+        }
+      } else if (command?.type === 'query-name') {
+        const name = memoriesRef.current.find((r) => r.kind === 'nome');
+        memoryResult = memReply(name
+          ? `Ti chiami ${name.text}, come mi hai detto di ricordare.`
+          : 'Non me lo hai ancora detto. Puoi dirmi “Chiamami…” e ti chiederò conferma.');
+      } else if (command?.type === 'query-all') {
+        memoryResult = memReply(describeMemories(memoriesRef.current), 'calmo');
+      } else if (command?.type === 'history') {
+        toggleHistory(command.enabled);
+        memoryResult = memReply(command.enabled
+          ? 'Cronologia attiva: salvo gli ultimi 100 messaggi solo su questo dispositivo.'
+          : 'Cronologia disattivata: non salvo nuovi messaggi. Quelli già salvati puoi cancellarli da Memoria.', 'calmo');
+      } else if (command?.type === 'forget-name') {
+        if (!memoriesRef.current.some((r) => r.kind === 'nome')) {
+          memoryResult = memReply('Non ho nessun nome salvato.', 'calmo');
+        } else {
+          pendingConfirmRef.current = {
+            label: 'nome dimenticato',
+            run: async () => { await applyMemories(memoriesRef.current.filter((r) => r.kind !== 'nome')); return 'nome dimenticato'; },
+          };
+          memoryResult = memReply('Confermi? Dimmi “sì” per dimenticare il tuo nome, oppure “annulla”.', 'calmo');
+        }
+      } else if (command?.type === 'forget-matching') {
+        const needle = normalizeMemoryText(command.text);
+        const matches = memoriesRef.current.filter((r) =>
+          normalizeMemoryText(r.text).includes(needle) || needle.includes(normalizeMemoryText(r.text)));
+        if (!matches.length) {
+          memoryResult = memReply('Non ho trovato quel ricordo. Puoi vedere l’elenco in Memoria.', 'calmo');
+        } else {
+          pendingConfirmRef.current = {
+            label: `${matches.length} ricordo/i cancellato/i`,
+            run: async () => {
+              await applyMemories(memoriesRef.current.filter((r) => !matches.some((m) => m.id === r.id)));
+              return 'cancellato';
+            },
+          };
+          memoryResult = memReply(`Ho trovato: ${matches.map((m) => `“${m.text}”`).join(', ')}. Confermi la cancellazione? Dimmi “sì” oppure “annulla”.`, 'calmo');
+        }
+      } else if (command?.type === 'clear-history') {
+        skipPersist = true;
+        pendingConfirmRef.current = {
+          label: 'cronologia cancellata',
+          run: async () => {
+            storedMessagesRef.current = [];
+            await memoryStoreRef.current!.clearHistory();
+            setMessages([]);
+            return 'cronologia cancellata';
+          },
+        };
+        memoryResult = memReply('Confermi? Dimmi “sì” per cancellare la cronologia salvata, oppure “annulla”. I ricordi restano.', 'calmo');
+      } else if (command?.type === 'clear-all') {
+        skipPersist = true;
+        pendingConfirmRef.current = {
+          label: 'tutta la memoria cancellata',
+          run: async () => {
+            storedMessagesRef.current = [];
+            await memoryStoreRef.current!.clearAll();
+            memoriesRef.current = [];
+            setMemories([]);
+            setMessages([]);
+            return 'memoria cancellata';
+          },
+        };
+        memoryResult = memReply('Confermi? Dimmi “sì” per dimenticare tutto (cronologia e ricordi), oppure “annulla”. Personalizzazione e sfondi non vengono toccati.', 'calmo');
+      } else if (sensitive) {
+        skipPersist = true;
+        memoryResult = memReply(`Non lo salvo e non lo ripeto: ${sensitive}. Non darmi mai password, codici o documenti.`, 'calmo');
+      }
+    }
+    let result = memoryResult
+      ?? knowledgeReply(text, { items: organizerItemsRef.current, memories: memoriesRef.current })
+      ?? interpret(text, messageId.current + 1);
+    if (!memoryResult) {
+      if (FALLBACKS.includes(result.reply)) {
+        result = { ...result, reply: pickAvoid(FALLBACKS, messageId.current + 13, lastReplyRef.current) };
+      }
+      const wbSettings = wellbeingRef.current.settings;
+      const jokeEvery = wbSettings.jokeLevel === 3 ? 3 : wbSettings.jokeLevel === 2 ? 6
+        : wbSettings.jokeLevel === 1 ? 12 : 0;
+      if (jokeEvery && wbSettings.tone !== 'professionale'
+        && (messageId.current + 1) % jokeEvery === 0
+        && !result.reply.includes('?')) {
+        result = {
+          ...result,
+          reply: `${result.reply} ${pickAvoid(JOKES7, messageId.current + 17, lastReplyRef.current)}`,
+        };
+      }
+      if (/\b(balla|salta|saluta|abbracciami|cammina)\b/.test(normalized)) lastTopicRef.current = 'movimenti';
+      else if (/\b(spiaggia|castello|stanza|sfondo|biblioteca|giardino)\b/.test(normalized)) lastTopicRef.current = 'sfondi';
+      else if (/\b(voce|parla|microfono)\b/.test(normalized)) lastTopicRef.current = 'voce';
+    }
+    lastReplyRef.current = result.reply;
+    if (!memoryResult) {
+      const name = memoriesRef.current.find((r) => r.kind === 'nome');
+      if (name && [' ciao ', ' buongiorno ', ' buonasera ', ' salve '].some((g) => normalized.includes(g))) {
+        result = { ...result, reply: `Ciao ${name.text}! ${result.reply.replace(/^Ciao[^!]*!\s*/, '')}` };
+      }
+    }
+    if (!memoryResult && [' zitto ', ' silenzio ', ' ferma voce ', ' fermati voce ', ' stop voce ']
+      .some((phrase) => normalized.includes(phrase))) {
+      suppressSpeech = true;
+      result = {
+        reply: 'Va bene, faccio silenzio.',
+        actions: [{ type: 'emotion', value: 'comprensione' }],
+        expression: 'calmo',
+        needsPersonalisation: true,
+      };
+    } else if (!memoryResult && normalized.includes(' attiva voce ') || normalized.includes(' accendi voce ')) {
+      const next = { ...voiceSettingsRef.current, enabled: true };
+      voiceSettingsRef.current = saveVoiceSettings(next);
+      setVoiceSettings(voiceSettingsRef.current);
+      result = {
+        reply: 'Voce accesa! Ora posso leggerti le risposte.',
+        actions: [{ type: 'emotion', value: 'comprensione' }],
+        expression: 'felice',
+        needsPersonalisation: true,
+      };
+    } else if (!memoryResult && normalized.includes(' disattiva voce ') || normalized.includes(' spegni voce ')) {
+      suppressSpeech = true;
+      const next = { ...voiceSettingsRef.current, enabled: false };
+      voiceSettingsRef.current = saveVoiceSettings(next);
+      setVoiceSettings(voiceSettingsRef.current);
+      result = {
+        reply: 'Voce spenta. Continuo a risponderti per iscritto.',
+        actions: [{ type: 'emotion', value: 'comprensione' }],
+        expression: 'calmo',
+        needsPersonalisation: true,
+      };
+    } else if (!memoryResult && normalized.includes(' parla piu piano ') || normalized.includes(' parla lentamente ')) {
+      const next = { ...voiceSettingsRef.current, rate: Math.max(0.7, voiceSettingsRef.current.rate - 0.1) };
+      voiceSettingsRef.current = saveVoiceSettings(next);
+      setVoiceSettings(voiceSettingsRef.current);
+      result = { reply: 'Va bene, parlo più piano.', actions: [], expression: 'calmo', needsPersonalisation: false };
+    } else if (!memoryResult && normalized.includes(' parla piu veloce ')) {
+      const next = { ...voiceSettingsRef.current, rate: Math.min(1.3, voiceSettingsRef.current.rate + 0.1) };
+      voiceSettingsRef.current = saveVoiceSettings(next);
+      setVoiceSettings(voiceSettingsRef.current);
+      result = { reply: 'Va bene, parlo un po’ più veloce.', actions: [], expression: 'felice', needsPersonalisation: false };
+    }
+
+    const time = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+    const userMessage: ChatMessage = { id: ++messageId.current, role: 'user', text, time };
+    setMessages((prev) => {
+      const next = [...prev.slice(-99), userMessage];
+      if (!skipPersist) persistMessages(next);
+      return next;
+    });
+    setThinking(true);
+    const shouldSpeak = voiceSettingsRef.current.enabled && !suppressSpeech;
+    if (result.needsPersonalisation || shouldSpeak) {
+      // Backgrounds/comic/symbols live in Personalizzazione; switch there
+      // while keeping sheet controls hidden and the chat panel discreet.
+      setView('personalizzazione');
+      setSheetUi(null);
+    }
+    avatarRef.current?.sendExpression('ascolta');
+    if (result.needsPersonalisation || shouldSpeak) {
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'ascolto' });
+    }
+    timers.current.push(window.setTimeout(() => {
+      const replyTime = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+      setMessages((prev) => {
+        const next = [...prev.slice(-99),
+          { id: ++messageId.current, role: 'robot' as const, text: result.reply, time: replyTime }];
+        if (!skipPersist) persistMessages(next);
+        return next;
+      });
+      setThinking(false);
+      finalExpressionRef.current = result.expression;
+      result.actions.forEach(runAction);
+      if (!result.actions.some((action) => action.type === 'emotion')) {
+        avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
+      }
+      // Comic text synchronises with the reply. The bubble itself is shown
+      // only if Betty enabled it, or explicitly asked to show it above.
+      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: result.reply, user: text });
+      avatarRef.current?.sendExpression('parla');
+      const spoken = shouldSpeak
+        ? speechRef.current?.speak(result.reply, voiceSettingsRef.current)
+        : false;
+      if (!spoken) {
+        timers.current.push(window.setTimeout(
+          () => avatarRef.current?.sendExpression(result.expression), 1500));
+      }
+    }, 450));
+  };
+  sendChatRef.current = sendChat;
 
   return (
     <main className={`app${panel ? ' panel-open' : ''}`}>
@@ -79,14 +1511,57 @@ export default function App() {
           character rises at the same size; it does not shrink the stage. */}
       <section className="avatar-stage" aria-label="Robottino">
         <AvatarFrame
+          key={avatarReloadKey}
           ref={avatarRef}
           view={view}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
-          panelOpen={panel !== null}
+          panelOpen={panel === 'chat' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' ? 'chat' : panel !== null}
         />
       </section>
 
+      <PwaStatus />
+
+      {dueAlert && (
+        <section className="due-alert" role="alertdialog" aria-label={dueAlert.title}>
+          <strong>{dueAlert.title}</strong>
+          <p>{dueAlert.text}</p>
+          <div className="organizer-actions wrap">
+            {dueAlert.kind === 'promemoria' && (
+              <>
+                <button
+                  type="button" className="on"
+                  onClick={() => {
+                    void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+                      item.id === dueAlert.id
+                        ? { ...item, done: true, updatedAt: Date.now() } : item));
+                    avatarRef.current?.sendMotion('bravo');
+                    avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'felicita' });
+                    dismissDueAlert();
+                  }}
+                >
+                  Fatto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+                      item.id === dueAlert.id
+                        ? {
+                          ...item, dueAt: Date.now() + 10 * 60_000,
+                          notifiedAt: undefined, updatedAt: Date.now(),
+                        } : item));
+                    dismissDueAlert();
+                  }}
+                >
+                  Rimanda 10 minuti
+                </button>
+              </>
+            )}
+            <button type="button" onClick={dismissDueAlert}>Chiudi</button>
+          </div>
+        </section>
+      )}
 
       {panel === 'movimenti' && (
         <section className="panel" aria-label="Movimenti ed espressioni">
@@ -116,40 +1591,262 @@ export default function App() {
       )}
 
       {panel === 'chat' && (
-        <section className="panel chat-panel" aria-label="Chat">
-          <div className="chat-messages">
-            {messages.length === 0 ? (
-              <p className="chat-empty">Scrivi qualcosa a Robottino…</p>
-            ) : (
-              messages.map((message, index) => <p key={index}>{message}</p>)
-            )}
-          </div>
-          <div className="chat-input-row">
-            <input
-              value={chatText}
-              onChange={(event) => setChatText(event.target.value)}
-              onKeyDown={(event) => event.key === 'Enter' && sendChat()}
-              placeholder="Scrivi qui"
-              aria-label="Messaggio"
-            />
-            <button type="button" onClick={sendChat}>
-              Invia
-            </button>
-          </div>
-        </section>
+        <AssistantPanel
+          messages={messages}
+          thinking={thinking}
+          draft={draft}
+          onDraftChange={setDraft}
+          onSend={(text) => sendChat(text)}
+          voiceSettings={voiceSettings}
+          onVoiceSettingsChange={(next) => updateVoiceSettings(
+            next,
+            next.enabled && !voiceSettings.enabled,
+          )}
+          synthesisSupported={Boolean(speechRef.current?.supported)}
+          recognitionSupported={Boolean(recognitionRef.current?.supported)}
+          italianVoices={italianVoices(voices)}
+          speaking={speaking}
+          listening={listening}
+          voiceStatus={voiceStatus}
+          onToggleListening={toggleListening}
+          onStopVoice={stopVoice}
+          memories={memories}
+          memorySettings={memorySettings}
+          memoryBackend={memoryBackend}
+          pendingProposal={pendingProposal}
+          onConfirmProposal={() => { void confirmProposal(); }}
+          onCancelProposal={cancelProposal}
+          onToggleHistory={toggleHistory}
+          onEditMemory={(id, text) => {
+            const valid = validateMemoryText(text);
+            if (!valid.ok) return valid.error;
+            const duplicate = memoriesRef.current.some((r) => r.id !== id
+              && normalizeMemoryText(r.text) === normalizeMemoryText(valid.text));
+            if (duplicate) return 'Esiste già un ricordo uguale.';
+            void applyMemories(memoriesRef.current.map((r) =>
+              r.id === id ? { ...r, text: valid.text, updatedAt: Date.now() } : r));
+            return null;
+          }}
+          onDeleteMemory={(id) => {
+            void applyMemories(memoriesRef.current.filter((r) => r.id !== id));
+          }}
+          onClearHistory={() => {
+            storedMessagesRef.current = [];
+            setHistoryCount(0);
+            setMessages([]);
+            void memoryStoreRef.current?.clearHistory();
+          }}
+          onClearAllMemory={() => {
+            storedMessagesRef.current = [];
+            setHistoryCount(0);
+            memoriesRef.current = [];
+            setMemories([]);
+            setMessages([]);
+            cancelProposal();
+            void memoryStoreRef.current?.clearAll();
+          }}
+          onExportMemory={() => {
+            const data = buildExport(memoriesRef.current, memorySettingsRef.current);
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'robottino-memoria.json';
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+          onImportMemory={async (file) => {
+            const parsed = parseImport(await file.text(), memoriesRef.current);
+            if (!parsed.ok) return parsed.error;
+            if (parsed.added.length) {
+              await applyMemories([...memoriesRef.current, ...parsed.added]);
+            }
+            return `Import completato: ${parsed.added.length} ricordi aggiunti, ${parsed.skipped} saltati (duplicati o limite). Nulla è stato sovrascritto.`;
+          }}
+        />
+      )}
+
+      {panel === 'organizza' && (
+        <OrganizerPanel
+          items={organizerItems}
+          backend={organizerBackend}
+          settings={organizerSettings}
+          notificationPermission={notificationPermission}
+          onAdd={addOrganizerItem}
+          onUpdate={updateOrganizerItem}
+          onDelete={(id) => {
+            void applyOrganizerItems(organizerItemsRef.current.filter((item) => item.id !== id));
+          }}
+          onToggleDone={(target) => {
+            const nextDone = !target.done;
+            void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+              item.id === target.id
+                ? { ...item, done: nextDone, updatedAt: Date.now() } : item));
+            if (nextDone) {
+              setView('personalizzazione');
+              avatarRef.current?.sendMotion('bravo');
+              avatarRef.current?.sendExpression('felice');
+              avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'felicita' });
+              avatarRef.current?.sendAssistantCommand({
+                type: 'comic-text', robot: `Fatto: ${target.text}. Bravo!`, user: '',
+              });
+            }
+          }}
+          onPauseTimer={(target) => {
+            const remaining = Math.max(1, Math.ceil(((target.dueAt ?? Date.now()) - Date.now()) / 1000));
+            void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+              item.id === target.id
+                ? { ...item, pausedRemainingSec: remaining, dueAt: undefined, updatedAt: Date.now() }
+                : item));
+          }}
+          onResumeTimer={(target) => {
+            const remaining = target.pausedRemainingSec ?? target.durationSec ?? 60;
+            void applyOrganizerItems(organizerItemsRef.current.map((item) =>
+              item.id === target.id
+                ? {
+                  ...item, dueAt: Date.now() + remaining * 1000,
+                  pausedRemainingSec: undefined, notifiedAt: undefined,
+                  done: false, updatedAt: Date.now(),
+                } : item));
+          }}
+          onExport={() => {
+            const data = buildOrganizerExport(organizerItemsRef.current, organizerSettingsRef.current);
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'robottino-organizzatore.json';
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+          onImport={async (file) => {
+            const parsed = parseOrganizerImport(await file.text(), organizerItemsRef.current);
+            if (!parsed.ok) return parsed.error;
+            if (parsed.added.length) {
+              await applyOrganizerItems([...organizerItemsRef.current, ...parsed.added]);
+            }
+            return `Import completato: ${parsed.added.length} elementi aggiunti, ${parsed.skipped} saltati (duplicati o limite). Nulla è stato sovrascritto.`;
+          }}
+          onRequestNotifications={requestNotifications}
+          onDisableNotifications={disableNotifications}
+        />
+      )}
+
+      {panel === 'benessere' && (
+        <WellbeingPanel
+          state={wellbeing}
+          game={game}
+          gameMessage={gameMessage}
+          voiceEnabled={voiceSettings.enabled}
+          onStateChange={applyWellbeing}
+          onStartGame={(kind) => {
+            const msg = startGame(kind);
+            wellbeingCue('think', msg);
+          }}
+          onGameAnswer={(text) => {
+            const answered = answerGame(text);
+            if (answered) wellbeingCue(answered.won ? 'win' : 'think', answered.reply);
+          }}
+          onStopGame={() => {
+            setActiveGame(null, 'Gioco fermato.');
+            wellbeingCue('calm', 'Va bene, gioco fermato.');
+          }}
+          onAvatarCue={wellbeingCue}
+          onSpeak={(text) => {
+            if (voiceSettingsRef.current.enabled) {
+              finalExpressionRef.current = 'calmo';
+              speechRef.current?.speak(text, voiceSettingsRef.current);
+            }
+          }}
+          onStopSpeech={() => speechRef.current?.stop()}
+          onHabitToggle={habitToggle}
+          onExport={() => {
+            const data = buildWellbeingExport(wellbeingRef.current);
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'robottino-benessere.json';
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+          onImport={async (file) => {
+            const parsed = parseWellbeingImport(await file.text(), wellbeingRef.current.backend);
+            if (!parsed.ok) return parsed.error;
+            applyWellbeing(parsed.state);
+            return 'Import benessere completato: personalità, routine, diario e punteggi sostituiti dal file. Memoria e Organizza intatti.';
+          }}
+          onClearMood={() => applyWellbeing({ ...wellbeingRef.current, mood: [] })}
+          onClearAll={() => {
+            const fresh = defaultState(wellbeingRef.current.backend);
+            applyWellbeing(fresh);
+            setActiveGame(null, '');
+            // Stop opt-in habit reminders too: settings are back to off.
+            void applyOrganizerItems(organizerItemsRef.current.filter(
+              (item) => !(item.kind === 'promemoria' && !item.done && !item.notifiedAt
+                && (item.text === WATER_REMINDER_TEXT || item.text === MOVEMENT_REMINDER_TEXT))));
+          }}
+        />
+      )}
+
+      <CameraPanel
+        active={panel === 'fotocamera'}
+        deleteNonce={cameraDeleteNonce}
+        requestedFacing={cameraRequestedFacing}
+        requestedFacingNonce={cameraRequestedFacingNonce}
+        onPhotoPresence={(present) => { cameraPhotoPresentRef.current = present; setCameraPhotoPresent(present); }}
+        onAvatarCue={cameraCue}
+      />
+
+      {panel === 'dati' && (
+        <Suspense fallback={<section className="panel data-panel" aria-label="Dati e privacy"><p role="status">Carico Dati e privacy…</p></section>}>
+          <DataPanel
+            refreshKey={dataRefreshKey}
+            inventory={{
+              memories: memories.length,
+              memoryBytes: jsonBytes({ memories, settings: memorySettings }),
+              history: historyCount,
+              organizer: organizerItems.length,
+              organizerBytes: jsonBytes({ items: organizerItems, settings: organizerSettings }),
+              wellbeingBytes: jsonBytes(wellbeing),
+              routine: wellbeing.morning.length + wellbeing.evening.length,
+              mood: wellbeing.mood.length,
+              voiceBytes: jsonBytes(voiceSettings),
+              memoryBackend: memoryBackend === 'indexeddb' ? 'IndexedDB' : 'fallback locale',
+              organizerBackend: organizerBackend === 'indexeddb' ? 'IndexedDB' : 'fallback locale',
+              wellbeingBackend: wellbeing.backend === 'indexeddb' ? 'IndexedDB' : 'fallback locale',
+              notificationPermission,
+              cameraPhotoPresent,
+            }}
+            onExport={exportUnifiedBackup}
+            onPreviewImport={previewUnifiedBackup}
+            onApplyImport={applyUnifiedBackup}
+            onDelete={deleteDataCategory}
+          />
+        </Suspense>
       )}
 
       <footer className="bottom-bar">
         <button
           type="button"
           className={sheetUi === 'animazioni' ? 'on' : ''}
+          aria-pressed={sheetUi === 'animazioni'}
           onClick={() => toggleSheet('animazioni')}
         >
           Animazioni
         </button>
         <button
           type="button"
+          className={sheetUi === 'personalizzazione' ? 'on' : ''}
+          aria-pressed={sheetUi === 'personalizzazione'}
+          onClick={() => toggleSheet('personalizzazione')}
+        >
+          Personalizza
+        </button>
+        <button
+          type="button"
           className={panel === 'movimenti' ? 'on' : ''}
+          aria-pressed={panel === 'movimenti'}
           onClick={() => togglePanel('movimenti')}
         >
           Movimenti
@@ -157,9 +1854,42 @@ export default function App() {
         <button
           type="button"
           className={panel === 'chat' ? 'on' : ''}
+          aria-pressed={panel === 'chat'}
           onClick={() => togglePanel('chat')}
         >
           Chat
+        </button>
+        <button
+          type="button"
+          className={panel === 'organizza' ? 'on' : ''}
+          aria-pressed={panel === 'organizza'}
+          onClick={() => togglePanel('organizza')}
+        >
+          Organizza
+        </button>
+        <button
+          type="button"
+          className={panel === 'benessere' ? 'on' : ''}
+          aria-pressed={panel === 'benessere'}
+          onClick={() => togglePanel('benessere')}
+        >
+          Benessere
+        </button>
+        <button
+          type="button"
+          className={panel === 'fotocamera' ? 'on' : ''}
+          aria-pressed={panel === 'fotocamera'}
+          onClick={() => togglePanel('fotocamera')}
+        >
+          Fotocamera
+        </button>
+        <button
+          type="button"
+          className={panel === 'dati' ? 'on' : ''}
+          aria-pressed={panel === 'dati'}
+          onClick={() => togglePanel('dati')}
+        >
+          Dati
         </button>
       </footer>
     </main>
