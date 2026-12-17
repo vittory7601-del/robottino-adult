@@ -15,7 +15,7 @@ body {
    down slightly inside the sheet's responsive canvas. */
 .app {
   display: grid;
-  grid-template-rows: 1fr auto auto auto;
+  grid-template-rows: 1fr auto auto;
   width: 100%;
   height: 100vh;
   height: 100dvh;
@@ -36,15 +36,6 @@ body {
   display: block;
 }
 
-/* Own grid row below the avatar stage (not fixed/overlay), so the sheet
-   title/subtitle inside the iframe are never covered by these buttons. */
-.view-switch {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: rgba(10, 25, 60, 0.85);
-}
 
 .panel {
   max-height: 42dvh;
@@ -64,7 +55,9 @@ body {
 
 .bottom-bar {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   background: rgba(10, 25, 60, 0.85);
 }
@@ -100,9 +93,10 @@ button.on { background: #fff; color: #1447c8; font-weight: 600; }
    avatar stage (and character) as much height as possible. View-switch
    stays in its own grid row, never overlaying the sheet title. */
 @media (orientation: landscape) and (max-height: 540px) {
-  .view-switch { padding: 4px 10px; gap: 6px; }
   .bottom-bar { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); gap: 6px; }
   .panel { max-height: 38dvh; padding: 8px 12px; }
   button { padding: 6px 12px; font-size: 0.92rem; }
   .chat-input-row input { padding: 6px 12px; }
 }
+
+.bottom-bar button { flex: 1 0 auto; padding: 9px 10px; white-space: nowrap; }

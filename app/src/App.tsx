@@ -61,22 +61,6 @@ export default function App() {
         <AvatarFrame ref={avatarRef} view={view} onViewChange={setView} />
       </section>
 
-      <nav className="view-switch" aria-label="Schede">
-        <button
-          type="button"
-          className={view === 'animazioni' ? 'on' : ''}
-          onClick={() => setView('animazioni')}
-        >
-          🎬 Animazioni
-        </button>
-        <button
-          type="button"
-          className={view === 'personalizzazione' ? 'on' : ''}
-          onClick={() => setView('personalizzazione')}
-        >
-          🎨 Personalizzazione
-        </button>
-      </nav>
 
       {panel === 'movimenti' && (
         <section className="panel" aria-label="Movimenti ed espressioni">
@@ -130,6 +114,20 @@ export default function App() {
       )}
 
       <footer className="bottom-bar">
+        <button
+          type="button"
+          className={view === 'animazioni' ? 'on' : ''}
+          onClick={() => setView('animazioni')}
+        >
+          🎬 Animazioni
+        </button>
+        <button
+          type="button"
+          className={view === 'personalizzazione' ? 'on' : ''}
+          onClick={() => setView('personalizzazione')}
+        >
+          🎨 Personalizza
+        </button>
         <button
           type="button"
           className={panel === 'movimenti' ? 'on' : ''}
