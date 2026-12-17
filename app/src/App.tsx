@@ -6,6 +6,7 @@ import AvatarFrame, {
   type Motion,
 } from './avatar/AvatarFrame';
 import AssistantPanel from './assistant/AssistantPanel';
+import PwaStatus from './pwa/PwaStatus';
 import { interpret, normalize } from './assistant/intents';
 import {
   RecognitionController,
@@ -564,6 +565,7 @@ export default function App() {
         />
       </section>
 
+      <PwaStatus />
 
       {panel === 'movimenti' && (
         <section className="panel" aria-label="Movimenti ed espressioni">
