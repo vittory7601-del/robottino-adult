@@ -15,7 +15,7 @@ body {
    down slightly inside the sheet's responsive canvas. */
 .app {
   display: grid;
-  grid-template-rows: 1fr auto auto;
+  grid-template-rows: 1fr auto auto auto;
   height: 100dvh;
 }
 
@@ -34,13 +34,14 @@ body {
   display: block;
 }
 
+/* Own grid row below the avatar stage (not fixed/overlay), so the sheet
+   title/subtitle inside the iframe are never covered by these buttons. */
 .view-switch {
-  position: fixed;
-  top: max(10px, env(safe-area-inset-top));
-  right: 10px;
   display: flex;
+  justify-content: center;
   gap: 8px;
-  z-index: 10;
+  padding: 8px 12px;
+  background: rgba(10, 25, 60, 0.85);
 }
 
 .panel {
