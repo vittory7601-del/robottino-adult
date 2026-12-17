@@ -58,7 +58,8 @@ input[type=range]{width:100%;height:32px}
 .accRow:last-child{border-bottom:0}
 .accRow .checkRow{flex:1 1 130px;padding:4px 0}
 .accRow input[type=color]{width:38px;height:32px;padding:0;border:2px solid rgba(255,255,255,.85);border-radius:999px;background:transparent;cursor:pointer}
-#sheetLink{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:6;padding:9px 13px;border-radius:999px;background:rgba(16,35,63,.72);color:#fff;text-decoration:none;font-size:14px;font-weight:600;backdrop-filter:blur(6px)} .moveGrid{display:flex;flex-wrap:wrap;gap:8px} .moveGrid button{flex:1 1 30%;padding:13px 8px;font-size:15px}
+#sheetLink{position:fixed;left:10px;top:calc(66px + env(safe-area-inset-top));z-index:6;padding:8px 12px;border-radius:999px;background:rgba(16,35,63,.72);color:#fff;text-decoration:none;font-size:13px;font-weight:600;backdrop-filter:blur(6px)}
+@media (orientation:landscape) and (max-height:540px){#previewName{top:calc(6px + env(safe-area-inset-top));font-size:16px}#hint{top:calc(30px + env(safe-area-inset-top))}#sheetLink{top:calc(54px + env(safe-area-inset-top));padding:6px 10px;font-size:12px}section.panel{max-height:30dvh}#tabs button{padding:7px 10px;font-size:13px}} .moveGrid{display:flex;flex-wrap:wrap;gap:8px} .moveGrid button{flex:1 1 30%;padding:13px 8px;font-size:15px}
 #btns{display:none}
 </style>
 <script>
@@ -1347,11 +1348,24 @@ input[type=range]{width:100%;height:32px}
       lastX = e.clientX; lastY = e.clientY;
     });
 
-    window.addEventListener('resize', function(){
-      renderer.setSize(host.clientWidth, host.clientHeight);
-      camera.aspect = window.innerWidth / window.innerHeight;
+    function fitToScreen(){
+      var w = host.clientWidth || window.innerWidth;
+      var h = host.clientHeight || window.innerHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      // Landscape: closer camera so the character stays large and visible.
+      camera.position.z = camera.aspect >= 1 ? 6.6 : 7.8;
       camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', fitToScreen);
+    window.addEventListener('orientationchange', function(){
+      fitToScreen();
+      setTimeout(fitToScreen, 60);
+      setTimeout(fitToScreen, 320);
     });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fitToScreen);
+    fitToScreen();
 
     function zeroPose(){
       return { rootX:0, rootY:0, rootYaw:0, torsoPitch:0, torsoRoll:0,
