@@ -2,7 +2,7 @@
 
 Assistente personale con avatar 3D animato, personalizzazione, chat locale,
 voce del browser, memoria controllabile, organizzatore, personalità,
-benessere, giochi e visione privacy locale sul dispositivo.
+benessere, giochi, visione privacy e backup unico locale sul dispositivo.
 
 Progetto ricreato il 17 dicembre 2026 dopo la cancellazione del repository
 precedente decisa da Betty. Regole stabili: spesa zero, nessuna API key,
@@ -22,12 +22,13 @@ autorizzazione esplicita di Betty.
 | 5 — Offline/installabile | Branch `fase-5-offline`, PR #5 aperta | Manifest PWA italiano, icone, service worker versionato, installazione e fallback offline. |
 | 6 — Assistente utile | Branch `fase-6-assistente`, PR #6 aperta | Promemoria, note, liste/compiti/spesa, timer, notifiche con permesso, calcoli/conversioni/date/spiegazioni locali oneste. |
 | 7 — Personalità e benessere | Branch `fase-7-personalita`, PR #7 aperta | Tono/battute regolabili, saluto per ora/nome, routine mattina/sera con serie giorni, promemoria acqua/movimento opt-in, respirazione/pausa occhi/stretching, diario umore facoltativo, giochi locali con punteggi. |
-| 8 — Visione privacy | Copia locale da Fase 7, non ancora pubblicata | Fotocamera solo su tocco esplicito, foto solo in memoria di sessione, analisi locale luce/contrasto/colori, QR/codici con BarcodeDetector se disponibile, strumenti immagine e salvataggio solo esplicito. |
+| 8 — Visione privacy | Branch `fase-8-visione`, PR #8 aperta | Fotocamera solo su tocco esplicito, foto solo in memoria di sessione, analisi locale luce/contrasto/colori, QR/codici con BarcodeDetector se disponibile, strumenti immagine e salvataggio solo esplicito. |
+| 9 — Consolidamento finale | Copia locale da Fase 8, non ancora pubblicata | Pannello Dati e privacy, inventario locale, backup unico validato con anteprima, cancellazioni per categoria, audit privacy/accessibilità e checklist telefono finale. |
 
-`main` resta alla Fase 1 (`732e3ca`). Le PR #2–#7 sono aperte e non
+`main` resta alla Fase 1 (`732e3ca`). Le PR #2–#8 sono aperte e non
 mergiate: la decisione finale di pubblicazione/merge è esclusivamente di
-Betty. Questa copia locale Fase 8 deriva da Fase 7; eventuale pubblicazione
-su branch va verificata separatamente prima di dichiararla online.
+Betty. Questa copia locale Fase 9 deriva da Fase 8; eventuale pubblicazione
+su branch/PR va verificata separatamente prima di dichiararla online.
 Installazione, apertura offline e notifiche reali sul telefono sono pending.
 
 Anteprima di lavoro: <https://vittory7601-del.github.io/robottino-adult/>
@@ -95,6 +96,14 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   dominanti approssimativi; QR/codici con `BarcodeDetector` se disponibile.
   Nessun riconoscimento di persone, volti o oggetti e nessuna descrizione AI
   inventata. Dettagli in `docs/FASE-8-VISIONE-PRIVACY.md`.
+- **Dati e backup unico (Fase 9):** pulsante **Dati** con inventario locale
+  conteggi/spazio stimato, export/import JSON versionato di memoria,
+  Organizza, Benessere/personalità/routine, voce e personalizzazione/
+  configurazioni. Import validato prima della scrittura, anteprima conteggi,
+  conferma, duplicati saltati e configurazioni rinominate. Esclude foto
+  fotocamera, immagine personale, testi fumetto, cronologia, audio e
+  permessi. Cancellazioni confermate per categoria e spiegazioni
+  permessi/offline. Dettagli in `docs/FASE-9-FINALE.md`.
 
 ## Privacy e dati locali
 
@@ -119,6 +128,9 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   solo dopo conferma. Messaggi/ricordi sensibili evidenti non vengono
   salvati; il filtro è una rete di sicurezza, non una garanzia assoluta:
   non inserire mai password, PIN, OTP, API key, documenti o dati bancari.
+- Il backup unico Fase 9 è un file manuale scelto da Betty: contiene dati
+  personali strutturati e va conservato con cura. Non contiene foto,
+  immagine personale, testi fumetto, cronologia, audio o permessi.
 - La foto Fase 8 resta solo in memoria di sessione e non viene scritta in
   IndexedDB/`localStorage` né caricata; solo **Salva copia** scarica un PNG
   su tocco esplicito. I contenuti QR/codici non vengono aperti automaticamente.
@@ -184,7 +196,10 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
     **Scatta foto** e spegnimento automatico; analizzare luce/colori,
     provare filtri/ritaglio, **Leggi QR/codici**, **Cancella foto** e reload
     senza foto. Vedi `docs/FASE-8-VISIONE-PRIVACY.md`.
-12. Compilare checklist con OK / NO / NON TESTATO.
+12. **Dati:** controllare inventario, esportare backup unico, reimportarlo
+    leggendo l'anteprima e annullando o confermando; provare una
+    cancellazione di categoria con dati di prova. Vedi `docs/FASE-9-FINALE.md`.
+13. Compilare `docs/FASE-9-CHECKLIST-TELEFONO.md` con OK / NO / NON TESTATO.
 
 ## Sviluppo
 
@@ -209,6 +224,8 @@ Struttura principale:
 - `docs/FASE-6-ASSISTENTE.md` — organizzatore, notifiche, privacy e limiti.
 - `docs/FASE-7-PERSONALITA-BENESSERE.md` — personalità, routine, benessere, giochi e limiti.
 - `docs/FASE-8-VISIONE-PRIVACY.md` — fotocamera su tocco, foto di sessione, analisi locale, codici e limiti.
+- `docs/FASE-9-FINALE.md` — Dati/privacy, backup unico, audit e limiti.
+- `docs/FASE-9-CHECKLIST-TELEFONO.md` — accettazione finale Betty OK/NO/NON TESTATO.
 - `docs/AVATAR-INTEGRATION.md` — integrazione avatar/ponte/privacy.
 - `docs/FASE-4-CHECKLIST.md` — accettazione Betty Fase 1–4.
 
