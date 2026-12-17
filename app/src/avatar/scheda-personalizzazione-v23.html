@@ -19,6 +19,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:linear-gradi
 .bg-notte{background-image:radial-gradient(circle at 12% 16%,#fff 0 1.5px,transparent 2.5px),radial-gradient(circle at 78% 12%,#fef9c3 0 18px,rgba(254,249,195,.22) 19px 34px,transparent 35px),radial-gradient(circle at 34% 34%,#fff 0 1px,transparent 2px),radial-gradient(circle at 64% 42%,#bfdbfe 0 1.5px,transparent 2.5px),radial-gradient(circle at 88% 58%,#fff 0 1px,transparent 2px),linear-gradient(180deg,#071633 0%,#12295e 55%,#1e3a8a 100%);background-size:180px 180px,100% 100%,240px 240px,210px 210px,260px 260px,100% 100%}
 .bg-verde{background-image:radial-gradient(ellipse 90% 42% at 12% 108%,#4ade80 0 58%,transparent 59%),radial-gradient(ellipse 95% 48% at 92% 112%,#22c55e 0 58%,transparent 59%),radial-gradient(circle at 82% 16%,rgba(254,240,138,.95) 0 5%,rgba(254,240,138,0) 17%),linear-gradient(180deg,#bae6fd 0%,#bbf7d0 58%,#86efac 100%)}
 .bg-tramonto{background-image:radial-gradient(circle at 50% 68%,#fff7cc 0 8%,#fbbf24 9% 15%,rgba(251,191,36,0) 29%),radial-gradient(ellipse 100% 38% at 50% 112%,#7c2d12 0 58%,transparent 59%),linear-gradient(180deg,#312e81 0%,#9d4edd 38%,#fb7185 68%,#fdba74 100%)}
+.bg-stanza{background-image:linear-gradient(90deg,transparent 0 12%,#fff7cc 12% 34%,transparent 34% 100%),linear-gradient(180deg,#dceeff 0 68%,#c89b72 68% 100%)}
 #app{position:absolute;inset:0 0 78px 0;z-index:1;transition:bottom .35s ease}
 body.panel-open #app{bottom:calc(78px + 32dvh)}
 canvas{display:block;touch-action:none}
@@ -75,6 +76,9 @@ input[type=range]{width:100%;height:32px}
 .backgroundChoice span:last-child{font-size:14px;font-weight:650;line-height:1.15}
 #panel-sfondo .actions{margin-top:8px}
 #panel-sfondo button:disabled{opacity:.45;cursor:default}
+#roomChoice{width:100%;margin:10px 0 4px}
+#roomControls{margin:4px 0 8px}
+#roomControls .actions{margin-top:6px}
 #backgroundStatus{min-height:20px}
 #sheetLink{position:fixed;left:10px;top:calc(66px + env(safe-area-inset-top));z-index:6;padding:8px 12px;border-radius:999px;background:rgba(16,35,63,.72);color:#fff;text-decoration:none;font-size:13px;font-weight:600;backdrop-filter:blur(6px)}
 @media (orientation:landscape) and (max-height:540px){#app{bottom:64px}body.panel-open #app{bottom:calc(64px + 30dvh)}#previewName{top:calc(6px + env(safe-area-inset-top));font-size:16px}#hint{top:calc(30px + env(safe-area-inset-top))}#sheetLink{top:calc(54px + env(safe-area-inset-top));padding:6px 10px;font-size:12px}section.panel{max-height:30dvh}#tabs button{padding:7px 10px;font-size:13px}} .moveGrid{display:flex;flex-wrap:wrap;gap:8px} .moveGrid button{flex:1 1 30%;padding:13px 8px;font-size:15px}
@@ -355,6 +359,21 @@ input[type=range]{width:100%;height:32px}
     <textarea id="greeting" maxlength="140">Ciao! Sono felice di vederti.</textarea>
   </section>
   <section class="panel" id="panel-sfondo">
+    <label class="field">Ambiente</label>
+    <button type="button" class="backgroundChoice" id="roomChoice" aria-pressed="false"><span class="backgroundPreview bg-stanza"></span><span>Stanza 3D domestica</span></button>
+    <div id="roomControls" hidden>
+      <label class="field">Luce della stanza</label>
+      <div class="actions" id="roomLightChoices">
+        <button type="button" data-room-light="giorno">Giorno</button>
+        <button type="button" data-room-light="notte">Notte</button>
+      </div>
+      <label class="field">Arredo della stanza</label>
+      <div class="actions" id="roomVariantChoices">
+        <button type="button" data-room-variant="azzurra">Azzurra</button>
+        <button type="button" data-room-variant="rosa">Rosa</button>
+      </div>
+    </div>
+    <p class="note">La stanza resta dietro Robottino, che rimane grande e a figura intera. Sfondo predefinito, immagine personale e stanza sono alternative: scegliendone una, le altre si nascondono senza essere cancellate.</p>
     <label class="field">Sfondi predefiniti</label>
     <div class="backgroundGrid" id="backgroundChoices">
       <button type="button" class="backgroundChoice" data-background="azzurro"><span class="backgroundPreview bg-azzurro"></span><span>Azzurro morbido</span></button>
@@ -366,6 +385,7 @@ input[type=range]{width:100%;height:32px}
     <label class="field">Immagine personale</label>
     <div class="actions">
       <button type="button" id="changeBackgroundBtn">Carica immagine</button>
+      <button type="button" id="useBackgroundImageBtn" disabled>Usa immagine personale</button>
       <button type="button" id="restoreBackgroundBtn">Ripristina sfondo predefinito</button>
     </div>
     <div class="actions">
@@ -416,7 +436,7 @@ input[type=range]{width:100%;height:32px}
       <button type="button" id="importVariantsBtn">Importa JSON</button>
     </div>
     <input type="file" id="importVariantsFile" accept=".json,application/json" hidden />
-    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata. Lo sfondo predefinito e il riferimento all’immagine personale fanno parte della configurazione; l’immagine personale resta sul dispositivo e non viene inclusa nel JSON.</p>
+    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata. Lo sfondo predefinito, la stanza 3D con luce e arredo e il riferimento all’immagine personale fanno parte della configurazione; l’immagine personale resta sul dispositivo e non viene inclusa nel JSON.</p>
     <p id="variantStatus" class="note"></p>
     
   </section>
@@ -489,7 +509,8 @@ input[type=range]{width:100%;height:32px}
     camera.position.set(0, 0.35, 6.5);
     camera.lookAt(0, 0.14, 0);
 
-    scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x3a5fa8, 0.55));
+    var hemi = new THREE.HemisphereLight(0xeaf6ff, 0x3a5fa8, 0.55);
+    scene.add(hemi);
     var key = new THREE.DirectionalLight(0xfff6ea, 0.95);
     key.position.set(3.2, 4.5, 5);
     key.castShadow = true;
@@ -519,6 +540,298 @@ input[type=range]{width:100%;height:32px}
     floor.position.y = -1.22;
     floor.receiveShadow = true;
     scene.add(floor);
+
+    // ===== Fase 3.4: stanza domestica procedurale leggera =====
+    // Solo geometrie semplici e materiali colorati, nessun asset esterno.
+    // La stanza sta dietro Robottino: camera, scala e proporzioni non
+    // cambiano, cosi' resta grande e a figura intera in primo piano.
+    var roomGroup = new THREE.Group();
+    roomGroup.name = 'stanza-3d';
+    roomGroup.visible = false;
+    scene.add(roomGroup);
+    var roomMats = {};
+    function roomMat(name, hex, roughness){
+      var mat = new THREE.MeshStandardMaterial({
+        color: srgbColor(hex), roughness: roughness == null ? 0.88 : roughness,
+        metalness: 0
+      });
+      roomMats[name] = mat;
+      return mat;
+    }
+    var roomWallMat = roomMat('wall', '#dceeff');
+    var roomSideMat = roomMat('side', '#c7ddf7');
+    var roomTrimMat = roomMat('trim', '#ffffff');
+    var roomFloorMat = roomMat('floor', '#c89b72');
+    var roomPlankMat = roomMat('plank', '#a97850');
+    var roomRugMat = roomMat('rug', '#7ec8ff');
+    var roomRugInnerMat = roomMat('rugInner', '#dff4ff');
+    var roomCurtainMat = roomMat('curtain', '#5b8fe0');
+    var roomFrameMat = roomMat('frame', '#ffffff');
+    var roomDeskMat = roomMat('desk', '#8b5e3c');
+    var roomDeskTopMat = roomMat('deskTop', '#b07a4f');
+    var roomShelfMat = roomMat('shelf', '#6b4a2f');
+    var roomAccentMat = roomMat('accent', '#38bdf8');
+    var roomPictureMat = roomMat('picture', '#e0f2fe');
+    var roomPotMat = roomMat('pot', '#d97757');
+    var roomLeafMat = roomMat('leaf', '#3fae6a');
+    var roomLeafDarkMat = roomMat('leafDark', '#27824d');
+    var roomHillMat = roomMat('hill', '#7ed491');
+    var roomLampShadeMat = roomMat('lampShade', '#fff1c2');
+    roomLampShadeMat.side = THREE.DoubleSide;
+    var roomPaneMat = new THREE.MeshStandardMaterial({
+      color: srgbColor('#bfe6ff'), emissive: srgbColor('#7cc7ff'),
+      emissiveIntensity: 0.35, roughness: 0.65, metalness: 0
+    });
+    var roomBulbMat = new THREE.MeshStandardMaterial({
+      color: srgbColor('#fff7cc'), emissive: srgbColor('#ffd166'),
+      emissiveIntensity: 0.25, roughness: 0.4, metalness: 0
+    });
+    function roomBox(mat, w, h, d, x, y, z, rz){
+      var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      if (rz) mesh.rotation.z = rz;
+      roomGroup.add(mesh);
+      return mesh;
+    }
+    function roomPlane(mat, w, h, x, y, z, ry){
+      var mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      mesh.position.set(x, y, z);
+      if (ry) mesh.rotation.y = ry;
+      roomGroup.add(mesh);
+      return mesh;
+    }
+    function roomCylinder(mat, rTop, rBottom, h, x, y, z, rz, rx){
+      var mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(rTop, rBottom, h, 18), mat);
+      mesh.position.set(x, y, z);
+      if (rz) mesh.rotation.z = rz;
+      if (rx) mesh.rotation.x = rx;
+      roomGroup.add(mesh);
+      return mesh;
+    }
+    function roomSphere(mat, x, y, z, sx, sy, sz, rz){
+      var mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), mat);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx, sy, sz);
+      if (rz) mesh.rotation.z = rz;
+      roomGroup.add(mesh);
+      return mesh;
+    }
+    function roomCircle(mat, r, x, y, z, sx, sy){
+      var mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 28), mat);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx || 1, sy || 1, 1);
+      roomGroup.add(mesh);
+      return mesh;
+    }
+
+    // Pareti, pavimento e tappeto. Il pavimento della stanza e' appena
+    // sotto il piano ombra esistente, quindi l'ombra di Robottino resta.
+    roomPlane(roomWallMat, 7.2, 5.2, 0, 0.88, -2.58);
+    roomPlane(roomSideMat, 5.2, 5.2, -2.08, 0.88, -0.05, Math.PI / 2);
+    roomPlane(roomSideMat, 5.2, 5.2, 2.08, 0.88, -0.05, -Math.PI / 2);
+    roomBox(roomTrimMat, 7.2, 0.72, 0.05, 0, -0.88, -2.53);
+    roomBox(roomTrimMat, 7.2, 0.10, 0.07, 0, -1.17, -2.50);
+    var roomFloor = roomPlane(roomFloorMat, 7.2, 7.0, 0, -1.245, 0.75);
+    roomFloor.rotation.x = -Math.PI / 2;
+    [-2.05, -1.45, -0.85, -0.25, 0.35, 0.95, 1.55, 2.15].forEach(function(z){
+      roomBox(roomPlankMat, 7.2, 0.012, 0.025, 0, -1.236, z);
+    });
+    var roomRug = new THREE.Mesh(new THREE.CircleGeometry(1, 40), roomRugMat);
+    roomRug.rotation.x = -Math.PI / 2;
+    roomRug.position.set(0, -1.228, -0.28);
+    roomRug.scale.set(1.18, 0.50, 1);
+    roomGroup.add(roomRug);
+    var roomRugInner = new THREE.Mesh(
+      new THREE.CircleGeometry(0.72, 36), roomRugInnerMat);
+    roomRugInner.rotation.x = -Math.PI / 2;
+    roomRugInner.position.set(0, -1.222, -0.28);
+    roomRugInner.scale.set(1.18, 0.50, 1);
+    roomGroup.add(roomRugInner);
+
+    // Finestra in alto a sinistra: resta leggibile sopra e accanto alla
+    // testa, con sole/nuvole di giorno e luna/stelle di notte.
+    roomPlane(roomPaneMat, 0.92, 1.18, -0.58, 1.28, -2.52);
+    roomCircle(roomHillMat, 0.34, -0.82, 0.68, -2.505, 1.25, 0.55);
+    roomCircle(roomHillMat, 0.30, -0.34, 0.66, -2.50, 1.20, 0.50);
+    var roomSun = roomCircle(new THREE.MeshBasicMaterial({
+      color: srgbColor('#ffd94d') }), 0.15, -0.86, 1.58, -2.49);
+    var roomClouds = new THREE.Group();
+    roomGroup.add(roomClouds);
+    [[-0.42, 1.62, 0.20], [-0.28, 1.58, 0.15], [-0.78, 1.28, 0.16]]
+      .forEach(function(c){
+        var cloud = new THREE.Mesh(new THREE.CircleGeometry(c[2], 24),
+          new THREE.MeshBasicMaterial({ color: srgbColor('#ffffff') }));
+        cloud.position.set(c[0], c[1], -2.488);
+        cloud.scale.set(1.45, 0.55, 1);
+        roomClouds.add(cloud);
+      });
+    var roomMoon = roomCircle(new THREE.MeshBasicMaterial({
+      color: srgbColor('#fff3b0') }), 0.14, -0.84, 1.58, -2.49);
+    var roomMoonShadow = roomCircle(roomPaneMat, 0.125, -0.78, 1.63, -2.487);
+    var roomStars = [];
+    [[-0.38, 1.68], [-0.24, 1.42], [-0.48, 1.24], [-0.94, 1.20],
+     [-0.66, 1.78], [-0.30, 1.08]].forEach(function(s){
+      roomStars.push(roomCircle(new THREE.MeshBasicMaterial({
+        color: srgbColor('#ffffff') }), 0.022, s[0], s[1], -2.486));
+    });
+    roomBox(roomFrameMat, 1.04, 0.07, 0.07, -0.58, 1.90, -2.47);
+    roomBox(roomFrameMat, 1.04, 0.07, 0.07, -0.58, 0.66, -2.47);
+    roomBox(roomFrameMat, 0.07, 1.30, 0.07, -1.08, 1.28, -2.47);
+    roomBox(roomFrameMat, 0.07, 1.30, 0.07, -0.08, 1.28, -2.47);
+    roomBox(roomFrameMat, 0.045, 1.18, 0.05, -0.58, 1.28, -2.46);
+    roomBox(roomFrameMat, 0.92, 0.045, 0.05, -0.58, 1.28, -2.46);
+    roomBox(roomFrameMat, 1.14, 0.07, 0.16, -0.58, 0.61, -2.42);
+    roomCylinder(roomDeskMat, 0.025, 0.025, 1.28, -0.58, 1.99, -2.40,
+      Math.PI / 2);
+    [-1.10, -0.06].forEach(function(x){
+      var curtain = roomCylinder(roomCurtainMat, 0.070, 0.090, 1.28,
+        x, 1.28, -2.39);
+      curtain.scale.z = 0.48;
+    });
+
+    // Quadro e piccola ghirlanda in alto a destra.
+    roomBox(roomDeskMat, 0.66, 0.52, 0.05, 0.72, 1.42, -2.50);
+    roomPlane(roomPictureMat, 0.56, 0.42, 0.72, 1.42, -2.465);
+    roomCircle(roomAccentMat, 0.13, 0.72, 1.47, -2.45, 1, 1);
+    roomBox(roomLeafMat, 0.42, 0.07, 0.02, 0.72, 1.28, -2.45, -0.08);
+    roomCylinder(roomPlankMat, 0.012, 0.012, 1.35, 0.34, 2.04, -2.46,
+      Math.PI / 2 - 0.06);
+    [-0.38, -0.05, 0.28, 0.61, 0.92].forEach(function(x, i){
+      roomSphere(i % 2 ? roomAccentMat : roomLampShadeMat,
+        x, 1.97 - Math.abs(i - 2) * 0.025, -2.44, 0.045, 0.045, 0.025);
+    });
+
+    // Scrivania a sinistra, con libro, tazza e lampada accendibile.
+    roomBox(roomDeskTopMat, 0.86, 0.07, 0.42, -0.86, -0.44, -2.18);
+    roomBox(roomDeskMat, 0.74, 0.16, 0.34, -0.86, -0.57, -2.20);
+    roomSphere(roomTrimMat, -0.86, -0.57, -2.00, 0.035, 0.035, 0.025);
+    [-1.22, -0.50].forEach(function(x){
+      roomBox(roomDeskMat, 0.07, 0.74, 0.07, x, -0.85, -2.30);
+      roomBox(roomDeskMat, 0.07, 0.74, 0.07, x, -0.85, -2.04);
+    });
+    roomBox(roomAccentMat, 0.28, 0.035, 0.20, -0.72, -0.38, -2.12, -0.10);
+    roomBox(roomTrimMat, 0.24, 0.018, 0.16, -0.72, -0.36, -2.11, -0.10);
+    roomCylinder(roomTrimMat, 0.055, 0.045, 0.11, -0.46, -0.35, -2.10);
+    roomCylinder(roomDeskMat, 0.09, 0.11, 0.035, -1.06, -0.39, -2.24);
+    roomCylinder(roomDeskMat, 0.018, 0.018, 0.38, -1.06, -0.18, -2.24);
+    roomCylinder(roomLampShadeMat, 0.11, 0.17, 0.22, -1.06, 0.05, -2.24);
+    roomSphere(roomBulbMat, -1.06, -0.02, -2.20, 0.055, 0.055, 0.055);
+    var roomLampLight = new THREE.PointLight(0xffd9a0, 0, 5, 1.5);
+    roomLampLight.position.set(-1.06, 0.04, -1.95);
+    roomGroup.add(roomLampLight);
+    // Sedia semplice, spostata a sinistra per non nascondere Robottino.
+    roomBox(roomAccentMat, 0.38, 0.07, 0.34, -0.52, -0.78, -1.88);
+    roomBox(roomAccentMat, 0.38, 0.48, 0.06, -0.52, -0.50, -2.04);
+    [-0.67, -0.37].forEach(function(x){
+      roomBox(roomDeskMat, 0.045, 0.38, 0.045, x, -1.04, -1.76);
+      roomBox(roomDeskMat, 0.045, 0.38, 0.045, x, -1.04, -2.00);
+    });
+
+    // Libreria a destra con libri colorati.
+    roomBox(roomShelfMat, 0.72, 2.00, 0.06, 0.87, -0.30, -2.42);
+    roomBox(roomShelfMat, 0.07, 2.00, 0.30, 0.54, -0.30, -2.28);
+    roomBox(roomShelfMat, 0.07, 2.00, 0.30, 1.20, -0.30, -2.28);
+    [0.68, 0.22, -0.24, -0.70, -1.18].forEach(function(y){
+      roomBox(roomShelfMat, 0.72, 0.06, 0.30, 0.87, y, -2.28);
+    });
+    var roomBookColors = ['#ef476f', '#ffd166', '#06d6a0', '#118ab2',
+      '#9b5de5', '#f15bb5', '#00bbf9', '#fee440'];
+    [0.25, -0.21, -0.67].forEach(function(baseY, shelfIdx){
+      var bx = 0.63;
+      for (var bi = 0; bi < 6; bi++) {
+        var bw = 0.055 + ((bi + shelfIdx) % 3) * 0.012;
+        var bh = 0.27 + ((bi * 2 + shelfIdx) % 3) * 0.035;
+        var bookMat = new THREE.MeshStandardMaterial({
+          color: srgbColor(roomBookColors[(bi + shelfIdx * 3) %
+            roomBookColors.length]), roughness: 0.85, metalness: 0 });
+        roomBox(bookMat, bw, bh, 0.18, bx + bw / 2, baseY + bh / 2, -2.27,
+          bi === 5 ? -0.10 : 0);
+        bx += bw + 0.018;
+      }
+    });
+    roomSphere(roomAccentMat, 0.87, -0.98, -2.22, 0.16, 0.12, 0.12);
+    roomBox(roomTrimMat, 0.30, 0.05, 0.20, 0.87, -1.10, -2.24);
+
+    // Piante, cuscino e cubetti ai lati, fuori dalla sagoma centrale.
+    function roomPlant(x, z, scale){
+      roomCylinder(roomPotMat, 0.13 * scale, 0.10 * scale, 0.24 * scale,
+        x, -1.10, z);
+      roomCylinder(roomLeafDarkMat, 0.025 * scale, 0.035 * scale,
+        0.48 * scale, x, -0.78, z);
+      [[-0.14, -0.48, -0.55], [0.14, -0.45, 0.55], [0, -0.34, 0],
+       [-0.20, -0.62, -0.85], [0.20, -0.60, 0.85]].forEach(function(leaf, i){
+        roomSphere(i % 2 ? roomLeafDarkMat : roomLeafMat,
+          x + leaf[0] * scale, leaf[1], z, 0.16 * scale, 0.07 * scale,
+          0.07 * scale, leaf[2]);
+      });
+    }
+    roomPlant(-1.12, -1.82, 0.88);
+    roomPlant(1.12, -1.78, 0.76);
+    roomSphere(roomAccentMat, 0.72, -1.08, -1.28, 0.24, 0.14, 0.18, -0.12);
+    roomBox(roomLampShadeMat, 0.18, 0.18, 0.18, -0.78, -1.13, -1.25, 0.18);
+    roomBox(roomAccentMat, 0.15, 0.15, 0.15, -0.60, -1.15, -1.18, -0.12);
+    roomGroup.traverse(function(obj){
+      if (obj.isMesh) {
+        obj.castShadow = false;
+        obj.receiveShadow = true;
+      }
+    });
+
+    function applyRoomStyle(variant, light, active){
+      var palette = variant === 'rosa' ? {
+        wall: '#ffd9e8', side: '#ffc4da', trim: '#fff7fb', floor: '#d9a37e',
+        plank: '#b97d5c', rug: '#f7a8c4', rugInner: '#fff0f6',
+        curtain: '#f472b6', frame: '#fff7fb', desk: '#9a6a4a',
+        deskTop: '#c08a63', shelf: '#7c4a3a', accent: '#fb7185',
+        picture: '#ffe4e6', pot: '#c96f4a', leaf: '#43b581',
+        leafDark: '#2c8a5f', hill: '#86d99a', lampShade: '#ffe4b5'
+      } : {
+        wall: '#cfe6ff', side: '#b9d4f5', trim: '#ffffff', floor: '#c89b72',
+        plank: '#a97850', rug: '#7ec8ff', rugInner: '#dff4ff',
+        curtain: '#5b8fe0', frame: '#ffffff', desk: '#8b5e3c',
+        deskTop: '#b07a4f', shelf: '#6b4a2f', accent: '#38bdf8',
+        picture: '#e0f2fe', pot: '#d97757', leaf: '#3fae6a',
+        leafDark: '#27824d', hill: '#7ed491', lampShade: '#fff1c2'
+      };
+      Object.keys(palette).forEach(function(name){
+        if (roomMats[name]) roomMats[name].color.copy(srgbColor(palette[name]));
+      });
+      var night = light === 'notte';
+      roomPaneMat.color.copy(srgbColor(night ? '#10295e' : '#bfe6ff'));
+      roomPaneMat.emissive.copy(srgbColor(night ? '#1d4ed8' : '#7cc7ff'));
+      roomPaneMat.emissiveIntensity = night ? 0.28 : 0.35;
+      roomSun.visible = !night;
+      roomClouds.visible = !night;
+      roomMoon.visible = night;
+      roomMoonShadow.visible = night;
+      roomStars.forEach(function(star){ star.visible = night; });
+      roomBulbMat.emissiveIntensity = active && night ? 1.6 : 0.25;
+      roomLampLight.intensity = active && night ? 1.15 : 0;
+      if (!active) {
+        hemi.color.copy(srgbColor(0xeaf6ff));
+        hemi.groundColor.copy(srgbColor(0x3a5fa8));
+        hemi.intensity = 0.55;
+        key.color.copy(srgbColor(0xfff6ea)); key.intensity = 0.95;
+        fill.color.copy(srgbColor(0x91c9ff)); fill.intensity = 0.45;
+        rim.color.copy(srgbColor(0x9fd8ff)); rim.intensity = 0.8;
+      } else if (night) {
+        hemi.color.copy(srgbColor('#bcd7ff'));
+        hemi.groundColor.copy(srgbColor('#1e2a4a'));
+        hemi.intensity = 0.34;
+        key.color.copy(srgbColor('#bcd7ff')); key.intensity = 0.42;
+        fill.color.copy(srgbColor('#7aa7ff')); fill.intensity = 0.24;
+        rim.color.copy(srgbColor('#9fd8ff')); rim.intensity = 1.0;
+      } else {
+        hemi.color.copy(srgbColor('#f4fbff'));
+        hemi.groundColor.copy(srgbColor('#8a6a4f'));
+        hemi.intensity = 0.62;
+        key.color.copy(srgbColor('#fff3d6')); key.intensity = 1.02;
+        fill.color.copy(srgbColor('#bfe3ff')); fill.intensity = 0.48;
+        rim.color.copy(srgbColor('#bfe3ff')); rim.intensity = 0.65;
+      }
+    }
+    applyRoomStyle('azzurra', 'giorno', false);
 
     var motion = 'idle';
     var motionStarted = 0;
@@ -664,7 +977,8 @@ input[type=range]{width:100%;height:32px}
       roundEyes: false, maskFace: false,
       maskType: 'classica', irisColor: '#2563eb', hairColor: '#241a16', mouthType: 'sorrisetto',
       expression: 'felice',
-      backgroundPreset: 'azzurro', backgroundMode: 'preset', backgroundFit: 'cover'
+      backgroundPreset: 'azzurro', backgroundMode: 'preset', backgroundFit: 'cover',
+      roomLight: 'giorno', roomVariant: 'azzurra'
     };
     var custom = JSON.parse(JSON.stringify(customDefaults));
     var storageKey = 'robottino-adult-personalizzazione-v1';
@@ -731,8 +1045,10 @@ input[type=range]{width:100%;height:32px}
       var savedBackground = JSON.parse(localStorage.getItem(BG_SELECTION_KEY) || 'null');
       if (savedBackground) {
         if (backgroundPresets.indexOf(savedBackground.backgroundPreset) >= 0) custom.backgroundPreset = savedBackground.backgroundPreset;
-        if (savedBackground.backgroundMode === 'personale' || savedBackground.backgroundMode === 'preset') custom.backgroundMode = savedBackground.backgroundMode;
+        if (savedBackground.backgroundMode === 'personale' || savedBackground.backgroundMode === 'preset' || savedBackground.backgroundMode === 'stanza') custom.backgroundMode = savedBackground.backgroundMode;
         if (savedBackground.backgroundFit === 'cover' || savedBackground.backgroundFit === 'contain') custom.backgroundFit = savedBackground.backgroundFit;
+        if (savedBackground.roomLight === 'giorno' || savedBackground.roomLight === 'notte') custom.roomLight = savedBackground.roomLight;
+        if (savedBackground.roomVariant === 'azzurra' || savedBackground.roomVariant === 'rosa') custom.roomVariant = savedBackground.roomVariant;
       }
     } catch (e) {}
     function persistBackgroundSelection(){
@@ -741,7 +1057,9 @@ input[type=range]{width:100%;height:32px}
         localStorage.setItem(BG_SELECTION_KEY, JSON.stringify({
           backgroundPreset: custom.backgroundPreset,
           backgroundMode: custom.backgroundMode,
-          backgroundFit: custom.backgroundFit
+          backgroundFit: custom.backgroundFit,
+          roomLight: custom.roomLight,
+          roomVariant: custom.roomVariant
         }));
       } catch (e) {}
     }
@@ -753,14 +1071,31 @@ input[type=range]{width:100%;height:32px}
     }
     function normalizeBackground(){
       if (backgroundPresets.indexOf(custom.backgroundPreset) < 0) custom.backgroundPreset = 'azzurro';
-      if (custom.backgroundMode !== 'personale') custom.backgroundMode = 'preset';
+      if (custom.backgroundMode !== 'personale' && custom.backgroundMode !== 'stanza') custom.backgroundMode = 'preset';
       if (custom.backgroundFit !== 'contain') custom.backgroundFit = 'cover';
+      if (custom.roomLight !== 'notte') custom.roomLight = 'giorno';
+      if (custom.roomVariant !== 'rosa') custom.roomVariant = 'azzurra';
     }
     function applyBackground(){
       normalizeBackground();
       var presetEl = document.getElementById('backgroundPreset');
       var imageEl = document.getElementById('backgroundImage');
+      var layerEl = document.getElementById('backgroundLayer');
       if (!presetEl || !imageEl) return;
+      var showRoom = custom.backgroundMode === 'stanza';
+      roomGroup.visible = showRoom;
+      applyRoomStyle(custom.roomVariant, custom.roomLight, showRoom);
+      if (layerEl) layerEl.style.display = showRoom ? 'none' : '';
+      var previewEl = document.getElementById('preview');
+      if (previewEl) {
+        previewEl.style.background = showRoom
+          ? (custom.roomLight === 'notte'
+            ? 'linear-gradient(180deg,#24365f 0 64%,#6f5138 64% 100%)'
+            : custom.roomVariant === 'rosa'
+              ? 'linear-gradient(180deg,#ffd9e8 0 64%,#d9a37e 64% 100%)'
+              : 'linear-gradient(180deg,#cfe6ff 0 64%,#c89b72 64% 100%)')
+          : '';
+      }
       presetEl.className = 'bg-' + custom.backgroundPreset;
       imageEl.style.backgroundImage = personalBackgroundUrl ? 'url("' + personalBackgroundUrl + '")' : 'none';
       imageEl.style.backgroundSize = custom.backgroundFit;
@@ -774,9 +1109,29 @@ input[type=range]{width:100%;height:32px}
         b.classList.toggle('on', b.dataset.backgroundFit === custom.backgroundFit);
         b.setAttribute('aria-pressed', b.dataset.backgroundFit === custom.backgroundFit ? 'true' : 'false');
       });
+      var roomChoice = document.getElementById('roomChoice');
+      if (roomChoice) {
+        roomChoice.classList.toggle('on', showRoom);
+        roomChoice.setAttribute('aria-pressed', showRoom ? 'true' : 'false');
+      }
+      var roomControls = document.getElementById('roomControls');
+      if (roomControls) roomControls.hidden = !showRoom;
+      document.querySelectorAll('#roomLightChoices button').forEach(function(b){
+        b.classList.toggle('on', b.dataset.roomLight === custom.roomLight);
+        b.setAttribute('aria-pressed', b.dataset.roomLight === custom.roomLight ? 'true' : 'false');
+      });
+      document.querySelectorAll('#roomVariantChoices button').forEach(function(b){
+        b.classList.toggle('on', b.dataset.roomVariant === custom.roomVariant);
+        b.setAttribute('aria-pressed', b.dataset.roomVariant === custom.roomVariant ? 'true' : 'false');
+      });
       var changeBtn = document.getElementById('changeBackgroundBtn');
+      var useImageBtn = document.getElementById('useBackgroundImageBtn');
       var removeBtn = document.getElementById('removeBackgroundBtn');
       if (changeBtn) changeBtn.textContent = personalBackgroundUrl ? 'Cambia immagine' : 'Carica immagine';
+      if (useImageBtn) {
+        useImageBtn.disabled = !personalBackgroundUrl;
+        useImageBtn.classList.toggle('on', showPersonal);
+      }
       if (removeBtn) removeBtn.disabled = !personalBackgroundUrl;
       if (custom.backgroundMode === 'personale' && !personalBackgroundUrl) {
         backgroundStatus('Questa configurazione usa un’immagine personale non presente su questo dispositivo: mostro lo sfondo predefinito.');
@@ -913,6 +1268,35 @@ input[type=range]{width:100%;height:32px}
         }, function(err){ if (source.close) source.close(); throw err; });
       });
     }
+    document.getElementById('roomChoice').addEventListener('click', function(){
+      custom.backgroundMode = 'stanza';
+      applyBackground(); saveNow(false);
+      backgroundStatus('✓ Stanza 3D applicata: ' +
+        (custom.roomVariant === 'rosa' ? 'Rosa' : 'Azzurra') + ', luce ' +
+        (custom.roomLight === 'notte' ? 'Notte' : 'Giorno') + '.');
+      setStatus('✓ Stanza 3D applicata');
+    });
+    document.querySelectorAll('#roomLightChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundMode = 'stanza';
+        custom.roomLight = b.dataset.roomLight;
+        applyBackground(); saveNow(false);
+        backgroundStatus(custom.roomLight === 'notte'
+          ? '✓ Stanza di notte: finestra scura e lampada accesa.'
+          : '✓ Stanza di giorno: luce naturale dalla finestra.');
+        setStatus('✓ Luce stanza applicata');
+      });
+    });
+    document.querySelectorAll('#roomVariantChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.backgroundMode = 'stanza';
+        custom.roomVariant = b.dataset.roomVariant;
+        applyBackground(); saveNow(false);
+        backgroundStatus('✓ Arredo stanza ' +
+          (custom.roomVariant === 'rosa' ? 'Rosa' : 'Azzurra') + ' applicato.');
+        setStatus('✓ Arredo stanza applicato');
+      });
+    });
     document.querySelectorAll('#backgroundChoices button').forEach(function(b){
       b.addEventListener('click', function(){
         custom.backgroundPreset = b.dataset.background;
@@ -933,6 +1317,16 @@ input[type=range]{width:100%;height:32px}
     });
     document.getElementById('changeBackgroundBtn').addEventListener('click', function(){
       document.getElementById('backgroundFile').click();
+    });
+    document.getElementById('useBackgroundImageBtn').addEventListener('click', function(){
+      if (!personalBackgroundUrl) {
+        backgroundStatus('Non c’è ancora un’immagine personale: caricala prima.');
+        return;
+      }
+      custom.backgroundMode = 'personale';
+      applyBackground(); saveNow(false);
+      backgroundStatus('✓ Immagine personale applicata.');
+      setStatus('✓ Sfondo personale applicato');
     });
     document.getElementById('backgroundFile').addEventListener('change', function(event){
       var file = event.target.files && event.target.files[0];
@@ -1738,8 +2132,10 @@ input[type=range]{width:100%;height:32px}
           mouthType: ['cuoricino', 'sorrisetto', 'gattino'],
           expression: ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'],
           backgroundPreset: ['azzurro', 'rosa', 'notte', 'verde', 'tramonto'],
-          backgroundMode: ['preset', 'personale'],
-          backgroundFit: ['cover', 'contain']
+          backgroundMode: ['preset', 'personale', 'stanza'],
+          backgroundFit: ['cover', 'contain'],
+          roomLight: ['giorno', 'notte'],
+          roomVariant: ['azzurra', 'rosa']
         };
         var colorKeys = ['bodyColor', 'maskColor', 'borderColor', 'eyeColor', 'bowColor',
           'capColor', 'glassesColor', 'starColor', 'heartColor', 'headphonesColor',
@@ -1984,7 +2380,7 @@ input[type=range]{width:100%;height:32px}
         'Occhi: ' + (custom.roundEyes ? 'tondi' : 'felici'),
         'Maschera: ' + (custom.maskType === 'dolce' ? 'dolce (faccina cartone, occhi stellati ' + (custom.irisColor || '#2563eb') + ', capelli ' + (custom.hairColor || '#241a16') + ', bocca ' + (custom.mouthType || 'sorrisetto') + ')' : custom.maskType === 'viso' ? 'con viso (sopracciglia, naso, bocca)' : 'classica'),
         'Espressione: ' + (custom.expression || 'felice'),
-        'Sfondo: ' + (custom.backgroundMode === 'personale' ? 'immagine personale sul dispositivo (' + (custom.backgroundFit === 'contain' ? 'intera' : 'cover') + ')' : custom.backgroundPreset),
+        'Sfondo: ' + (custom.backgroundMode === 'stanza' ? 'stanza 3D ' + custom.roomVariant + ', luce ' + custom.roomLight : custom.backgroundMode === 'personale' ? 'immagine personale sul dispositivo (' + (custom.backgroundFit === 'contain' ? 'intera' : 'cover') + ')' : custom.backgroundPreset),
         'Grandezza testa: ' + Math.round(custom.headScale * 100) + '%',
         'Grandezza corpo: ' + Math.round(custom.bodyScale * 100) + '%',
         'Lunghezza braccia: ' + Math.round(custom.armLength * 100) + '%',
