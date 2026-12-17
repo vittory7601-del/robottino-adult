@@ -143,3 +143,25 @@ button.on { background: #fff; color: #1447c8; font-weight: 600; }
 .chat-input-row button:disabled,.chat-quick button:disabled{opacity:.45}
 @media (min-width:700px){.chat-panel{left:auto;width:min(560px,calc(100vw - 16px))}}
 @media (orientation:landscape) and (max-height:540px){.chat-panel{max-height:48dvh}.chat-messages{max-height:24dvh}}
+
+/* Fase 4.2 voice: compact controls above quick commands; chat stays low. */
+.chat-panel{max-height:46dvh;overflow:visible}
+.chat-messages{max-height:13dvh}
+.voice-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow:visible;padding-bottom:1px}
+.voice-bar::-webkit-scrollbar{display:none}
+.voice-bar>button{flex:0 0 auto;padding:6px 11px;font-size:.88rem}
+.voice-bar>button:disabled{opacity:.45}
+.voice-bar>button.listening{background:#fff;color:#1447c8;font-weight:700}
+.voice-settings{flex:0 0 auto}.voice-settings[open]{flex:1 0 100%}
+.voice-settings summary{cursor:pointer;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 11px;font-size:.88rem;list-style:none}
+.voice-settings summary::-webkit-details-marker{display:none}
+.voice-settings-body{display:grid;gap:9px;margin-top:7px;padding:12px;border-radius:16px;background:rgba(10,25,60,.96);border:1px solid rgba(255,255,255,.35)}
+.voice-settings-body label{display:grid;gap:4px;font-size:.86rem}
+.voice-settings-body select{font:inherit;border-radius:10px;padding:7px;background:#fff;color:#10204a}
+.voice-settings-body input[type=range]{width:100%}
+.voice-status{margin:0;font-size:.86rem;line-height:1.25}
+.voice-privacy{margin:0;font-size:.72rem;line-height:1.3;opacity:.82}
+@media (orientation:landscape) and (max-height:540px){.chat-panel{max-height:58dvh}.chat-messages{max-height:16dvh}.voice-privacy{display:none}}
+.chat-panel:has(.voice-settings[open]){max-height:74dvh}
+.chat-panel:has(.voice-settings[open]) .chat-messages{max-height:7dvh;min-height:0}
+.chat-panel:has(.voice-settings[open]) .voice-privacy{display:none}
