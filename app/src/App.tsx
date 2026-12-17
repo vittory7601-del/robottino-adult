@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import AvatarFrame, {
   type AvatarHandle,
   type AvatarView,
@@ -36,6 +36,13 @@ import { knowledgeReply } from './assistant/knowledge';
 import { FALLBACKS } from './assistant/replies';
 import WellbeingPanel, { type WellbeingAvatarCue } from './assistant/WellbeingPanel';
 import CameraPanel, { type CameraAvatarCue } from './assistant/CameraPanel';
+import {
+  buildUnifiedBackup, clearPersonalImage, clearPersonalization, jsonBytes,
+  parseUnifiedBackup, readPersonalization, writePersonalization,
+  type BackupCurrent, type BackupPreview,
+} from './assistant/backup';
+import type { DataCategory } from './assistant/DataPanel';
+const DataPanel = lazy(() => import('./assistant/DataPanel'));
 import { parseVisionCommand } from './assistant/vision';
 import {
   JOKES7, MOVEMENT_REMINDER_TEXT, MYSTERY_WORDS, QUIZ, STORIES7, TONE_LABELS,
@@ -69,7 +76,7 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'parla', label: 'Parla' },
 ];
 
-type Panel = 'chat' | 'movimenti' | 'organizza' | 'benessere' | 'fotocamera' | null;
+type Panel = 'chat' | 'movimenti' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | null;
 
 interface DueAlert {
   id: string;
@@ -107,6 +114,10 @@ export default function App() {
   const [game, setGame] = useState<ActiveGame>(null);
   const [gameMessage, setGameMessage] = useState('');
   const [cameraDeleteNonce, setCameraDeleteNonce] = useState(0);
+  const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
+  const [historyCount, setHistoryCount] = useState(0);
+  const [dataRefreshKey, setDataRefreshKey] = useState(0);
+  const [avatarReloadKey, setAvatarReloadKey] = useState(0);
   const cameraPhotoPresentRef = useRef(false);
   const messageId = useRef(0);
   const timers = useRef<number[]>([]);
@@ -313,6 +324,7 @@ export default function App() {
       setMemorySettings(state.settings);
       setMemoryBackend(state.backend);
       storedMessagesRef.current = state.messages;
+      setHistoryCount(state.messages.length);
       messageId.current = Math.max(messageId.current, ...state.messages.map((m) => m.id), 0);
       if (state.settings.historyEnabled && state.messages.length) {
         setMessages((prev) => (prev.length ? prev : state.messages));
@@ -425,12 +437,15 @@ export default function App() {
   };
 
   const persistMessages = (next: ChatMessage[]) => {
+    if (!memorySettingsRef.current.historyEnabled) return;
     storedMessagesRef.current = next.slice(-100);
-    if (memorySettingsRef.current.historyEnabled) {
-      memoryStoreRef.current?.saveMessages(storedMessagesRef.current)
-        .then((clean) => { storedMessagesRef.current = clean; })
-        .catch(() => undefined);
-    }
+    setHistoryCount(storedMessagesRef.current.length);
+    memoryStoreRef.current?.saveMessages(storedMessagesRef.current)
+      .then((clean) => {
+        storedMessagesRef.current = clean;
+        setHistoryCount(clean.length);
+      })
+      .catch(() => undefined);
   };
 
   const applyMemories = async (next: MemoryRecord[]) => {
@@ -720,6 +735,154 @@ export default function App() {
     return { reply: msg, won: false };
   };
 
+
+  const currentBackupSnapshot = async (): Promise<BackupCurrent> => ({
+    memories: memoriesRef.current,
+    memorySettings: memorySettingsRef.current,
+    organizerItems: organizerItemsRef.current,
+    organizerSettings: organizerSettingsRef.current,
+    wellbeing: wellbeingRef.current,
+    voice: voiceSettingsRef.current,
+    personalization: await readPersonalization(),
+  });
+  const exportUnifiedBackup = async (): Promise<string> => {
+    const backup = buildUnifiedBackup(await currentBackupSnapshot());
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `robottino-backup-unico-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return 'Backup unico esportato. Esclude foto fotocamera, immagine personale, testi fumetto, cronologia, audio e permessi.';
+  };
+  const previewUnifiedBackup = async (file: File) => {
+    if (file.size > 2 * 1024 * 1024) {
+      return { ok: false as const, error: 'File troppo grande: massimo 2 MB. Import annullato.' };
+    }
+    return parseUnifiedBackup(await file.text(), await currentBackupSnapshot());
+  };
+  const applyUnifiedBackup = async (preview: BackupPreview): Promise<string> => {
+    const before = await currentBackupSnapshot();
+    try {
+      if (preview.memoryAdded.length) {
+        await applyMemories([...memoriesRef.current, ...preview.memoryAdded]);
+      }
+      memorySettingsRef.current = {
+        historyEnabled: preview.backup.memoria.impostazioni.historyEnabled,
+      };
+      setMemorySettings(memorySettingsRef.current);
+      await memoryStoreRef.current!.saveSettings(memorySettingsRef.current);
+      if (preview.organizerAdded.length) {
+        await applyOrganizerItems([...organizerItemsRef.current, ...preview.organizerAdded]);
+      }
+      organizerSettingsRef.current = {
+        notificationsEnabled: preview.backup.organizzatore.impostazioni.notificationsEnabled,
+      };
+      setOrganizerSettings(organizerSettingsRef.current);
+      await organizerStoreRef.current!.saveSettings(organizerSettingsRef.current);
+      const cleanWellbeing = await wellbeingStoreRef.current!.save(preview.mergedWellbeing);
+      wellbeingRef.current = cleanWellbeing;
+      setWellbeing(cleanWellbeing);
+      const savedVoice = saveVoiceSettings(preview.backup.voce);
+      voiceSettingsRef.current = savedVoice;
+      setVoiceSettings(savedVoice);
+      if (!savedVoice.enabled) speechRef.current?.stop();
+      await writePersonalization(
+        preview.backup.personalizzazione.scelteAttuali,
+        preview.configurationsToAdd,
+      );
+      setAvatarReloadKey((value) => value + 1);
+      setDataRefreshKey((value) => value + 1);
+      return `Importazione completata: ${preview.counts.memoriesAdded} ricordi, `
+        + `${preview.counts.organizerAdded} elementi Organizza, `
+        + `${preview.counts.routineAdded} voci routine, `
+        + `${preview.counts.moodAdded} registrazioni umore e `
+        + `${preview.counts.configurationsAdded} configurazioni aggiunti. `
+        + 'Duplicati saltati o rinominati; foto e immagine personale non erano nel file.';
+    } catch {
+      // Best-effort rollback across separate local stores.
+      try {
+        await applyMemories(before.memories);
+        memorySettingsRef.current = before.memorySettings;
+        setMemorySettings(before.memorySettings);
+        await memoryStoreRef.current!.saveSettings(before.memorySettings);
+        await applyOrganizerItems(before.organizerItems);
+        organizerSettingsRef.current = before.organizerSettings;
+        setOrganizerSettings(before.organizerSettings);
+        await organizerStoreRef.current!.saveSettings(before.organizerSettings);
+        const restored = await wellbeingStoreRef.current!.save(before.wellbeing);
+        wellbeingRef.current = restored;
+        setWellbeing(restored);
+        voiceSettingsRef.current = saveVoiceSettings(before.voice);
+        setVoiceSettings(voiceSettingsRef.current);
+        await writePersonalization(
+          before.personalization.current,
+          before.personalization.configurations,
+          true,
+        );
+        setAvatarReloadKey((value) => value + 1);
+        setDataRefreshKey((value) => value + 1);
+      } catch { /* status below stays honest */ }
+      return 'Importazione non riuscita durante la scrittura: ho provato a ripristinare lo stato precedente. Controlla Dati prima di riprovare.';
+    }
+  };
+  const deleteDataCategory = async (category: DataCategory): Promise<string> => {
+    if (category === 'memoria') {
+      await applyMemories([]);
+      cancelProposal();
+      return 'Ricordi cancellati. Cronologia, Organizza, Benessere e personalizzazione intatti.';
+    }
+    if (category === 'cronologia') {
+      storedMessagesRef.current = [];
+      setHistoryCount(0);
+      setMessages([]);
+      await memoryStoreRef.current!.clearHistory();
+      return 'Cronologia cancellata. I ricordi restano.';
+    }
+    if (category === 'organizzatore') {
+      await applyOrganizerItems([]);
+      dueAlertRef.current = null;
+      setDueAlert(null);
+      return 'Organizza cancellato. Memoria, Benessere e personalizzazione intatti.';
+    }
+    if (category === 'benessere') {
+      const fresh = defaultState(wellbeingRef.current.backend);
+      const clean = await wellbeingStoreRef.current!.save(fresh);
+      wellbeingRef.current = clean;
+      setWellbeing(clean);
+      setActiveGame(null, '');
+      await applyOrganizerItems(organizerItemsRef.current.filter(
+        (item) => !(item.kind === 'promemoria' && !item.done && !item.notifiedAt
+          && (item.text === WATER_REMINDER_TEXT || item.text === MOVEMENT_REMINDER_TEXT))));
+      return 'Benessere cancellato e promemoria acqua/movimento rimossi. Memoria e personalizzazione intatte.';
+    }
+    if (category === 'personalizzazione') {
+      await clearPersonalization();
+      setAvatarReloadKey((value) => value + 1);
+      setDataRefreshKey((value) => value + 1);
+      return 'Personalizzazione e configurazioni cancellate. Immagine personale, memoria e Organizza intatti.';
+    }
+    if (category === 'immagine-personale') {
+      await clearPersonalImage();
+      setAvatarReloadKey((value) => value + 1);
+      setDataRefreshKey((value) => value + 1);
+      return 'Immagine personale cancellata. Le altre scelte restano.';
+    }
+    if (category === 'voce') {
+      speechRef.current?.stop();
+      const reset = saveVoiceSettings({ enabled: false, rate: 1, pitch: 1, voiceURI: '' });
+      voiceSettingsRef.current = reset;
+      setVoiceSettings(reset);
+      setVoiceStatus('Voce spenta. Accendila se vuoi ascoltare le risposte.');
+      return 'Impostazioni voce azzerate.';
+    }
+    if (cameraPhotoPresentRef.current) setCameraDeleteNonce((value) => value + 1);
+    return cameraPhotoPresentRef.current
+      ? 'Foto in sessione cancellata. Non era salvata né caricata.'
+      : 'Non c’è nessuna foto in sessione da cancellare.';
+  };
+
   const cameraCue = (cue: CameraAvatarCue, comic?: string) => {
     setView('personalizzazione');
     setSheetUi(null);
@@ -786,9 +949,20 @@ export default function App() {
       memoryResult = memReply('Va bene, non cancello niente.', 'calmo');
     } else {
 
+      // --- Fase 9 dati/privacy: apre solo il pannello; export/import/delete
+      // richiedono tocchi e conferme nel pannello.
+      if (/\b(apri dati|dati e privacy|backup unico|privacy|inventario dati)\b/.test(` ${trimmedNorm} `)) {
+        lastTopicRef.current = 'dati';
+        setPanel('dati');
+        memoryResult = memReply(
+          'Ecco Dati e privacy: inventario locale, backup unico e cancellazioni per categoria. Non esporto, importo o cancello nulla da un comando: servono tocco e conferma nel pannello.',
+          'calmo',
+        );
+      }
+
       // --- Fase 8 visione privacy: i comandi aprono solo il pannello.
       // La fotocamera parte esclusivamente dal pulsante nel pannello.
-      const visionCommand = parseVisionCommand(text);
+      const visionCommand = memoryResult ? null : parseVisionCommand(text);
       if (visionCommand) {
         lastTopicRef.current = 'fotocamera';
         setPanel('fotocamera');
@@ -1325,11 +1499,12 @@ export default function App() {
           character rises at the same size; it does not shrink the stage. */}
       <section className="avatar-stage" aria-label="Robottino">
         <AvatarFrame
+          key={avatarReloadKey}
           ref={avatarRef}
           view={view}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
-          panelOpen={panel === 'chat' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' ? 'chat' : panel !== null}
+          panelOpen={panel === 'chat' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' ? 'chat' : panel !== null}
         />
       </section>
 
@@ -1445,11 +1620,13 @@ export default function App() {
           }}
           onClearHistory={() => {
             storedMessagesRef.current = [];
+            setHistoryCount(0);
             setMessages([]);
             void memoryStoreRef.current?.clearHistory();
           }}
           onClearAllMemory={() => {
             storedMessagesRef.current = [];
+            setHistoryCount(0);
             memoriesRef.current = [];
             setMemories([]);
             setMessages([]);
@@ -1603,9 +1780,37 @@ export default function App() {
       <CameraPanel
         active={panel === 'fotocamera'}
         deleteNonce={cameraDeleteNonce}
-        onPhotoPresence={(present) => { cameraPhotoPresentRef.current = present; }}
+        onPhotoPresence={(present) => { cameraPhotoPresentRef.current = present; setCameraPhotoPresent(present); }}
         onAvatarCue={cameraCue}
       />
+
+      {panel === 'dati' && (
+        <Suspense fallback={<section className="panel data-panel" aria-label="Dati e privacy"><p role="status">Carico Dati e privacy…</p></section>}>
+          <DataPanel
+            refreshKey={dataRefreshKey}
+            inventory={{
+              memories: memories.length,
+              memoryBytes: jsonBytes({ memories, settings: memorySettings }),
+              history: historyCount,
+              organizer: organizerItems.length,
+              organizerBytes: jsonBytes({ items: organizerItems, settings: organizerSettings }),
+              wellbeingBytes: jsonBytes(wellbeing),
+              routine: wellbeing.morning.length + wellbeing.evening.length,
+              mood: wellbeing.mood.length,
+              voiceBytes: jsonBytes(voiceSettings),
+              memoryBackend: memoryBackend === 'indexeddb' ? 'IndexedDB' : 'fallback locale',
+              organizerBackend: organizerBackend === 'indexeddb' ? 'IndexedDB' : 'fallback locale',
+              wellbeingBackend: wellbeing.backend === 'indexeddb' ? 'IndexedDB' : 'fallback locale',
+              notificationPermission,
+              cameraPhotoPresent,
+            }}
+            onExport={exportUnifiedBackup}
+            onPreviewImport={previewUnifiedBackup}
+            onApplyImport={applyUnifiedBackup}
+            onDelete={deleteDataCategory}
+          />
+        </Suspense>
+      )}
 
       <footer className="bottom-bar">
         <button
@@ -1663,6 +1868,14 @@ export default function App() {
           onClick={() => togglePanel('fotocamera')}
         >
           Fotocamera
+        </button>
+        <button
+          type="button"
+          className={panel === 'dati' ? 'on' : ''}
+          aria-pressed={panel === 'dati'}
+          onClick={() => togglePanel('dati')}
+        >
+          Dati
         </button>
       </footer>
     </main>
