@@ -2,9 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   analyzePixels,
   barcodeDetectorConstructor,
+  CAMERA_FACING_STORAGE_KEY,
+  cameraConstraints,
   cameraErrorMessage,
+  cameraFacingLabel,
   describeAnalysis,
   detectCodes,
+  normalizeCameraFacing,
+  type CameraFacing,
   type DetectedCode,
   type ImageAnalysis,
 } from './vision';
@@ -22,8 +27,25 @@ interface SessionPhoto {
 interface Props {
   active: boolean;
   deleteNonce: number;
+  /** Scelta chiesta da comando testo/voce: imposta la preferenza, non attiva. */
+  requestedFacing: CameraFacing | null;
+  requestedFacingNonce: number;
   onPhotoPresence: (present: boolean) => void;
   onAvatarCue: (cue: CameraAvatarCue, comic?: string) => void;
+}
+
+function loadFacingPreference(): CameraFacing {
+  try {
+    return normalizeCameraFacing(window.localStorage.getItem(CAMERA_FACING_STORAGE_KEY));
+  } catch {
+    return 'environment';
+  }
+}
+
+function saveFacingPreference(facing: CameraFacing) {
+  try {
+    window.localStorage.setItem(CAMERA_FACING_STORAGE_KEY, facing);
+  } catch { /* scelta valida per la sessione anche senza archivio */ }
 }
 
 type CropMode = 'nessuno' | 'quadrato' | '16:9';
@@ -40,7 +62,8 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 export default function CameraPanel({
-  active, deleteNonce, onPhotoPresence, onAvatarCue,
+  active, deleteNonce, requestedFacing, requestedFacingNonce,
+  onPhotoPresence, onAvatarCue,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -49,7 +72,10 @@ export default function CameraPanel({
   const photoRef = useRef<SessionPhoto | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [facing, setFacing] = useState<'environment' | 'user'>('environment');
+  // facing = scelta selezionata/ricordata; activeFacing = lente davvero aperta.
+  const [facing, setFacing] = useState<CameraFacing>(loadFacingPreference);
+  const [activeFacing, setActiveFacing] = useState<CameraFacing | null>(null);
+  const [fallbackFacing, setFallbackFacing] = useState<CameraFacing | null>(null);
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -78,6 +104,7 @@ export default function CameraPanel({
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraOn(false);
+    setActiveFacing(null);
     setStarting(false);
     setTorchOn(false);
     setTorchSupported(false);
@@ -132,6 +159,23 @@ export default function CameraPanel({
     stopCamera();
     if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
   }, [stopCamera]);
+
+  // Comando “fotocamera davanti/dietro”: aggiorna solo scelta e memoria locale.
+  // Se una lente è già aperta non la cambia da solo: serve un tocco nel pannello.
+  const requestedFacingSeen = useRef(requestedFacingNonce);
+  useEffect(() => {
+    if (requestedFacingNonce === requestedFacingSeen.current) return;
+    requestedFacingSeen.current = requestedFacingNonce;
+    if (!requestedFacing) return;
+    setFacing(requestedFacing);
+    saveFacingPreference(requestedFacing);
+    setFallbackFacing(null);
+    setStatus(streamRef.current
+      ? `Scelta salvata: fotocamera ${cameraFacingLabel(requestedFacing)}. `
+        + 'La lente aperta non cambia da sola: tocca la scelta nel pannello per applicarla.'
+      : `Scelta salvata: fotocamera ${cameraFacingLabel(requestedFacing)}. `
+        + 'È ancora spenta: tocca “Attiva fotocamera” quando vuoi.');
+  }, [requestedFacing, requestedFacingNonce]);
 
   const deleteNonceSeen = useRef(deleteNonce);
   useEffect(() => {
@@ -259,7 +303,7 @@ export default function CameraPanel({
     }, 80);
   }, [analyzeCanvas, onAvatarCue, onPhotoPresence]);
 
-  const startCamera = async (nextFacing = facing) => {
+  const startCamera = async (nextFacing: CameraFacing = facing, allowFallback = false) => {
     if (starting) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       setStatus('Questo browser non espone la fotocamera alla pagina. Puoi scegliere un’immagine locale.');
@@ -267,23 +311,39 @@ export default function CameraPanel({
       return;
     }
     stopCamera();
+    setFallbackFacing(null);
     setStarting(true);
-    setStatus('Chiedo il permesso fotocamera al browser…');
+    setStatus(`Chiedo il permesso per la fotocamera ${cameraFacingLabel(nextFacing)}…`);
     try {
       let stream: MediaStream;
+      let usedFallback = false;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: {
-            facingMode: { ideal: nextFacing },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
-          },
-        });
+        // Scelta esatta: il browser non deve aprire l'altra lente in silenzio.
+        stream = await navigator.mediaDevices.getUserMedia(cameraConstraints(nextFacing));
       } catch (error) {
-        if (error instanceof DOMException && error.name === 'OverconstrainedError') {
+        if (!(error instanceof DOMException) || error.name !== 'OverconstrainedError') throw error;
+        try {
+          // La risoluzione ideale potrebbe essere il vincolo impossibile:
+          // riprova con la stessa lente esatta, senza dimensioni richieste.
+          stream = await navigator.mediaDevices.getUserMedia(cameraConstraints(nextFacing, false));
+        } catch (retryError) {
+          if (!(retryError instanceof DOMException)
+            || retryError.name !== 'OverconstrainedError') throw retryError;
+          if (!allowFallback) {
+            // Nessun cambio silenzioso: Betty decide se usare la lente disponibile.
+            setFallbackFacing(nextFacing);
+            const other = nextFacing === 'user' ? 'dietro' : 'davanti';
+            setStatus(
+              `La fotocamera ${cameraFacingLabel(nextFacing)} non risulta disponibile `
+              + `su questo dispositivo/browser. Non ho aperto l'altra lente: `
+              + `scegli “${other}” oppure tocca “Usa fotocamera disponibile”.`,
+            );
+            onAvatarCue('calm', `Fotocamera ${cameraFacingLabel(nextFacing)} non disponibile. Scegli tu come continuare.`);
+            return;
+          }
+          usedFallback = true;
           stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
-        } else throw error;
+        }
       }
       streamRef.current = stream;
       const video = videoRef.current;
@@ -291,16 +351,36 @@ export default function CameraPanel({
       video.srcObject = stream;
       await video.play();
       const track = stream.getVideoTracks()[0];
+      const reported = track?.getSettings?.().facingMode;
+      const actualFacing: CameraFacing | null = reported === 'user' || reported === 'environment'
+        ? reported
+        : usedFallback ? null : nextFacing;
+      const effectiveFacing = actualFacing ?? nextFacing;
       const capabilities = track?.getCapabilities?.() as MediaTrackCapabilities & {
         torch?: boolean;
       } | undefined;
-      setTorchSupported(Boolean(capabilities?.torch));
+      // Torcia solo con lente dietro confermata e supporto dichiarato.
+      setTorchSupported(Boolean(capabilities?.torch) && actualFacing === 'environment');
       setTorchOn(false);
-      setFacing(nextFacing);
-      setMirrorPreview(nextFacing === 'user');
+      setFacing(effectiveFacing);
+      saveFacingPreference(effectiveFacing);
+      setActiveFacing(actualFacing);
+      // Specchio automatico solo nell'anteprima davanti; la foto resta normale.
+      setMirrorPreview(actualFacing === 'user');
       setCameraOn(true);
-      setStatus('Fotocamera attiva. Indicatore acceso: si spegne dopo lo scatto, chiudendo il pannello o dopo 2 minuti.');
-      onAvatarCue('look', 'Fotocamera attiva solo per l’anteprima. Tocca Scatta quando sei pronta.');
+      if (usedFallback) {
+        setStatus(actualFacing
+          ? `Fallback dichiarato: ho aperto la fotocamera ${cameraFacingLabel(actualFacing)} disponibile, `
+            + 'come hai confermato. Si spegne dopo lo scatto, chiudendo il pannello o dopo 2 minuti.'
+          : 'Fallback dichiarato: ho aperto la fotocamera disponibile, ma il browser '
+            + 'non dichiara se è davanti o dietro. Si spegne dopo lo scatto, chiudendo il pannello o dopo 2 minuti.');
+      } else {
+        setStatus(
+          `Fotocamera ${cameraFacingLabel(nextFacing)} attiva. Indicatore acceso: `
+          + 'si spegne dopo lo scatto, chiudendo il pannello o dopo 2 minuti.',
+        );
+      }
+      onAvatarCue('look', `Fotocamera ${cameraFacingLabel(effectiveFacing)} attiva solo per l’anteprima. Tocca Scatta quando sei pronta.`);
       autoStopRef.current = window.setTimeout(() => {
         stopCamera('Fotocamera spenta automaticamente dopo 2 minuti.');
         onAvatarCue('calm', 'Ho spento la fotocamera per privacy.');
@@ -315,6 +395,21 @@ export default function CameraPanel({
       onAvatarCue('calm', cameraErrorMessage(error));
     } finally {
       setStarting(false);
+    }
+  };
+
+  const chooseFacing = (nextFacing: CameraFacing) => {
+    setFacing(nextFacing);
+    saveFacingPreference(nextFacing);
+    setFallbackFacing(null);
+    if (cameraOn) {
+      // Durante l'anteprima il selettore cambia davvero lente e resta sincronizzato.
+      if (nextFacing !== activeFacing) void startCamera(nextFacing);
+    } else {
+      setStatus(
+        `Hai scelto la fotocamera ${cameraFacingLabel(nextFacing)}. È ancora spenta: `
+        + 'tocca “Attiva fotocamera” quando vuoi. La scelta è ricordata su questo dispositivo.',
+      );
     }
   };
 
@@ -336,10 +431,8 @@ export default function CameraPanel({
       setStatus('Canvas non disponibile: non riesco a scattare.');
       return;
     }
-    if (mirrorPreview) {
-      ctx.translate(canvas.width, 0);
-      ctx.scale(-1, 1);
-    }
+    // L'anteprima davanti può essere specchiata, la foto no: lo specchio
+    // della foto resta una scelta successiva con "Specchia foto".
     ctx.drawImage(video, sourceX, sourceY, sourceW, sourceH, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob(resolve, 'image/jpeg', 0.92);
@@ -372,7 +465,7 @@ export default function CameraPanel({
 
   const toggleTorch = async () => {
     const track = streamRef.current?.getVideoTracks()[0];
-    if (!track || !torchSupported) return;
+    if (!track || !torchSupported || activeFacing !== 'environment') return;
     try {
       const next = !torchOn;
       await track.applyConstraints({
@@ -490,11 +583,51 @@ export default function CameraPanel({
         />
       </div>
 
+      <div className="camera-facing" role="group" aria-label="Scegli fotocamera davanti o dietro">
+        <span>Quale fotocamera?</span>
+        <div className="camera-facing-options">
+          <button
+            type="button"
+            className={facing === 'user' ? 'on' : ''}
+            aria-pressed={facing === 'user'}
+            disabled={starting}
+            onClick={() => chooseFacing('user')}
+          >
+            Davanti
+          </button>
+          <button
+            type="button"
+            className={facing === 'environment' ? 'on' : ''}
+            aria-pressed={facing === 'environment'}
+            disabled={starting}
+            onClick={() => chooseFacing('environment')}
+          >
+            Dietro
+          </button>
+        </div>
+        <small>
+          {cameraOn
+            ? `Aperta ora: ${activeFacing ? cameraFacingLabel(activeFacing) : 'lente non dichiarata dal browser'}. Tocca l'altra per cambiare.`
+            : `Scelta ricordata: ${cameraFacingLabel(facing)}. La fotocamera resta spenta finché non la attivi.`}
+        </small>
+      </div>
+
       <div className="organizer-actions">
         {!cameraOn ? (
-          <button type="button" className="on" disabled={starting} onClick={() => void startCamera()}>
-            {starting ? 'Avvio…' : 'Attiva fotocamera'}
-          </button>
+          <>
+            <button type="button" className="on" disabled={starting} onClick={() => void startCamera()}>
+              {starting ? 'Avvio…' : `Attiva fotocamera ${cameraFacingLabel(facing)}`}
+            </button>
+            {fallbackFacing && (
+              <button
+                type="button"
+                disabled={starting}
+                onClick={() => void startCamera(fallbackFacing, true)}
+              >
+                Usa fotocamera disponibile
+              </button>
+            )}
+          </>
         ) : (
           <>
             <button type="button" className="on" onClick={() => void capture()}>Scatta foto</button>
@@ -532,15 +665,22 @@ export default function CameraPanel({
           <div className="organizer-actions">
             <button
               type="button"
-              onClick={() => void startCamera(facing === 'environment' ? 'user' : 'environment')}
+              disabled={starting}
+              onClick={() => chooseFacing(
+                (activeFacing ?? facing) === 'environment' ? 'user' : 'environment',
+              )}
             >
-              Cambia fotocamera
+              Cambia in {(activeFacing ?? facing) === 'environment' ? 'davanti' : 'dietro'}
             </button>
             <button type="button" aria-pressed={mirrorPreview} onClick={() => setMirrorPreview((v) => !v)}>
               Specchia anteprima
             </button>
             <button type="button" disabled={!torchSupported} aria-pressed={torchOn} onClick={() => void toggleTorch()}>
-              {torchSupported ? (torchOn ? 'Spegni torcia' : 'Accendi torcia') : 'Torcia non supportata'}
+              {torchSupported
+                ? (torchOn ? 'Spegni torcia' : 'Accendi torcia')
+                : activeFacing === 'environment'
+                  ? 'Torcia non supportata'
+                  : 'Torcia solo dietro'}
             </button>
             <button type="button" onClick={() => void scanCodes()}>Leggi QR/codici</button>
           </div>

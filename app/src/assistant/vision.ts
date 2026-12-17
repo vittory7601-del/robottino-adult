@@ -216,7 +216,37 @@ export function describeAnalysis(analysis: ImageAnalysis): string {
     + 'Non riconosco persone, volti o oggetti.';
 }
 
+export type CameraFacing = 'user' | 'environment';
+
+export const CAMERA_FACING_STORAGE_KEY = 'robottino-adult-camera-facing-v1';
+
+export function cameraFacingLabel(facing: CameraFacing): string {
+  return facing === 'user' ? 'davanti' : 'dietro';
+}
+
+export function normalizeCameraFacing(value: unknown): CameraFacing {
+  return value === 'user' ? 'user' : 'environment';
+}
+
+/** Vincoli esatti: la scelta davanti/dietro non deve cambiare in silenzio. */
+export function cameraConstraints(
+  facing: CameraFacing,
+  withResolution = true,
+): MediaStreamConstraints {
+  return {
+    audio: false,
+    video: withResolution
+      ? {
+        facingMode: { exact: facing },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      }
+      : { facingMode: { exact: facing } },
+  };
+}
+
 export type VisionCommand =
+  | { type: 'facing'; facing: CameraFacing }
   | { type: 'open' }
   | { type: 'capture-request' }
   | { type: 'analyze' }
@@ -251,6 +281,20 @@ export function parseVisionCommand(raw: string): VisionCommand | null {
     || text === 'analisi foto') return { type: 'analyze' };
   if (/^(scatta|fai|prendi) (una |la )?foto$/.test(text)
     || text === 'fotografami' || text === 'scatta') return { type: 'capture-request' };
+  // Scelta davanti/dietro: imposta solo la preferenza e apre il pannello.
+  // Non attiva mai la fotocamera (serve sempre il tocco sul pulsante).
+  const facingMatch = text.match(
+    /^(?:apri |mostra |usa |imposta |scegli |metti )?(?:la )?(?:fotocamera|camera) (davanti|dietro|frontale|posteriore|anteriore)$/,
+  ) || text.match(/^(?:fotocamera|camera) (davanti|dietro|frontale|posteriore|anteriore)$/);
+  if (facingMatch) {
+    const word = facingMatch[1];
+    return {
+      type: 'facing',
+      facing: word === 'davanti' || word === 'frontale' || word === 'anteriore'
+        ? 'user'
+        : 'environment',
+    };
+  }
   if (/^(apri )?(la )?(fotocamera|camera|visione)$/.test(text)
     || /^(mostra|apri) (la )?(fotocamera|camera|visione)$/.test(text)
     || text === 'foto' || text === 'immagine') return { type: 'open' };
