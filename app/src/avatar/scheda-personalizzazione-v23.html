@@ -84,6 +84,46 @@ input[type=range]{width:100%;height:32px}
 .galleryChoice.on{border-color:#fff;box-shadow:0 0 0 2px #10233f,0 0 0 4px #7ec8ff;background:#7ec8ff;color:#10233f}
 @media (min-width:700px){.galleryGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #roomControls{margin:4px 0 8px}
+/* Fumetto ed emozioni: overlay leggeri, fuori da volto e corpo */
+body.comic-on #app{top:104px}
+body.comic-on.comic-grande #app{top:128px}
+body.user-comic-on #app{bottom:154px}
+body.panel-open.user-comic-on #app{bottom:calc(78px + 32dvh)}
+.comicBubble{position:absolute;z-index:4;max-width:62%;padding:12px 15px;border:3px solid #1d4ed8;border-radius:22px;background:rgba(255,255,255,.96);color:#10233f;font-weight:700;line-height:1.25;box-shadow:0 8px 24px rgba(16,35,63,.28);opacity:0;visibility:hidden;transform:translateY(-8px) scale(.96);transition:opacity .32s ease,transform .32s ease,visibility .32s;pointer-events:none;overflow-wrap:anywhere}
+.comicBubble.show{opacity:1;visibility:visible;transform:translateY(0) scale(1)}
+.comicBubble::after{content:"";position:absolute;width:18px;height:18px;background:#fff;border-right:3px solid #1d4ed8;border-bottom:3px solid #1d4ed8;transform:rotate(45deg)}
+#robotBubble{top:calc(52px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-8px) scale(.96);text-align:center}
+#robotBubble.show{transform:translate(-50%,0) scale(1)}
+#robotBubble::after{left:50%;bottom:-12px;margin-left:-9px}
+body[data-comic-position="sinistra"] #robotBubble{left:12px;transform:translateY(-8px) scale(.96);text-align:left}
+body[data-comic-position="sinistra"] #robotBubble.show{transform:translateY(0) scale(1)}
+body[data-comic-position="sinistra"] #robotBubble::after{left:34px}
+body[data-comic-position="destra"] #robotBubble{left:auto;right:12px;transform:translateY(-8px) scale(.96);text-align:left}
+body[data-comic-position="destra"] #robotBubble.show{transform:translateY(0) scale(1)}
+body[data-comic-position="destra"] #robotBubble::after{left:auto;right:34px}
+.comicBubble.size-piccola{font-size:13px;padding:9px 12px;max-width:52%}
+.comicBubble.size-media{font-size:16px}
+.comicBubble.size-grande{font-size:20px;padding:15px 18px;max-width:76%}
+#robotBubble.speaking{animation:comicPulse 1.15s ease-in-out infinite}
+@keyframes comicPulse{0%,100%{box-shadow:0 8px 24px rgba(16,35,63,.28)}50%{box-shadow:0 8px 30px rgba(56,189,248,.62)}}
+#userBubble{left:12px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:40%;border-color:#0f766e;background:rgba(236,253,245,.96);transform:translateY(8px) scale(.96)}
+#userBubble.show{transform:translateY(0) scale(1)}
+#userBubble::after{left:28px;bottom:-12px;border-color:#0f766e;background:#ecfdf5}
+body.panel-open #userBubble{bottom:calc(96px + 32dvh + env(safe-area-inset-bottom));max-width:34%}
+#emotionSymbols{position:absolute;z-index:4;top:calc(118px + env(safe-area-inset-top));left:12px;display:flex;gap:3px;align-items:flex-start;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .3s ease,transform .3s ease,visibility .3s}
+#emotionSymbols.show{opacity:1;visibility:visible;transform:translateY(0)}
+body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
+#emotionSymbols span{display:inline-block;font-size:38px;font-weight:900;line-height:1;color:#fff;text-shadow:0 2px 0 #1d4ed8,0 5px 12px rgba(16,35,63,.45);animation:emotionFloat 1.6s ease-in-out infinite}
+#emotionSymbols span:nth-child(2){animation-delay:.18s;font-size:30px;margin-top:10px}
+#emotionSymbols span:nth-child(3){animation-delay:.36s;font-size:34px;margin-top:3px}
+#emotionSymbols .pink{color:#fda4af}#emotionSymbols .gold{color:#fde68a}#emotionSymbols .cyan{color:#a5f3fc}#emotionSymbols .blue{color:#bfdbfe}
+@keyframes emotionFloat{0%,100%{transform:translateY(0) rotate(-3deg) scale(1)}50%{transform:translateY(-9px) rotate(4deg) scale(1.12)}}
+.emotionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.emotionGrid button{padding:11px 8px;font-weight:650}
+@media (min-width:700px){body.comic-on #app{top:118px}.comicBubble{max-width:420px}.comicBubble.size-grande{max-width:520px}#userBubble{max-width:330px;bottom:104px}body.panel-open #userBubble{max-width:300px}#emotionSymbols{left:28px;top:132px}#emotionSymbols span{font-size:44px}}
+@media (orientation:landscape) and (max-height:540px){body.comic-on #app{top:82px}body.comic-on.comic-grande #app{top:96px}#robotBubble{top:42px}.comicBubble.size-grande{font-size:17px}#userBubble{bottom:76px}body.panel-open #userBubble{bottom:calc(76px + 30dvh)}#emotionSymbols{top:92px}}
+@media (prefers-reduced-motion:reduce){.comicBubble,#emotionSymbols{transition:none}#emotionSymbols span,#robotBubble.speaking{animation:none}}
+
 #roomControls .actions{margin-top:6px}
 #backgroundStatus{min-height:20px}
 #sheetLink{position:fixed;left:10px;top:calc(66px + env(safe-area-inset-top));z-index:6;padding:8px 12px;border-radius:999px;background:rgba(16,35,63,.72);color:#fff;text-decoration:none;font-size:13px;font-weight:600;backdrop-filter:blur(6px)}
@@ -103,6 +143,9 @@ input[type=range]{width:100%;height:32px}
 <div id="preview">
   <div id="backgroundLayer" aria-hidden="true"><div id="backgroundPreset" class="bg-azzurro"></div><div id="backgroundImage"></div></div>
   <div id="app"></div>
+  <div id="robotBubble" class="comicBubble size-media" role="status" aria-live="polite"></div>
+  <div id="userBubble" class="comicBubble size-media" role="status" aria-live="polite"></div>
+  <div id="emotionSymbols" aria-hidden="true"></div>
   <div id="previewName">Robottino</div>
   <div id="hint">Gira il personaggio con il dito</div>
   <div id="btns"></div>
@@ -423,6 +466,43 @@ input[type=range]{width:100%;height:32px}
     <p class="note">L’immagine resta solo su questo dispositivo: viene ridimensionata e salvata localmente, mai inviata a servizi esterni. Nelle configurazioni esportate viene salvato solo il riferimento allo sfondo personale, non l’immagine.</p>
     <p id="backgroundStatus" class="note" role="status"></p>
   </section>
+
+  <section class="panel" id="panel-fumetto">
+    <label class="checkRow"><input type="checkbox" id="comicEnabled"> Nuvoletta di Robottino</label>
+    <label class="field" for="robotComicText">Testo di prova di Robottino</label>
+    <textarea id="robotComicText" maxlength="140">Ciao! Sono Robottino, felice di vederti.</textarea>
+    <label class="field">Dimensione nuvoletta</label>
+    <div class="actions" id="comicSizeChoices">
+      <button type="button" data-comic-size="piccola">Piccola</button>
+      <button type="button" data-comic-size="media">Media</button>
+      <button type="button" data-comic-size="grande">Grande</button>
+    </div>
+    <label class="field">Posizione nuvoletta</label>
+    <div class="actions" id="comicPositionChoices">
+      <button type="button" data-comic-position="sinistra">Sinistra</button>
+      <button type="button" data-comic-position="alto">Alto</button>
+      <button type="button" data-comic-position="destra">Destra</button>
+    </div>
+    <label class="checkRow"><input type="checkbox" id="comicUserEnabled"> Nuvoletta utente</label>
+    <label class="field" for="userComicText">Testo di prova utente</label>
+    <textarea id="userComicText" maxlength="140">Ciao Robottino!</textarea>
+    <label class="field">Simbolo emozionale</label>
+    <div class="emotionGrid" id="emotionSymbolChoices">
+      <button type="button" data-emotion-symbol="nessuno">Nessuno</button>
+      <button type="button" data-emotion-symbol="felicita">Felicità ♥ ★</button>
+      <button type="button" data-emotion-symbol="curiosita">Curiosità ?</button>
+      <button type="button" data-emotion-symbol="sorpresa">Sorpresa !</button>
+      <button type="button" data-emotion-symbol="pensiero">Pensiero •••</button>
+      <button type="button" data-emotion-symbol="affetto">Affetto ♥♥</button>
+      <button type="button" data-emotion-symbol="sonno">Sonno Zzz</button>
+      <button type="button" data-emotion-symbol="ascolto">Ascolto )))</button>
+      <button type="button" data-emotion-symbol="comprensione">Comprensione ✓</button>
+      <button type="button" data-emotion-symbol="tristezza">Tristezza ☹</button>
+    </div>
+    <p class="note">I simboli sono scelti da te e collegati alle espressioni esistenti, senza casualità. La sincronizzazione con la voce non è ancora disponibile: chat e voce sono ancora segnaposto, quindi per ora le nuvolette mostrano il testo di prova.</p>
+    <p class="note">Dimensione, posizione, attivazione e simbolo fanno parte delle configurazioni. I testi delle nuvolette restano solo su questo dispositivo e non vengono inclusi in codice scelte, export JSON o scheda scaricata.</p>
+    <p id="comicStatus" class="note" role="status"></p>
+  </section>
   <section class="panel" id="panel-salva">
     <div class="actions">
       <button type="button" id="saveBtn">Salva</button>
@@ -459,7 +539,7 @@ input[type=range]{width:100%;height:32px}
       <button type="button" id="importVariantsBtn">Importa JSON</button>
     </div>
     <input type="file" id="importVariantsFile" accept=".json,application/json" hidden />
-    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata. Lo sfondo predefinito, l’ambiente della galleria, la stanza 3D con luce e arredo e il riferimento all’immagine personale fanno parte della configurazione; l’immagine personale resta sul dispositivo e non viene inclusa nel JSON.</p>
+    <p class="note">L’esportazione scarica tutte le configurazioni con nome. L’importazione aggiunge quelle del file senza cancellare o sovrascrivere quelle già presenti: se un nome esiste già, la copia importata viene rinominata. Lo sfondo predefinito, l’ambiente della galleria, la stanza 3D con luce e arredo, il riferimento all’immagine personale e le impostazioni fumetto/simbolo fanno parte della configurazione; immagine personale e testi delle nuvolette restano sul dispositivo e non vengono inclusi nel JSON.</p>
     <p id="variantStatus" class="note"></p>
     
   </section>
@@ -473,6 +553,7 @@ input[type=range]{width:100%;height:32px}
   <button type="button" data-panel="panel-accessori">Accessori</button>
   <button type="button" data-panel="panel-personalita">Personalità</button>
   <button type="button" data-panel="panel-sfondo">Sfondo</button>
+  <button type="button" data-panel="panel-fumetto">Fumetto</button>
   <button type="button" data-panel="panel-salva">Salva</button>
 </nav>
 </div>
@@ -1002,7 +1083,9 @@ input[type=range]{width:100%;height:32px}
       expression: 'felice',
       backgroundPreset: 'azzurro', backgroundMode: 'preset', backgroundFit: 'cover',
       backgroundGallery: 'salotto-moderno',
-      roomLight: 'giorno', roomVariant: 'azzurra'
+      roomLight: 'giorno', roomVariant: 'azzurra',
+      comicEnabled: false, comicSize: 'media', comicPosition: 'alto',
+      comicUserEnabled: false, emotionSymbol: 'nessuno'
     };
     var custom = JSON.parse(JSON.stringify(customDefaults));
     var storageKey = 'robottino-adult-personalizzazione-v1';
@@ -1464,6 +1547,154 @@ input[type=range]{width:100%;height:32px}
       });
     });
     loadPersonalBackground();
+
+    // ===== Fumetto ed emozioni (Fase 3.5) =====
+    // Le impostazioni stanno in custom/configurazioni; i testi sono locali
+    // in una chiave separata e non entrano in codice, export o scheda.
+    var COMIC_TEXT_KEY = 'robottino-adult-fumetto-testi-v1';
+    var COMIC_SELECTION_KEY = 'robottino-adult-fumetto-v1';
+    var comicTexts = {
+      robot: 'Ciao! Sono Robottino, felice di vederti.',
+      user: 'Ciao Robottino!'
+    };
+    try {
+      var savedComicTexts = JSON.parse(localStorage.getItem(COMIC_TEXT_KEY) || 'null');
+      if (savedComicTexts) {
+        if (typeof savedComicTexts.robot === 'string') comicTexts.robot = savedComicTexts.robot.slice(0, 140);
+        if (typeof savedComicTexts.user === 'string') comicTexts.user = savedComicTexts.user.slice(0, 140);
+      }
+    } catch (e) {}
+    function loadComicSelection(){
+      try {
+        var savedComic = JSON.parse(localStorage.getItem(COMIC_SELECTION_KEY) || 'null');
+        if (!savedComic) return;
+        if (typeof savedComic.comicEnabled === 'boolean') custom.comicEnabled = savedComic.comicEnabled;
+        if (typeof savedComic.comicUserEnabled === 'boolean') custom.comicUserEnabled = savedComic.comicUserEnabled;
+        if (['piccola','media','grande'].indexOf(savedComic.comicSize) >= 0) custom.comicSize = savedComic.comicSize;
+        if (['sinistra','alto','destra'].indexOf(savedComic.comicPosition) >= 0) custom.comicPosition = savedComic.comicPosition;
+        if (['nessuno','felicita','curiosita','sorpresa','pensiero','affetto','sonno','ascolto','comprensione','tristezza'].indexOf(savedComic.emotionSymbol) >= 0) custom.emotionSymbol = savedComic.emotionSymbol;
+      } catch (e) {}
+    }
+    loadComicSelection();
+    var emotionSymbolItems = {
+      nessuno: [], felicita: [['♥','pink'],['★','gold'],['♥','pink']],
+      curiosita: [['?','cyan'],['?','gold']],
+      sorpresa: [['!','gold'],['!','pink'],['!','cyan']],
+      pensiero: [['•','blue'],['•','cyan'],['•','blue']],
+      affetto: [['♥','pink'],['♥','pink'],['♥','pink']],
+      sonno: [['Z','blue'],['z','cyan'],['z','blue']],
+      ascolto: [[')','cyan'],[')','blue'],[')','cyan']],
+      comprensione: [['✓','cyan'],['★','gold']],
+      tristezza: [['☹','blue'],['•','cyan']]
+    };
+    var emotionExpressionMap = {
+      felicita: 'felice', curiosita: 'ascolta', sorpresa: 'sorpreso',
+      pensiero: 'calmo', affetto: 'felice', sonno: 'calmo',
+      ascolto: 'ascolta', comprensione: 'felice', tristezza: 'triste'
+    };
+    function comicStatus(msg){
+      var el = document.getElementById('comicStatus');
+      if (el) el.textContent = msg || '';
+    }
+    function normalizeComic(){
+      if (custom.comicSize !== 'piccola' && custom.comicSize !== 'grande') custom.comicSize = 'media';
+      if (custom.comicPosition !== 'sinistra' && custom.comicPosition !== 'destra') custom.comicPosition = 'alto';
+      if (!Object.prototype.hasOwnProperty.call(emotionSymbolItems, custom.emotionSymbol)) custom.emotionSymbol = 'nessuno';
+      custom.comicEnabled = !!custom.comicEnabled;
+      custom.comicUserEnabled = !!custom.comicUserEnabled;
+    }
+    function persistComicTexts(){
+      try { localStorage.setItem(COMIC_TEXT_KEY, JSON.stringify(comicTexts)); } catch (e) {}
+    }
+    function applyComic(){
+      normalizeComic();
+      document.body.classList.toggle('comic-on', custom.comicEnabled);
+      document.body.classList.toggle('comic-grande', custom.comicEnabled && custom.comicSize === 'grande');
+      document.body.classList.toggle('user-comic-on', custom.comicUserEnabled);
+      try { localStorage.setItem(COMIC_SELECTION_KEY, JSON.stringify({ comicEnabled: custom.comicEnabled, comicUserEnabled: custom.comicUserEnabled, comicSize: custom.comicSize, comicPosition: custom.comicPosition, emotionSymbol: custom.emotionSymbol })); } catch (e) {}
+      document.body.dataset.comicPosition = custom.comicPosition;
+      var robotBubble = document.getElementById('robotBubble');
+      var userBubble = document.getElementById('userBubble');
+      if (robotBubble) {
+        robotBubble.textContent = comicTexts.robot;
+        robotBubble.className = 'comicBubble size-' + custom.comicSize +
+          (custom.comicEnabled && comicTexts.robot.trim() ? ' show' : '') +
+          (custom.expression === 'parla' ? ' speaking' : '');
+      }
+      if (userBubble) {
+        userBubble.textContent = comicTexts.user;
+        userBubble.className = 'comicBubble size-' + custom.comicSize +
+          (custom.comicUserEnabled && comicTexts.user.trim() ? ' show' : '');
+      }
+      var symbols = document.getElementById('emotionSymbols');
+      if (symbols) {
+        symbols.innerHTML = '';
+        (emotionSymbolItems[custom.emotionSymbol] || []).forEach(function(item){
+          var span = document.createElement('span');
+          span.textContent = item[0]; span.className = item[1];
+          symbols.appendChild(span);
+        });
+        symbols.classList.toggle('show', custom.emotionSymbol !== 'nessuno');
+      }
+      var enabled = document.getElementById('comicEnabled');
+      var userEnabled = document.getElementById('comicUserEnabled');
+      var robotText = document.getElementById('robotComicText');
+      var userText = document.getElementById('userComicText');
+      if (enabled) enabled.checked = custom.comicEnabled;
+      if (userEnabled) userEnabled.checked = custom.comicUserEnabled;
+      if (robotText && robotText.value !== comicTexts.robot) robotText.value = comicTexts.robot;
+      if (userText && userText.value !== comicTexts.user) userText.value = comicTexts.user;
+      document.querySelectorAll('#comicSizeChoices button').forEach(function(b){
+        var on = b.dataset.comicSize === custom.comicSize;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('#comicPositionChoices button').forEach(function(b){
+        var on = b.dataset.comicPosition === custom.comicPosition;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('#emotionSymbolChoices button').forEach(function(b){
+        var on = b.dataset.emotionSymbol === custom.emotionSymbol;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (typeof fitToScreen === 'function') setTimeout(fitToScreen, 380);
+    }
+    document.getElementById('comicEnabled').addEventListener('change', function(e){
+      custom.comicEnabled = !!e.target.checked; applyComic(); saveNow(false);
+      comicStatus(custom.comicEnabled ? '✓ Nuvoletta di Robottino attiva.' : 'Nuvoletta di Robottino disattivata.');
+    });
+    document.getElementById('comicUserEnabled').addEventListener('change', function(e){
+      custom.comicUserEnabled = !!e.target.checked; applyComic(); saveNow(false);
+      comicStatus(custom.comicUserEnabled ? '✓ Nuvoletta utente attiva.' : 'Nuvoletta utente disattivata.');
+    });
+    document.getElementById('robotComicText').addEventListener('input', function(e){
+      comicTexts.robot = e.target.value.slice(0, 140); persistComicTexts(); applyComic();
+    });
+    document.getElementById('userComicText').addEventListener('input', function(e){
+      comicTexts.user = e.target.value.slice(0, 140); persistComicTexts(); applyComic();
+    });
+    document.querySelectorAll('#comicSizeChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.comicSize = b.dataset.comicSize; applyComic(); saveNow(false);
+        comicStatus('✓ Dimensione nuvoletta: ' + b.textContent.trim() + '.');
+      });
+    });
+    document.querySelectorAll('#comicPositionChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.comicPosition = b.dataset.comicPosition; applyComic(); saveNow(false);
+        comicStatus('✓ Posizione nuvoletta: ' + b.textContent.trim() + '.');
+      });
+    });
+    document.querySelectorAll('#emotionSymbolChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.emotionSymbol = b.dataset.emotionSymbol;
+        var expr = emotionExpressionMap[custom.emotionSymbol];
+        if (expr && typeof applyExpression === 'function') applyExpression(expr);
+        applyComic(); saveNow(false);
+        comicStatus(custom.emotionSymbol === 'nessuno'
+          ? 'Simbolo emozionale disattivato.'
+          : '✓ Simbolo emozionale: ' + b.textContent.trim() + '.');
+      });
+    });
 
     // Accessori semplici in stile peluche, agganciati alla testa.
     function accessoryMaterial(hex){
@@ -1947,6 +2178,7 @@ input[type=range]{width:100%;height:32px}
       applyExpression(custom.expression || 'felice');
       backgroundSelectionReady = true;
       applyBackground();
+      applyComic();
     }
     function applyMaskType(){
       if (custom.maskType === 'umana') custom.maskType = 'dolce'; // migrazione v10 -> v11
@@ -2041,7 +2273,15 @@ input[type=range]{width:100%;height:32px}
       }
     }
     document.querySelectorAll('#expressionBtns button').forEach(function(b){
-      b.addEventListener('click', function(){ applyExpression(b.dataset.expression); });
+      b.addEventListener('click', function(){
+        applyExpression(b.dataset.expression);
+        var linkedSymbol = {
+          felice: 'felicita', calmo: 'pensiero', sorpreso: 'sorpresa',
+          triste: 'tristezza', ascolta: 'ascolto'
+        }[b.dataset.expression];
+        if (linkedSymbol) custom.emotionSymbol = linkedSymbol;
+        applyComic();
+      });
     });
 
     document.getElementById('saveBtn').addEventListener('click', function(){ saveNow(true); });
@@ -2226,7 +2466,10 @@ input[type=range]{width:100%;height:32px}
           backgroundGallery: backgroundGalleryIds,
           backgroundFit: ['cover', 'contain'],
           roomLight: ['giorno', 'notte'],
-          roomVariant: ['azzurra', 'rosa']
+          roomVariant: ['azzurra', 'rosa'],
+          comicSize: ['piccola', 'media', 'grande'],
+          comicPosition: ['sinistra', 'alto', 'destra'],
+          emotionSymbol: ['nessuno', 'felicita', 'curiosita', 'sorpresa', 'pensiero', 'affetto', 'sonno', 'ascolto', 'comprensione', 'tristezza']
         };
         var colorKeys = ['bodyColor', 'maskColor', 'borderColor', 'eyeColor', 'bowColor',
           'capColor', 'glassesColor', 'starColor', 'heartColor', 'headphonesColor',
@@ -2237,7 +2480,7 @@ input[type=range]{width:100%;height:32px}
           legWidth: [0.80, 1.20], footSize: [0.80, 1.25]
         };
         var booleanKeys = ['bow', 'cap', 'glasses', 'star', 'heart', 'headphones',
-          'scarf', 'roundEyes', 'maskFace'];
+          'scarf', 'roundEyes', 'maskFace', 'comicEnabled', 'comicUserEnabled'];
         for (var i = 0; i < keys.length; i++) {
           var key = keys[i], value = dati[key];
           if (!Object.prototype.hasOwnProperty.call(customDefaults, key)) return null;
@@ -2471,6 +2714,7 @@ input[type=range]{width:100%;height:32px}
         'Occhi: ' + (custom.roundEyes ? 'tondi' : 'felici'),
         'Maschera: ' + (custom.maskType === 'dolce' ? 'dolce (faccina cartone, occhi stellati ' + (custom.irisColor || '#2563eb') + ', capelli ' + (custom.hairColor || '#241a16') + ', bocca ' + (custom.mouthType || 'sorrisetto') + ')' : custom.maskType === 'viso' ? 'con viso (sopracciglia, naso, bocca)' : 'classica'),
         'Espressione: ' + (custom.expression || 'felice'),
+        'Fumetto: ' + (custom.comicEnabled ? 'Robottino attivo' : 'Robottino disattivo') + ', dimensione ' + custom.comicSize + ', posizione ' + custom.comicPosition + ', utente ' + (custom.comicUserEnabled ? 'attivo' : 'disattivo') + ', simbolo ' + custom.emotionSymbol + ' (testi esclusi)',
         'Sfondo: ' + (custom.backgroundMode === 'galleria' ? 'galleria — ' + backgroundGalleryName(custom.backgroundGallery) : custom.backgroundMode === 'stanza' ? 'stanza 3D ' + custom.roomVariant + ', luce ' + custom.roomLight : custom.backgroundMode === 'personale' ? 'immagine personale sul dispositivo (' + (custom.backgroundFit === 'contain' ? 'intera' : 'cover') + ')' : custom.backgroundPreset),
         'Grandezza testa: ' + Math.round(custom.headScale * 100) + '%',
         'Grandezza corpo: ' + Math.round(custom.bodyScale * 100) + '%',
@@ -2516,6 +2760,7 @@ input[type=range]{width:100%;height:32px}
         setStatus('Ho ricaricato le tue scelte salvate.');
       }
     } catch (e) {}
+    loadComicSelection();
     applyAllToUI();
     rememberColorsEnabled = true;
     saveNow(false);
