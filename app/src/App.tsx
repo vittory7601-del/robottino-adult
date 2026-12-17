@@ -670,6 +670,7 @@ export default function App() {
         <button
           type="button"
           className={sheetUi === 'animazioni' ? 'on' : ''}
+          aria-pressed={sheetUi === 'animazioni'}
           onClick={() => toggleSheet('animazioni')}
         >
           Animazioni
@@ -677,6 +678,7 @@ export default function App() {
         <button
           type="button"
           className={sheetUi === 'personalizzazione' ? 'on' : ''}
+          aria-pressed={sheetUi === 'personalizzazione'}
           onClick={() => toggleSheet('personalizzazione')}
         >
           Personalizza
@@ -684,6 +686,7 @@ export default function App() {
         <button
           type="button"
           className={panel === 'movimenti' ? 'on' : ''}
+          aria-pressed={panel === 'movimenti'}
           onClick={() => togglePanel('movimenti')}
         >
           Movimenti
@@ -691,6 +694,7 @@ export default function App() {
         <button
           type="button"
           className={panel === 'chat' ? 'on' : ''}
+          aria-pressed={panel === 'chat'}
           onClick={() => togglePanel('chat')}
         >
           Chat
