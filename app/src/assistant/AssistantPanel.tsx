@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { ChatMessage } from './types';
 import type { VoiceLike, VoiceSettings } from './speech';
+import MemoryPanel, { type PendingProposal } from './MemoryPanel';
+import type { MemoryRecord, MemorySettings } from './memory';
 
 const QUICK = ['Saluta', 'Balla', 'Spiaggia', 'Stanza', 'Fumetto', 'Aiuto'];
 
@@ -20,6 +22,19 @@ interface Props {
   voiceStatus: string;
   onToggleListening: () => void;
   onStopVoice: () => void;
+  memories: MemoryRecord[];
+  memorySettings: MemorySettings;
+  memoryBackend: 'indexeddb' | 'localstorage';
+  pendingProposal: PendingProposal | null;
+  onConfirmProposal: () => void;
+  onCancelProposal: () => void;
+  onToggleHistory: (enabled: boolean) => void;
+  onEditMemory: (id: string, text: string) => string | null;
+  onDeleteMemory: (id: string) => void;
+  onClearHistory: () => void;
+  onClearAllMemory: () => void;
+  onExportMemory: () => void;
+  onImportMemory: (file: File) => Promise<string>;
 }
 
 export default function AssistantPanel({
@@ -38,6 +53,9 @@ export default function AssistantPanel({
   voiceStatus,
   onToggleListening,
   onStopVoice,
+  memories, memorySettings, memoryBackend, pendingProposal,
+  onConfirmProposal, onCancelProposal, onToggleHistory, onEditMemory,
+  onDeleteMemory, onClearHistory, onClearAllMemory, onExportMemory, onImportMemory,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -130,6 +148,22 @@ export default function AssistantPanel({
         è garantito offline; l’app non salva l’audio.
       </p>
 
+      <MemoryPanel
+        memories={memories}
+        settings={memorySettings}
+        backend={memoryBackend}
+        pendingProposal={pendingProposal}
+        onConfirmProposal={onConfirmProposal}
+        onCancelProposal={onCancelProposal}
+        onToggleHistory={onToggleHistory}
+        onEditMemory={onEditMemory}
+        onDeleteMemory={onDeleteMemory}
+        onClearHistory={onClearHistory}
+        onClearAll={onClearAllMemory}
+        onExport={onExportMemory}
+        onImport={onImportMemory}
+      />
+
       <div className="chat-quick" aria-label="Comandi rapidi">
         {QUICK.map((label) => (
           <button key={label} type="button" disabled={thinking}
@@ -140,7 +174,7 @@ export default function AssistantPanel({
       </div>
       <div className="chat-messages" ref={listRef} aria-live="polite">
         {messages.length === 0 && (
-          <p className="chat-empty">Ciao! Scrivimi, tocca un comando o premi “Parla”. La conversazione resta solo in questa sessione.</p>
+          <p className="chat-empty">Ciao! Scrivimi, tocca un comando o premi “Parla”. La cronologia si salva solo se la attivi in Memoria.</p>
         )}
         {messages.map((message) => (
           <div key={message.id} className={`chat-bubble ${message.role}`}>
