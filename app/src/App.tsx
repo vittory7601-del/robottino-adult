@@ -30,16 +30,28 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
 ];
 
 type Panel = 'chat' | 'movimenti' | null;
+type SheetUi = AvatarView | null;
 
 export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
   const [view, setView] = useState<AvatarView>('animazioni');
   const [panel, setPanel] = useState<Panel>(null);
+  const [sheetUi, setSheetUi] = useState<SheetUi>(null);
   const [chatText, setChatText] = useState('');
   const [messages, setMessages] = useState<string[]>([]);
 
-  const togglePanel = (next: Exclude<Panel, null>) =>
+  const togglePanel = (next: Exclude<Panel, null>) => {
+    setSheetUi(null);
     setPanel((current) => (current === next ? null : next));
+  };
+
+  // Fase 1 default: ONLY Robottino, large and centred. Sheet tabs appear
+  // only when Betty taps Animazioni/Personalizza; tapping again hides them.
+  const toggleSheet = (next: AvatarView) => {
+    setPanel(null);
+    setView(next);
+    setSheetUi((current) => (current === next ? null : next));
+  };
 
   const sendChat = () => {
     const text = chatText.trim();
@@ -58,7 +70,12 @@ export default function App() {
           When a panel opens, this area shrinks (character rises and gets
           slightly smaller) instead of the panel covering the character. */}
       <section className="avatar-stage" aria-label="Robottino">
-        <AvatarFrame ref={avatarRef} view={view} onViewChange={setView} />
+        <AvatarFrame
+          ref={avatarRef}
+          view={view}
+          onViewChange={setView}
+          showSheetControls={sheetUi !== null}
+        />
       </section>
 
 
@@ -116,17 +133,17 @@ export default function App() {
       <footer className="bottom-bar">
         <button
           type="button"
-          className={view === 'animazioni' ? 'on' : ''}
-          onClick={() => setView('animazioni')}
+          className={sheetUi === 'animazioni' ? 'on' : ''}
+          onClick={() => toggleSheet('animazioni')}
         >
-          🎬 Animazioni
+          Animazioni
         </button>
         <button
           type="button"
-          className={view === 'personalizzazione' ? 'on' : ''}
-          onClick={() => setView('personalizzazione')}
+          className={sheetUi === 'personalizzazione' ? 'on' : ''}
+          onClick={() => toggleSheet('personalizzazione')}
         >
-          🎨 Personalizza
+          Personalizza
         </button>
         <button
           type="button"

@@ -53,13 +53,15 @@ body {
   margin-bottom: 8px;
 }
 
+/* Discreet minimal controls: small, translucent, own row below the stage
+   so they never cover the character. */
 .bottom-bar {
   display: flex;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  background: rgba(10, 25, 60, 0.85);
+  justify-content: center;
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(10, 25, 60, 0.35);
+  backdrop-filter: blur(8px);
 }
 
 button {
@@ -99,4 +101,13 @@ button.on { background: #fff; color: #1447c8; font-weight: 600; }
   .chat-input-row input { padding: 6px 12px; }
 }
 
-.bottom-bar button { flex: 1 0 auto; padding: 9px 10px; white-space: nowrap; }
+.bottom-bar button {
+  flex: 0 1 auto;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.30);
+  opacity: 0.92;
+}
+.bottom-bar button.on { background: rgba(255,255,255,0.92); opacity: 1; }
