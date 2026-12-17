@@ -456,6 +456,14 @@ select:focus-visible {
 .camera-preview{transition:transform .18s ease}
 .camera-empty{display:grid;gap:5px;text-align:center;padding:28px 16px;opacity:.92}
 .camera-empty span{font-size:.86rem;opacity:.86}
+.camera-facing{
+  display:grid;gap:6px;padding:10px;border:1px solid rgba(255,255,255,.25);
+  border-radius:14px;background:rgba(255,255,255,.07)
+}
+.camera-facing>span{font-weight:700}
+.camera-facing small{opacity:.88;line-height:1.35}
+.camera-facing-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.camera-facing-options button{min-height:48px;font-size:1rem;font-weight:700}
 .camera-controls,.camera-tools,.camera-analysis,.camera-codes{
   display:grid;gap:8px;padding:10px;border:1px solid rgba(255,255,255,.25);
   border-radius:14px;background:rgba(255,255,255,.07)

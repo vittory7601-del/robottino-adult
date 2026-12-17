@@ -43,7 +43,9 @@ import {
 } from './assistant/backup';
 import type { DataCategory } from './assistant/DataPanel';
 const DataPanel = lazy(() => import('./assistant/DataPanel'));
-import { parseVisionCommand } from './assistant/vision';
+import {
+  cameraFacingLabel, parseVisionCommand, type CameraFacing,
+} from './assistant/vision';
 import {
   JOKES7, MOVEMENT_REMINDER_TEXT, MYSTERY_WORDS, QUIZ, STORIES7, TONE_LABELS,
   WATER_REMINDER_TEXT, WellbeingStore, addMood, buildWellbeingExport,
@@ -114,6 +116,8 @@ export default function App() {
   const [game, setGame] = useState<ActiveGame>(null);
   const [gameMessage, setGameMessage] = useState('');
   const [cameraDeleteNonce, setCameraDeleteNonce] = useState(0);
+  const [cameraRequestedFacing, setCameraRequestedFacing] = useState<CameraFacing | null>(null);
+  const [cameraRequestedFacingNonce, setCameraRequestedFacingNonce] = useState(0);
   const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
   const [historyCount, setHistoryCount] = useState(0);
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
@@ -972,7 +976,15 @@ export default function App() {
           expression,
           needsPersonalisation: true,
         });
-        if (visionCommand.type === 'delete') {
+        if (visionCommand.type === 'facing') {
+          setCameraRequestedFacing(visionCommand.facing);
+          setCameraRequestedFacingNonce((value) => value + 1);
+          memoryResult = visionReply(
+            `Scelta salvata: fotocamera ${cameraFacingLabel(visionCommand.facing)}. `
+            + 'Non l’ho accesa: tocca tu “Attiva fotocamera” nel pannello.',
+            'calmo',
+          );
+        } else if (visionCommand.type === 'delete') {
           if (cameraPhotoPresentRef.current) {
             setCameraDeleteNonce((value) => value + 1);
             memoryResult = visionReply('Foto cancellata dalla memoria della sessione. Non era salvata né caricata.', 'calmo');
@@ -1780,6 +1792,8 @@ export default function App() {
       <CameraPanel
         active={panel === 'fotocamera'}
         deleteNonce={cameraDeleteNonce}
+        requestedFacing={cameraRequestedFacing}
+        requestedFacingNonce={cameraRequestedFacingNonce}
         onPhotoPresence={(present) => { cameraPhotoPresentRef.current = present; setCameraPhotoPresent(present); }}
         onAvatarCue={cameraCue}
       />
