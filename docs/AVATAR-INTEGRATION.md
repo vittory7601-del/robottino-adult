@@ -31,9 +31,21 @@ nel canvas responsivo della scheda. Chat e pannelli non possono coprirlo.
 
 - La chat è un segnaposto di Fase 1: reagisce con espressioni, non risponde
   ancora da assistente.
-- Da provare sul telefono di Betty: apertura pannelli, tastiera aperta,
-  rotazione schermo, salvataggio personalizzazioni, tempi di caricamento
+- Da provare sul telefono di Betty: apertura pannelli, rotazione schermo,
+  salvataggio personalizzazioni, tempi di caricamento
   (ogni scheda pesa circa 740 KB con la libreria 3D incorporata; ne viene
   caricata una alla volta).
+- **Tastiera reale non ancora provata sul telefono**: il controllo fatto
+  finora è simulato con un'altezza ridotta dello schermo. La tastiera vera
+  va provata sul dispositivo di Betty prima di dichiarare il test superato.
+- **Persistenza `localStorage`**: le personalizzazioni restano nel browser
+  del dispositivo, ma possono sparire se vengono cancellati i dati del
+  sito/browser o si cambia browser/dispositivo. Il codice delle scelte
+  nella scheda Personalizzazione permette di ripristinarle.
+- Titolo scheda: i pulsanti Animazioni/Personalizzazione stanno in una
+  riga propria sotto l'area avatar (correzione pubblicata in `a598b06`),
+  non più sovrapposti a titolo e sottotitolo.
+- Schermo orizzontale: barre e pannelli si compattano per lasciare più
+  altezza al personaggio; conferma visiva sul telefono ancora da fare.
 - Se in futuro l'avatar verrà convertito in componente React nativo, le
   schede restano il riferimento visivo approvato da Betty.
