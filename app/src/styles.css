@@ -1,0 +1,126 @@
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #3264bd;
+  color: #fff;
+  overflow: hidden;
+}
+
+/* Layout rule (Fase 1): Robottino stays large in the foreground. The stage
+   keeps the full height above the bottom bar; in portrait the discreet
+   panel sits in the empty lower area and the character rises at the same
+   size (AvatarFrame bridge), instead of the stage shrinking. */
+.app {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.avatar-stage {
+  position: relative;
+  min-height: 0;
+  transition: height 0.35s ease;
+}
+
+.avatar-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+
+.panel {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(52px + env(safe-area-inset-bottom));
+  z-index: 5;
+  max-height: 24dvh;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(10, 25, 60, 0.62);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.panel-row {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding-bottom: 2px;
+}
+.panel-row::-webkit-scrollbar { display: none; }
+.panel-row button { flex: 0 0 auto; padding: 7px 12px; font-size: 0.92rem; }
+.panel-row:last-child { margin-bottom: 0; }
+
+/* Discreet minimal controls: small, translucent, own row below the stage
+   so they never cover the character. */
+.bottom-bar {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(10, 25, 60, 0.35);
+  backdrop-filter: blur(8px);
+}
+
+button {
+  font: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border-radius: 999px;
+  padding: 9px 16px;
+  cursor: pointer;
+}
+
+button.on { background: #fff; color: #1447c8; font-weight: 600; }
+
+.chat-messages { min-height: 48px; }
+.chat-messages p { margin: 4px 0; }
+.chat-empty { opacity: 0.75; }
+
+.chat-input-row { display: flex; gap: 8px; }
+.chat-input-row input {
+  flex: 1;
+  font: inherit;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  padding: 9px 16px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #10204a;
+}
+
+/* Landscape phones: height is scarce, so bars/panels compact to give the
+   avatar stage (and character) as much height as possible. View-switch
+   stays in its own grid row, never overlaying the sheet title. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .bottom-bar { padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); gap: 6px; }
+  .panel { max-height: 32dvh; padding: 6px 8px; bottom: calc(48px + env(safe-area-inset-bottom)); }
+  button { padding: 6px 12px; font-size: 0.92rem; }
+  .chat-input-row input { padding: 6px 12px; }
+}
+
+.bottom-bar button {
+  flex: 0 1 auto;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.30);
+  opacity: 0.92;
+}
+.bottom-bar button.on { background: rgba(255,255,255,0.92); opacity: 1; }
