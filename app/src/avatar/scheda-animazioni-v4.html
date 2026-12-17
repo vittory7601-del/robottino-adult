@@ -1423,6 +1423,8 @@ input[type=range]{width:100%;height:32px}
         // il gomito resta fuori dalla sagoma, l'avambraccio e'
         // visibile in diagonale e la mano resta dentro l'inquadratura,
         // davanti e sotto l'angolo della testa, senza toccarla.
+        // La rotazione del palmo porta il pollice sul lato interno
+        // della mano sollevata, con il palmo rivolto verso chi guarda.
         // L'oscillazione e' piccola e continua; il ritorno ripercorre
         // gli stessi tempi al contrario, senza scatti.
         var t = phase % 3.4;
@@ -1435,15 +1437,17 @@ input[type=range]{width:100%;height:32px}
         var waveAmp = segment(t, 0.85, 1.10) *
           (1 - segment(t, 2.15, 2.40));
         var waveSwing = Math.sin((t - 0.90) * 7.0) * waveAmp;
+        var palmTurn = segment(t, 0.45, 1.05) *
+          (1 - segment(t, 2.25, 2.85));
         p.rightArmX = mix(mix(mix(p.rightArmX, -0.35, prep),
           0.15, lift), 0.65, settle);
         p.rightArmY = mix(mix(mix(0, -0.85, prep),
-          -1.05, lift), -0.74, settle);
+          -1.05, lift), -1.45, settle);
         p.rightArmZ = mix(mix(mix(p.rightArmZ, 0.35, prep),
           1.35, lift), 2.34, settle) + 0.05 * waveSwing;
         p.rightElbowX = mix(mix(mix(p.rightElbowX, -0.70, prep),
-          -0.40, lift), -0.09, settle) - 0.06 * waveSwing;
-        p.rightElbowY = -0.31 * settle;
+          -0.40, lift), -0.25, settle) - 0.06 * waveSwing;
+        p.rightElbowY = 1.45 * palmTurn;
         p.rightElbowZ = mix(mix(mix(0, 0.90, prep),
           1.00, lift), 0.91, settle) + 0.14 * waveSwing;
         p.leftArmZ = mix(p.leftArmZ, -0.16, settle);
