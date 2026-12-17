@@ -18,6 +18,12 @@ import {
   type VoiceSettings,
 } from './assistant/speech';
 import type { AssistantAction, ChatMessage } from './assistant/types';
+import {
+  MAX_MEMORIES, MemoryStore, buildExport, describeMemories, normalizeMemoryText,
+  parseImport, parseMemoryCommand, sensitiveReason, validateMemoryText,
+  type MemoryRecord, type MemorySettings,
+} from './assistant/memory';
+import type { PendingProposal } from './assistant/MemoryPanel';
 
 const MOTION_BUTTONS: { motion: Motion; label: string }[] = [
   { motion: 'idle', label: 'Fermo' },
@@ -58,6 +64,10 @@ export default function App() {
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('Voce spenta. Accendila se vuoi ascoltare le risposte.');
+  const [memories, setMemories] = useState<MemoryRecord[]>([]);
+  const [memorySettings, setMemorySettings] = useState<MemorySettings>({ historyEnabled: false });
+  const [memoryBackend, setMemoryBackend] = useState<'indexeddb' | 'localstorage'>('localstorage');
+  const [pendingProposal, setPendingProposal] = useState<PendingProposal | null>(null);
   const messageId = useRef(0);
   const timers = useRef<number[]>([]);
   const voiceSettingsRef = useRef(voiceSettings);
@@ -66,6 +76,13 @@ export default function App() {
   const finalExpressionRef = useRef<Expression>('felice');
   const recognitionOutcomeRef = useRef<'none' | 'final' | 'error' | 'cancelled'>('none');
   const sendChatRef = useRef<(text: string, fromVoice?: boolean) => void>(() => undefined);
+  const memoryStoreRef = useRef<MemoryStore | null>(null);
+  if (!memoryStoreRef.current) memoryStoreRef.current = new MemoryStore();
+  const memoriesRef = useRef<MemoryRecord[]>([]);
+  const memorySettingsRef = useRef<MemorySettings>({ historyEnabled: false });
+  const pendingProposalRef = useRef<PendingProposal | null>(null);
+  const pendingConfirmRef = useRef<{ label: string; run: () => Promise<string> } | null>(null);
+  const storedMessagesRef = useRef<ChatMessage[]>([]);
 
   const speechRef = useRef<SpeechController | null>(null);
   if (!speechRef.current) {
@@ -133,6 +150,19 @@ export default function App() {
   }
 
   useEffect(() => {
+    // Fase 4.3: load controllable local memory (separate IndexedDB).
+    memoryStoreRef.current?.load().then((state) => {
+      memoriesRef.current = state.memories;
+      setMemories(state.memories);
+      memorySettingsRef.current = state.settings;
+      setMemorySettings(state.settings);
+      setMemoryBackend(state.backend);
+      storedMessagesRef.current = state.messages;
+      messageId.current = Math.max(messageId.current, ...state.messages.map((m) => m.id), 0);
+      if (state.settings.historyEnabled && state.messages.length) {
+        setMessages((prev) => (prev.length ? prev : state.messages));
+      }
+    }).catch(() => undefined);
     const speech = speechRef.current;
     setVoices(speech?.voices() ?? []);
     if (!speech?.supported) {
@@ -237,6 +267,59 @@ export default function App() {
     else if (listeningRef.current) toggleListening();
   };
 
+  const persistMessages = (next: ChatMessage[]) => {
+    storedMessagesRef.current = next.slice(-100);
+    if (memorySettingsRef.current.historyEnabled) {
+      memoryStoreRef.current?.saveMessages(storedMessagesRef.current)
+        .then((clean) => { storedMessagesRef.current = clean; })
+        .catch(() => undefined);
+    }
+  };
+
+  const applyMemories = async (next: MemoryRecord[]) => {
+    const clean = await memoryStoreRef.current!.saveMemories(next);
+    memoriesRef.current = clean;
+    setMemories(clean);
+    return clean;
+  };
+
+  const confirmProposal = async (): Promise<string> => {
+    const proposal = pendingProposalRef.current;
+    if (!proposal) return 'Non c’è nessun ricordo in attesa.';
+    pendingProposalRef.current = null;
+    setPendingProposal(null);
+    const valid = validateMemoryText(proposal.text);
+    if (!valid.ok) return valid.error;
+    let next = memoriesRef.current;
+    if (proposal.kind === 'nome') next = next.filter((r) => r.kind !== 'nome');
+    if (next.length >= MAX_MEMORIES) return `La memoria è piena (${MAX_MEMORIES} ricordi): cancellane uno da Memoria.`;
+    const record = memoryStoreRef.current!.makeRecord(proposal.kind, valid.text);
+    await applyMemories([...next, record]);
+    return proposal.kind === 'nome'
+      ? `Fatto: ti chiamerò ${valid.text}. È salvato solo su questo dispositivo.`
+      : `Fatto, lo ricordo solo su questo dispositivo: ${valid.text}`;
+  };
+
+  const cancelProposal = () => {
+    pendingProposalRef.current = null;
+    setPendingProposal(null);
+  };
+
+  const toggleHistory = (enabled: boolean) => {
+    memorySettingsRef.current = { historyEnabled: enabled };
+    setMemorySettings(memorySettingsRef.current);
+    memoryStoreRef.current?.saveSettings(memorySettingsRef.current).catch(() => undefined);
+    if (enabled) {
+      setMessages((prev) => {
+        const merged = [...storedMessagesRef.current, ...prev]
+          .filter((m, i, all) => all.findIndex((x) => x.id === m.id && x.text === m.text) === i)
+          .slice(-100);
+        persistMessages(merged);
+        return merged;
+      });
+    }
+  };
+
   const sendChat = (rawText: string, fromVoice = false) => {
     const text = rawText.trim();
     if (!text || thinking) return;
@@ -253,8 +336,130 @@ export default function App() {
 
     const normalized = normalize(text);
     let suppressSpeech = false;
-    let result = interpret(text, messageId.current + 1);
-    if ([' zitto ', ' silenzio ', ' ferma voce ', ' fermati voce ', ' stop voce ']
+    let skipPersist = false;
+    // --- Fase 4.3 memory commands (text and voice share this path) ---
+    let memoryResult: ReturnType<typeof interpret> | null = null;
+    const memReply = (reply: string, expression: Expression = 'felice') => ({
+      reply, actions: [{ type: 'emotion', value: 'comprensione' } as AssistantAction],
+      expression, needsPersonalisation: true,
+    });
+    const trimmedNorm = normalized.trim();
+    if (pendingProposalRef.current && ['si', 'si salva', 'salva', 'confermo', 'ok salva'].includes(trimmedNorm)) {
+      const proposal = pendingProposalRef.current;
+      void confirmProposal();
+      memoryResult = memReply(proposal.kind === 'nome'
+        ? `Fatto: ti chiamerò ${proposal.text}. È salvato solo su questo dispositivo.`
+        : `Fatto, lo ricordo solo su questo dispositivo: ${proposal.text}`);
+    } else if (pendingProposalRef.current && ['no', 'annulla', 'non salvare'].includes(trimmedNorm)) {
+      cancelProposal();
+      memoryResult = memReply('Va bene, non salvo niente.', 'calmo');
+    } else if (pendingConfirmRef.current && ['si', 'confermo', 'si cancella', 'cancella'].includes(trimmedNorm)) {
+      const pending = pendingConfirmRef.current;
+      pendingConfirmRef.current = null;
+      skipPersist = true;
+      void pending.run();
+      memoryResult = memReply(`Fatto: ${pending.label}. Personalizzazione e sfondi sono intatti.`, 'calmo');
+    } else if (pendingConfirmRef.current && ['no', 'annulla', 'non cancellare'].includes(trimmedNorm)) {
+      pendingConfirmRef.current = null;
+      memoryResult = memReply('Va bene, non cancello niente.', 'calmo');
+    } else {
+      const command = parseMemoryCommand(text);
+      const sensitive = sensitiveReason(text);
+      if (command?.type === 'propose') {
+        const valid = validateMemoryText(command.text);
+        if (!valid.ok) {
+          skipPersist = true;
+          memoryResult = memReply(valid.error, 'calmo');
+        } else if (memoriesRef.current.some((r) => r.kind === command.kind
+          && normalizeMemoryText(r.text) === normalizeMemoryText(valid.text))) {
+          memoryResult = memReply('Questo lo ricordo già, solo su questo dispositivo.');
+        } else if (command.kind !== 'nome' && memoriesRef.current.length >= MAX_MEMORIES) {
+          memoryResult = memReply(`La memoria è piena (${MAX_MEMORIES} ricordi): cancellane uno da Memoria.`, 'calmo');
+        } else {
+          const proposal = { kind: command.kind, text: valid.text };
+          pendingProposalRef.current = proposal;
+          setPendingProposal(proposal);
+          memoryResult = memReply(command.kind === 'nome'
+            ? `Vuoi che ti chiami ${valid.text} e lo ricordi solo su questo dispositivo? Tocca “Salva ricordo” oppure dimmi sì.`
+            : `Vuoi che ricordi “${valid.text}”, solo su questo dispositivo? Tocca “Salva ricordo” oppure dimmi sì.`);
+        }
+      } else if (command?.type === 'query-name') {
+        const name = memoriesRef.current.find((r) => r.kind === 'nome');
+        memoryResult = memReply(name
+          ? `Ti chiami ${name.text}, come mi hai detto di ricordare.`
+          : 'Non me lo hai ancora detto. Puoi dirmi “Chiamami…” e ti chiederò conferma.');
+      } else if (command?.type === 'query-all') {
+        memoryResult = memReply(describeMemories(memoriesRef.current), 'calmo');
+      } else if (command?.type === 'history') {
+        toggleHistory(command.enabled);
+        memoryResult = memReply(command.enabled
+          ? 'Cronologia attiva: salvo gli ultimi 100 messaggi solo su questo dispositivo.'
+          : 'Cronologia disattivata: non salvo nuovi messaggi. Quelli già salvati puoi cancellarli da Memoria.', 'calmo');
+      } else if (command?.type === 'forget-name') {
+        if (!memoriesRef.current.some((r) => r.kind === 'nome')) {
+          memoryResult = memReply('Non ho nessun nome salvato.', 'calmo');
+        } else {
+          pendingConfirmRef.current = {
+            label: 'nome dimenticato',
+            run: async () => { await applyMemories(memoriesRef.current.filter((r) => r.kind !== 'nome')); return 'nome dimenticato'; },
+          };
+          memoryResult = memReply('Confermi? Dimmi “sì” per dimenticare il tuo nome, oppure “annulla”.', 'calmo');
+        }
+      } else if (command?.type === 'forget-matching') {
+        const needle = normalizeMemoryText(command.text);
+        const matches = memoriesRef.current.filter((r) =>
+          normalizeMemoryText(r.text).includes(needle) || needle.includes(normalizeMemoryText(r.text)));
+        if (!matches.length) {
+          memoryResult = memReply('Non ho trovato quel ricordo. Puoi vedere l’elenco in Memoria.', 'calmo');
+        } else {
+          pendingConfirmRef.current = {
+            label: `${matches.length} ricordo/i cancellato/i`,
+            run: async () => {
+              await applyMemories(memoriesRef.current.filter((r) => !matches.some((m) => m.id === r.id)));
+              return 'cancellato';
+            },
+          };
+          memoryResult = memReply(`Ho trovato: ${matches.map((m) => `“${m.text}”`).join(', ')}. Confermi la cancellazione? Dimmi “sì” oppure “annulla”.`, 'calmo');
+        }
+      } else if (command?.type === 'clear-history') {
+        skipPersist = true;
+        pendingConfirmRef.current = {
+          label: 'cronologia cancellata',
+          run: async () => {
+            storedMessagesRef.current = [];
+            await memoryStoreRef.current!.clearHistory();
+            setMessages([]);
+            return 'cronologia cancellata';
+          },
+        };
+        memoryResult = memReply('Confermi? Dimmi “sì” per cancellare la cronologia salvata, oppure “annulla”. I ricordi restano.', 'calmo');
+      } else if (command?.type === 'clear-all') {
+        skipPersist = true;
+        pendingConfirmRef.current = {
+          label: 'tutta la memoria cancellata',
+          run: async () => {
+            storedMessagesRef.current = [];
+            await memoryStoreRef.current!.clearAll();
+            memoriesRef.current = [];
+            setMemories([]);
+            setMessages([]);
+            return 'memoria cancellata';
+          },
+        };
+        memoryResult = memReply('Confermi? Dimmi “sì” per dimenticare tutto (cronologia e ricordi), oppure “annulla”. Personalizzazione e sfondi non vengono toccati.', 'calmo');
+      } else if (sensitive) {
+        skipPersist = true;
+        memoryResult = memReply(`Non lo salvo e non lo ripeto: ${sensitive}. Non darmi mai password, codici o documenti.`, 'calmo');
+      }
+    }
+    let result = memoryResult ?? interpret(text, messageId.current + 1);
+    if (!memoryResult) {
+      const name = memoriesRef.current.find((r) => r.kind === 'nome');
+      if (name && [' ciao ', ' buongiorno ', ' buonasera ', ' salve '].some((g) => normalized.includes(g))) {
+        result = { ...result, reply: `Ciao ${name.text}! ${result.reply.replace(/^Ciao[^!]*!\s*/, '')}` };
+      }
+    }
+    if (!memoryResult && [' zitto ', ' silenzio ', ' ferma voce ', ' fermati voce ', ' stop voce ']
       .some((phrase) => normalized.includes(phrase))) {
       suppressSpeech = true;
       result = {
@@ -263,7 +468,7 @@ export default function App() {
         expression: 'calmo',
         needsPersonalisation: true,
       };
-    } else if (normalized.includes(' attiva voce ') || normalized.includes(' accendi voce ')) {
+    } else if (!memoryResult && normalized.includes(' attiva voce ') || normalized.includes(' accendi voce ')) {
       const next = { ...voiceSettingsRef.current, enabled: true };
       voiceSettingsRef.current = saveVoiceSettings(next);
       setVoiceSettings(voiceSettingsRef.current);
@@ -273,7 +478,7 @@ export default function App() {
         expression: 'felice',
         needsPersonalisation: true,
       };
-    } else if (normalized.includes(' disattiva voce ') || normalized.includes(' spegni voce ')) {
+    } else if (!memoryResult && normalized.includes(' disattiva voce ') || normalized.includes(' spegni voce ')) {
       suppressSpeech = true;
       const next = { ...voiceSettingsRef.current, enabled: false };
       voiceSettingsRef.current = saveVoiceSettings(next);
@@ -284,12 +489,12 @@ export default function App() {
         expression: 'calmo',
         needsPersonalisation: true,
       };
-    } else if (normalized.includes(' parla piu piano ') || normalized.includes(' parla lentamente ')) {
+    } else if (!memoryResult && normalized.includes(' parla piu piano ') || normalized.includes(' parla lentamente ')) {
       const next = { ...voiceSettingsRef.current, rate: Math.max(0.7, voiceSettingsRef.current.rate - 0.1) };
       voiceSettingsRef.current = saveVoiceSettings(next);
       setVoiceSettings(voiceSettingsRef.current);
       result = { reply: 'Va bene, parlo più piano.', actions: [], expression: 'calmo', needsPersonalisation: false };
-    } else if (normalized.includes(' parla piu veloce ')) {
+    } else if (!memoryResult && normalized.includes(' parla piu veloce ')) {
       const next = { ...voiceSettingsRef.current, rate: Math.min(1.3, voiceSettingsRef.current.rate + 0.1) };
       voiceSettingsRef.current = saveVoiceSettings(next);
       setVoiceSettings(voiceSettingsRef.current);
@@ -298,7 +503,11 @@ export default function App() {
 
     const time = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
     const userMessage: ChatMessage = { id: ++messageId.current, role: 'user', text, time };
-    setMessages((prev) => [...prev.slice(-39), userMessage]);
+    setMessages((prev) => {
+      const next = [...prev.slice(-99), userMessage];
+      if (!skipPersist) persistMessages(next);
+      return next;
+    });
     setThinking(true);
     const shouldSpeak = voiceSettingsRef.current.enabled && !suppressSpeech;
     if (result.needsPersonalisation || shouldSpeak) {
@@ -313,8 +522,12 @@ export default function App() {
     }
     timers.current.push(window.setTimeout(() => {
       const replyTime = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
-      setMessages((prev) => [...prev.slice(-39),
-        { id: ++messageId.current, role: 'robot', text: result.reply, time: replyTime }]);
+      setMessages((prev) => {
+        const next = [...prev.slice(-99),
+          { id: ++messageId.current, role: 'robot' as const, text: result.reply, time: replyTime }];
+        if (!skipPersist) persistMessages(next);
+        return next;
+      });
       setThinking(false);
       finalExpressionRef.current = result.expression;
       result.actions.forEach(runAction);
@@ -399,6 +612,57 @@ export default function App() {
           voiceStatus={voiceStatus}
           onToggleListening={toggleListening}
           onStopVoice={stopVoice}
+          memories={memories}
+          memorySettings={memorySettings}
+          memoryBackend={memoryBackend}
+          pendingProposal={pendingProposal}
+          onConfirmProposal={() => { void confirmProposal(); }}
+          onCancelProposal={cancelProposal}
+          onToggleHistory={toggleHistory}
+          onEditMemory={(id, text) => {
+            const valid = validateMemoryText(text);
+            if (!valid.ok) return valid.error;
+            const duplicate = memoriesRef.current.some((r) => r.id !== id
+              && normalizeMemoryText(r.text) === normalizeMemoryText(valid.text));
+            if (duplicate) return 'Esiste già un ricordo uguale.';
+            void applyMemories(memoriesRef.current.map((r) =>
+              r.id === id ? { ...r, text: valid.text, updatedAt: Date.now() } : r));
+            return null;
+          }}
+          onDeleteMemory={(id) => {
+            void applyMemories(memoriesRef.current.filter((r) => r.id !== id));
+          }}
+          onClearHistory={() => {
+            storedMessagesRef.current = [];
+            setMessages([]);
+            void memoryStoreRef.current?.clearHistory();
+          }}
+          onClearAllMemory={() => {
+            storedMessagesRef.current = [];
+            memoriesRef.current = [];
+            setMemories([]);
+            setMessages([]);
+            cancelProposal();
+            void memoryStoreRef.current?.clearAll();
+          }}
+          onExportMemory={() => {
+            const data = buildExport(memoriesRef.current, memorySettingsRef.current);
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'robottino-memoria.json';
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+          onImportMemory={async (file) => {
+            const parsed = parseImport(await file.text(), memoriesRef.current);
+            if (!parsed.ok) return parsed.error;
+            if (parsed.added.length) {
+              await applyMemories([...memoriesRef.current, ...parsed.added]);
+            }
+            return `Import completato: ${parsed.added.length} ricordi aggiunti, ${parsed.skipped} saltati (duplicati o limite). Nulla è stato sovrascritto.`;
+          }}
         />
       )}
 
