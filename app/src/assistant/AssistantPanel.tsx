@@ -4,7 +4,7 @@ import type { VoiceLike, VoiceSettings } from './speech';
 import MemoryPanel, { type PendingProposal } from './MemoryPanel';
 import type { MemoryRecord, MemorySettings } from './memory';
 
-const QUICK = ['Saluta', 'Balla', 'Spiaggia', 'Stanza', 'Fumetto', 'Aiuto'];
+const QUICK = ['Saluta', 'Balla', 'Oggi', 'Lista spesa', 'Spiaggia', 'Stanza', 'Fumetto', 'Aiuto'];
 
 interface Props {
   messages: ChatMessage[];
@@ -167,7 +167,12 @@ export default function AssistantPanel({
       <div className="chat-quick" aria-label="Comandi rapidi">
         {QUICK.map((label) => (
           <button key={label} type="button" disabled={thinking}
-            onClick={() => submit(label === 'Fumetto' ? 'Mostra fumetto' : label)}>
+            onClick={() => submit(
+              label === 'Fumetto' ? 'Mostra fumetto'
+                : label === 'Oggi' ? 'Cosa devo fare oggi?'
+                  : label === 'Lista spesa' ? 'Mostra lista spesa'
+                    : label,
+            )}>
             {label}
           </button>
         ))}
