@@ -1,7 +1,7 @@
 # Robottino Adult
 
 Assistente personale con avatar 3D animato, personalizzazione, chat locale,
-voce del browser e memoria controllabile sul dispositivo.
+voce del browser, memoria controllabile e organizzatore locale sul dispositivo.
 
 Progetto ricreato il 17 dicembre 2026 dopo la cancellazione del repository
 precedente decisa da Betty. Regole stabili: spesa zero, nessuna API key,
@@ -18,13 +18,14 @@ autorizzazione esplicita di Betty.
 | 3 — Personalizzazione | Branch `fase-3-personalizzazione`, PR #2 aperta | Nome/colori/maschere/accessori, configurazioni nominate, 12 sfondi, stanza 3D, grandezza in scena, fumetto e simboli. |
 | Integrazione 2+3 | Branch `integrazione-fase2-3`, PR #3 aperta | Pose Fase 2 anche in Personalizza/stanza, senza perdere Fase 3. |
 | 4 — Assistente | Branch `fase-4-assistente`, PR #4 aperta | Chat locale e comandi, voce italiana del browser, memoria locale controllabile. |
-| 5 — Offline/installabile | Copia locale da Fase 4 finale, non ancora pubblicata | Manifest PWA italiano, icone, service worker versionato, installazione e fallback offline. |
+| 5 — Offline/installabile | Branch `fase-5-offline`, PR #5 aperta | Manifest PWA italiano, icone, service worker versionato, installazione e fallback offline. |
+| 6 — Assistente utile | Copia locale da Fase 5, non ancora pubblicata | Promemoria, note, liste/compiti/spesa, timer, notifiche con permesso, calcoli/conversioni/date/spiegazioni locali oneste. |
 
-`main` resta alla Fase 1 (`732e3ca`). Le PR #2, #3 e #4 sono aperte e non
+`main` resta alla Fase 1 (`732e3ca`). Le PR #2, #3, #4 e #5 sono aperte e non
 mergiate: la decisione finale di pubblicazione/merge è esclusivamente di
-Betty. Questa copia locale Fase 5 deriva dalla chiusura Fase 4; eventuale
-pubblicazione sul branch va verificata separatamente prima di dichiararla
-online. Installazione e apertura offline reali sul telefono sono pending.
+Betty. Questa copia locale Fase 6 deriva da Fase 5; eventuale pubblicazione
+su branch va verificata separatamente prima di dichiararla online.
+Installazione, apertura offline e notifiche reali sul telefono sono pending.
 
 Anteprima di lavoro: <https://vittory7601-del.github.io/robottino-adult/>
 Usare sempre il link fresco con query di versione fornito insieme alla build
@@ -60,6 +61,14 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   maskable/Apple, service worker con precache versionato di app, schede e
   12 sfondi, indicatore Online/Offline, pulsante Installa/istruzioni e
   aggiornamento attivato solo da Betty. Dettagli in `docs/FASE-5-OFFLINE.md`.
+- **Organizzatore (Fase 6):** pulsante **Organizza** con Oggi/Promemoria/
+  Liste/Note/Timer, CRUD con conferme, export/import JSON e comandi
+  testo/voce italiani per date relative, liste, note, completamenti sicuri
+  e timer. Notifiche solo con permesso esplicito, fallback avviso in app e
+  limiti PWA chiusa dichiarati. Conversazione locale con calcoli sicuri,
+  conversioni, giorni tra date, spiegazioni base e suggerimenti da
+  organizzatore/memoria; nessun finto LLM o Internet. Dettagli in
+  `docs/FASE-6-ASSISTENTE.md`.
 
 ## Privacy e dati locali
 
@@ -70,6 +79,9 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 - La memoria assistente usa IndexedDB `robottino-adult-assistente`
   (`messaggi`, `ricordi`, `impostazioni`) con fallback locale dichiarato.
   Cancellarla non tocca personalizzazione, sfondi o configurazioni.
+- L'organizzatore usa IndexedDB separato `robottino-adult-organizzatore`
+  (`elementi`, `impostazioni`) con fallback locale dichiarato; massimo 200
+  elementi. Cancellarlo non tocca memoria, personalizzazione o sfondi.
 - Cronologia: massimo 100 messaggi, solo se attivata. Ricordi: massimo 50,
   solo dopo conferma. Messaggi/ricordi sensibili evidenti non vengono
   salvati; il filtro è una rete di sicurezza, non una garanzia assoluta:
@@ -121,7 +133,11 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 8. **Offline:** toccare **Installa** o seguire le istruzioni Android/iPhone;
    riaprire da Home, attivare modalità aereo e riprovare avatar, sfondi,
    chat e memoria. Vedi `docs/FASE-5-OFFLINE.md`.
-9. Compilare checklist con OK / NO / NON TESTATO.
+9. **Organizza:** creare promemoria/nota/spesa/timer, modificarli,
+   completarli e cancellarli con conferma; in Chat provare
+   `Ricordami domani alle 9…`, `Cosa devo fare oggi?`, `Timer 1 minuto`,
+   un calcolo e una conversione. Vedi `docs/FASE-6-ASSISTENTE.md`.
+10. Compilare checklist con OK / NO / NON TESTATO.
 
 ## Sviluppo
 
@@ -143,6 +159,7 @@ Struttura principale:
 - `app/src/pwa/` — registrazione service worker e UI installazione/stato.
 - `scripts/generate-service-worker.mjs` — precache/versionamento cache.
 - `docs/FASE-5-OFFLINE.md` — strategia offline, privacy e prova telefono.
+- `docs/FASE-6-ASSISTENTE.md` — organizzatore, notifiche, privacy e limiti.
 - `docs/AVATAR-INTEGRATION.md` — integrazione avatar/ponte/privacy.
 - `docs/FASE-4-CHECKLIST.md` — accettazione Betty Fase 1–4.
 
