@@ -34,6 +34,18 @@ const BRIDGE = `<style>
 #previewName,#hint,#sheetLink{display:none!important}
 body:not(.app-ui) #tabs,body:not(.app-ui) section.panel{display:none!important}
 body:not(.app-ui) #app{bottom:0!important}
+/* Keep Robottino the same large size when controls open: the canvas keeps
+   its full height and rises above the discreet lower panel instead of the
+   stage shrinking (which made the character visibly smaller). */
+#app{transition:bottom .35s ease,transform .35s ease!important}
+body.app-ui section.panel{max-height:24dvh}
+body.app-ui.panel-open #app{bottom:0!important;transform:translateY(-15dvh)}
+body.app-panel-open #app{bottom:0!important;transform:translateY(-56px)}
+@media (orientation:landscape) and (max-height:540px){
+  body.app-ui section.panel{max-height:26dvh}
+  body.app-ui.panel-open #app{bottom:calc(64px + 26dvh)!important;transform:none}
+  body.app-panel-open #app{transform:translateY(-44px)}
+}
 </style><script>
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
@@ -56,6 +68,10 @@ body:not(.app-ui) #app{bottom:0!important}
       selector = '[data-motion="' + data.value + '"]';
     } else if (data.type === 'expression' && EXPRESSIONS.indexOf(data.value) >= 0) {
       selector = '[data-expression="' + data.value + '"]';
+    }
+    if (data.type === 'panel') {
+      document.body.classList.toggle('app-panel-open', data.value === 'open');
+      return;
     }
     if (data.type === 'ui') {
       var show = data.value === 'show';
@@ -111,10 +127,12 @@ interface Props {
   onViewChange: (view: AvatarView) => void;
   /** Show the sheet's own tabs/panels (only after Betty taps a control). */
   showSheetControls: boolean;
+  /** App Movimenti/Chat panel: raise character without shrinking it. */
+  panelOpen: boolean;
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, onViewChange, showSheetControls },
+  { view, onViewChange, showSheetControls, panelOpen },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -147,9 +165,13 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       { source: 'robottino-app', type: 'ui', value: showSheetControls ? 'show' : 'hide' },
       '*',
     );
+    iframeRef.current?.contentWindow?.postMessage(
+      { source: 'robottino-app', type: 'panel', value: panelOpen ? 'open' : 'closed' },
+      '*',
+    );
   };
 
-  useEffect(sendUi, [showSheetControls, srcDoc]);
+  useEffect(sendUi, [showSheetControls, panelOpen, srcDoc]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
