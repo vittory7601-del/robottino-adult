@@ -74,15 +74,16 @@ export default function App() {
 
   return (
     <main className={`app${panel ? ' panel-open' : ''}`}>
-      {/* Avatar layer: always in the foreground area above any panel.
-          When a panel opens, this area shrinks (character rises and gets
-          slightly smaller) instead of the panel covering the character. */}
+      {/* Avatar layer: always large in the foreground. In portrait the
+          discreet panel overlays only the empty lower area while the
+          character rises at the same size; it does not shrink the stage. */}
       <section className="avatar-stage" aria-label="Robottino">
         <AvatarFrame
           ref={avatarRef}
           view={view}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
+          panelOpen={panel !== null}
         />
       </section>
 
