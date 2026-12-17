@@ -2,7 +2,7 @@
 
 Assistente personale con avatar 3D animato, personalizzazione, chat locale,
 voce del browser, memoria controllabile, organizzatore, personalità,
-benessere e giochi locali sul dispositivo.
+benessere, giochi e visione privacy locale sul dispositivo.
 
 Progetto ricreato il 17 dicembre 2026 dopo la cancellazione del repository
 precedente decisa da Betty. Regole stabili: spesa zero, nessuna API key,
@@ -21,11 +21,12 @@ autorizzazione esplicita di Betty.
 | 4 — Assistente | Branch `fase-4-assistente`, PR #4 aperta | Chat locale e comandi, voce italiana del browser, memoria locale controllabile. |
 | 5 — Offline/installabile | Branch `fase-5-offline`, PR #5 aperta | Manifest PWA italiano, icone, service worker versionato, installazione e fallback offline. |
 | 6 — Assistente utile | Branch `fase-6-assistente`, PR #6 aperta | Promemoria, note, liste/compiti/spesa, timer, notifiche con permesso, calcoli/conversioni/date/spiegazioni locali oneste. |
-| 7 — Personalità e benessere | Copia locale da Fase 6, non ancora pubblicata | Tono/battute regolabili, saluto per ora/nome, routine mattina/sera con serie giorni, promemoria acqua/movimento opt-in, respirazione/pausa occhi/stretching, diario umore facoltativo, giochi locali con punteggi. |
+| 7 — Personalità e benessere | Branch `fase-7-personalita`, PR #7 aperta | Tono/battute regolabili, saluto per ora/nome, routine mattina/sera con serie giorni, promemoria acqua/movimento opt-in, respirazione/pausa occhi/stretching, diario umore facoltativo, giochi locali con punteggi. |
+| 8 — Visione privacy | Copia locale da Fase 7, non ancora pubblicata | Fotocamera solo su tocco esplicito, foto solo in memoria di sessione, analisi locale luce/contrasto/colori, QR/codici con BarcodeDetector se disponibile, strumenti immagine e salvataggio solo esplicito. |
 
-`main` resta alla Fase 1 (`732e3ca`). Le PR #2, #3, #4, #5 e #6 sono aperte e
-non mergiate: la decisione finale di pubblicazione/merge è esclusivamente di
-Betty. Questa copia locale Fase 7 deriva da Fase 6; eventuale pubblicazione
+`main` resta alla Fase 1 (`732e3ca`). Le PR #2–#7 sono aperte e non
+mergiate: la decisione finale di pubblicazione/merge è esclusivamente di
+Betty. Questa copia locale Fase 8 deriva da Fase 7; eventuale pubblicazione
 su branch va verificata separatamente prima di dichiararla online.
 Installazione, apertura offline e notifiche reali sul telefono sono pending.
 
@@ -83,6 +84,17 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   numero, quiz cultura generale italiano, parola misteriosa, storie e
   barzellette originali, punteggi locali; comandi testo/voce. Dettagli in
   `docs/FASE-7-PERSONALITA-BENESSERE.md`.
+- **Visione privacy (Fase 8):** pulsante **Fotocamera**; comandi testo/voce
+  aprono solo il pannello e non attivano mai la camera. Attivazione, scatto
+  singolo e salvataggio richiedono tocchi espliciti; spegnimento dopo scatto,
+  chiusura pannello, pagina nascosta o 2 minuti. Foto solo in memoria di
+  sessione (mai IndexedDB/upload), cancellabile e assente dopo reload.
+  Alternativa immagine locale; lente/zoom, specchio, cambio camera, torcia se
+  supportata, rotazione/ritaglio/filtri. Analisi locale onesta di dimensioni,
+  orientamento, luminosità, contrasto, saturazione, dettaglio e colori
+  dominanti approssimativi; QR/codici con `BarcodeDetector` se disponibile.
+  Nessun riconoscimento di persone, volti o oggetti e nessuna descrizione AI
+  inventata. Dettagli in `docs/FASE-8-VISIONE-PRIVACY.md`.
 
 ## Privacy e dati locali
 
@@ -107,6 +119,9 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   solo dopo conferma. Messaggi/ricordi sensibili evidenti non vengono
   salvati; il filtro è una rete di sicurezza, non una garanzia assoluta:
   non inserire mai password, PIN, OTP, API key, documenti o dati bancari.
+- La foto Fase 8 resta solo in memoria di sessione e non viene scritta in
+  IndexedDB/`localStorage` né caricata; solo **Salva copia** scarica un PNG
+  su tocco esplicito. I contenuti QR/codici non vengono aperti automaticamente.
 - L'immagine personale e i testi delle nuvolette restano locali; gli export
   JSON non contengono l'immagine personale né i testi del fumetto.
 - **Voce:** le voci dipendono da browser/sistema operativo e possono usare
@@ -163,7 +178,13 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
     giochi; in Chat provare `Tono allegro`, `Routine mattina`,
     `Respira con me`, `Quiz`, `Indovina numero`, `Parola misteriosa`.
     Vedi `docs/FASE-7-PERSONALITA-BENESSERE.md`.
-11. Compilare checklist con OK / NO / NON TESTATO.
+11. **Fotocamera:** verificare che all'apertura sia spenta; in Chat scrivere
+    `Scatta foto` e confermare che si apra solo il pannello; toccare
+    **Attiva fotocamera**, provare anteprima/zoom/torcia se presente,
+    **Scatta foto** e spegnimento automatico; analizzare luce/colori,
+    provare filtri/ritaglio, **Leggi QR/codici**, **Cancella foto** e reload
+    senza foto. Vedi `docs/FASE-8-VISIONE-PRIVACY.md`.
+12. Compilare checklist con OK / NO / NON TESTATO.
 
 ## Sviluppo
 
@@ -187,6 +208,7 @@ Struttura principale:
 - `docs/FASE-5-OFFLINE.md` — strategia offline, privacy e prova telefono.
 - `docs/FASE-6-ASSISTENTE.md` — organizzatore, notifiche, privacy e limiti.
 - `docs/FASE-7-PERSONALITA-BENESSERE.md` — personalità, routine, benessere, giochi e limiti.
+- `docs/FASE-8-VISIONE-PRIVACY.md` — fotocamera su tocco, foto di sessione, analisi locale, codici e limiti.
 - `docs/AVATAR-INTEGRATION.md` — integrazione avatar/ponte/privacy.
 - `docs/FASE-4-CHECKLIST.md` — accettazione Betty Fase 1–4.
 
