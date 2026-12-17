@@ -1,0 +1,94 @@
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #3264bd;
+  color: #fff;
+  overflow: hidden;
+}
+
+/* Layout rule (Fase 1): the avatar stage owns the area above the bottom bar.
+   Panels take their own row in the grid, so they can never overlap/cover the
+   character; opening one shrinks the stage, the character rises and scales
+   down slightly inside the sheet's responsive canvas. */
+.app {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  height: 100dvh;
+}
+
+.avatar-stage {
+  position: relative;
+  min-height: 0;
+  transition: height 0.35s ease;
+}
+
+.avatar-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.view-switch {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: 10px;
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.panel {
+  max-height: 42dvh;
+  overflow-y: auto;
+  padding: 12px;
+  background: rgba(10, 25, 60, 0.72);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bottom-bar {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(10, 25, 60, 0.85);
+}
+
+button {
+  font: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border-radius: 999px;
+  padding: 9px 16px;
+  cursor: pointer;
+}
+
+button.on { background: #fff; color: #1447c8; font-weight: 600; }
+
+.chat-messages { min-height: 48px; }
+.chat-messages p { margin: 4px 0; }
+.chat-empty { opacity: 0.75; }
+
+.chat-input-row { display: flex; gap: 8px; }
+.chat-input-row input {
+  flex: 1;
+  font: inherit;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  padding: 9px 16px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #10204a;
+}

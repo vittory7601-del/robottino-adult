@@ -1,0 +1,150 @@
+import { useRef, useState } from 'react';
+import AvatarFrame, {
+  type AvatarHandle,
+  type AvatarView,
+  type Expression,
+  type Motion,
+} from './avatar/AvatarFrame';
+
+const MOTION_BUTTONS: { motion: Motion; label: string }[] = [
+  { motion: 'idle', label: 'Fermo' },
+  { motion: 'wave', label: 'Saluta' },
+  { motion: 'walking', label: 'Cammina' },
+  { motion: 'dance', label: 'Balla' },
+  { motion: 'jump', label: 'Salta' },
+  { motion: 'yes', label: 'Sì' },
+  { motion: 'no', label: 'No' },
+  { motion: 'bow', label: 'Inchino' },
+  { motion: 'sitting', label: 'Seduto' },
+  { motion: 'bravo', label: 'Bravo' },
+  { motion: 'hug', label: 'Abbraccio' },
+];
+
+const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
+  { expression: 'felice', label: 'Felice' },
+  { expression: 'calmo', label: 'Calmo' },
+  { expression: 'sorpreso', label: 'Sorpreso' },
+  { expression: 'triste', label: 'Triste' },
+  { expression: 'ascolta', label: 'Ascolta' },
+  { expression: 'parla', label: 'Parla' },
+];
+
+type Panel = 'chat' | 'movimenti' | null;
+
+export default function App() {
+  const avatarRef = useRef<AvatarHandle>(null);
+  const [view, setView] = useState<AvatarView>('animazioni');
+  const [panel, setPanel] = useState<Panel>(null);
+  const [chatText, setChatText] = useState('');
+  const [messages, setMessages] = useState<string[]>([]);
+
+  const togglePanel = (next: Exclude<Panel, null>) =>
+    setPanel((current) => (current === next ? null : next));
+
+  const sendChat = () => {
+    const text = chatText.trim();
+    if (!text) return;
+    setMessages((prev) => [...prev, text]);
+    setChatText('');
+    // Phase 1 placeholder: react with listening/speaking expressions only.
+    // Real assistant replies come in a later phase; no paid services.
+    avatarRef.current?.sendExpression('parla');
+    window.setTimeout(() => avatarRef.current?.sendExpression('felice'), 1600);
+  };
+
+  return (
+    <main className={`app${panel ? ' panel-open' : ''}`}>
+      {/* Avatar layer: always in the foreground area above any panel.
+          When a panel opens, this area shrinks (character rises and gets
+          slightly smaller) instead of the panel covering the character. */}
+      <section className="avatar-stage" aria-label="Robottino">
+        <AvatarFrame ref={avatarRef} view={view} onViewChange={setView} />
+      </section>
+
+      <nav className="view-switch" aria-label="Schede">
+        <button
+          type="button"
+          className={view === 'animazioni' ? 'on' : ''}
+          onClick={() => setView('animazioni')}
+        >
+          🎬 Animazioni
+        </button>
+        <button
+          type="button"
+          className={view === 'personalizzazione' ? 'on' : ''}
+          onClick={() => setView('personalizzazione')}
+        >
+          🎨 Personalizzazione
+        </button>
+      </nav>
+
+      {panel === 'movimenti' && (
+        <section className="panel" aria-label="Movimenti ed espressioni">
+          <div className="panel-row">
+            {MOTION_BUTTONS.map(({ motion, label }) => (
+              <button
+                key={motion}
+                type="button"
+                onClick={() => avatarRef.current?.sendMotion(motion)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="panel-row">
+            {EXPRESSION_BUTTONS.map(({ expression, label }) => (
+              <button
+                key={expression}
+                type="button"
+                onClick={() => avatarRef.current?.sendExpression(expression)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {panel === 'chat' && (
+        <section className="panel chat-panel" aria-label="Chat">
+          <div className="chat-messages">
+            {messages.length === 0 ? (
+              <p className="chat-empty">Scrivi qualcosa a Robottino…</p>
+            ) : (
+              messages.map((message, index) => <p key={index}>{message}</p>)
+            )}
+          </div>
+          <div className="chat-input-row">
+            <input
+              value={chatText}
+              onChange={(event) => setChatText(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && sendChat()}
+              placeholder="Scrivi qui"
+              aria-label="Messaggio"
+            />
+            <button type="button" onClick={sendChat}>
+              Invia
+            </button>
+          </div>
+        </section>
+      )}
+
+      <footer className="bottom-bar">
+        <button
+          type="button"
+          className={panel === 'movimenti' ? 'on' : ''}
+          onClick={() => togglePanel('movimenti')}
+        >
+          Movimenti
+        </button>
+        <button
+          type="button"
+          className={panel === 'chat' ? 'on' : ''}
+          onClick={() => togglePanel('chat')}
+        >
+          Chat
+        </button>
+      </footer>
+    </main>
+  );
+}
