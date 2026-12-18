@@ -718,3 +718,6 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   .continuous-listening-indicator{top:calc(6px + env(safe-area-inset-top));font-size:.76rem}
   .continuous-listening-indicator button{min-height:38px}
 }
+
+.voice-settings-body label.memory-toggle{display:flex;align-items:center}
+.chat-panel:has(.voice-settings[open]) .voice-privacy.tone-privacy{display:block}

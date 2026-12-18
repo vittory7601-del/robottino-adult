@@ -41,6 +41,10 @@ import {
   normalizeLocalAiBaseUrl, saveLocalAiSettings, type LocalAiSettings,
 } from './assistant/localAi';
 import { FALLBACKS } from './assistant/replies';
+import {
+  selectTone, type ToneOutcome, type ToneResponseKind, type ToneSelection,
+} from './assistant/tone';
+import { applyToneToText } from './assistant/tone-phrases';
 import type { WellbeingAvatarCue } from './assistant/WellbeingPanel';
 import type { CameraAvatarCue } from './assistant/CameraPanel';
 const WellbeingPanel = lazy(() => import('./assistant/WellbeingPanel'));
@@ -276,14 +280,18 @@ export default function App() {
   // browser eventually fires utterance.onstart. Panels stay mounted (CSS
   // only), so drafts, open sections and settings are restored unchanged
   // when SpeechController reports end/stop/error/timeout.
-  const speakReply = (text: string, settings: VoiceSettings = voiceSettingsRef.current) => {
+  const speakReply = (
+    text: string,
+    settings: VoiceSettings = voiceSettingsRef.current,
+    toneSelection?: ToneSelection | null,
+  ) => {
     if (!speechRef.current?.supported) {
-      return speechRef.current?.speak(text, settings) ?? false;
+      return speechRef.current?.speak(text, settings, toneSelection) ?? false;
     }
     speakingRef.current = true;
     setSpeaking(true);
     setVoiceStatus('Robottino sta parlando…');
-    const started = speechRef.current.speak(text, settings);
+    const started = speechRef.current.speak(text, settings, toneSelection);
     if (!started) {
       speakingRef.current = false;
       setSpeaking(false);
@@ -291,6 +299,17 @@ export default function App() {
     return started;
   };
 
+
+  const toneFor = (
+    kind: ToneResponseKind,
+    outcome: ToneOutcome = 'normal',
+    settings: VoiceSettings = voiceSettingsRef.current,
+  ): ToneSelection => selectTone({
+    enabled: settings.adaptiveTone,
+    hour: new Date().getHours(),
+    kind,
+    outcome,
+  });
 
   const clearContinuousRestart = () => {
     if (continuousRestartTimerRef.current !== undefined) {
@@ -544,12 +563,19 @@ export default function App() {
     avatarRef.current?.sendMotion(alert.kind === 'timer' ? 'jump' : 'bravo');
     avatarRef.current?.sendExpression('sorpreso');
     avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'sorpresa' });
+    const dueTone = toneFor('due-alert', 'due');
+    const dueText = applyToneToText(
+      `${alert.title}. ${alert.text}`,
+      dueTone,
+      'due-alert',
+      { enabled: voiceSettingsRef.current.adaptiveTone, seed: alert.id },
+    );
     avatarRef.current?.sendAssistantCommand({
-      type: 'comic-text', robot: `${alert.title}: ${alert.text}`, user: '',
+      type: 'comic-text', robot: dueText, user: '',
     });
     void showSystemNotification(alert);
     if (voiceSettingsRef.current.enabled) {
-      speakReply(`${alert.title}. ${alert.text}`);
+      speakReply(dueText, voiceSettingsRef.current, dueTone);
     }
   };
 
@@ -909,12 +935,19 @@ export default function App() {
       setView('personalizzazione');
       setSheetUi(null);
       finalExpressionRef.current = 'felice';
+      const announceTone = toneFor('greeting', 'normal', saved);
+      const announceText = applyToneToText(
+        'Voce accesa! Ora posso leggerti le risposte.',
+        announceTone,
+        'greeting',
+        { enabled: saved.adaptiveTone, seed: 'voce-accesa' },
+      );
       avatarRef.current?.sendAssistantCommand({
-        type: 'comic-text', robot: 'Voce accesa! Ora posso leggerti le risposte.', user: '',
+        type: 'comic-text', robot: announceText, user: '',
       });
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
       avatarRef.current?.sendExpression('parla');
-      speakReply('Voce accesa! Ora posso leggerti le risposte.', saved);
+      speakReply(announceText, saved, announceTone);
     }
   };
 
@@ -1384,6 +1417,7 @@ export default function App() {
       stopContinuousListening('Ascolto continuo fermato.', false);
       const reset = saveVoiceSettings({
         enabled: false, rate: 1, pitch: 1, voiceURI: '', continuousListening: false,
+        adaptiveTone: true,
       });
       voiceSettingsRef.current = reset;
       setVoiceSettings(reset);
@@ -2020,6 +2054,37 @@ export default function App() {
       result = { reply: 'Va bene, parlo un po’ più veloce.', actions: [], expression: 'felice', needsPersonalisation: false };
     }
 
+    // Circumstantial tone classification uses objective app state only:
+    // pending confirmation, response type and outcome. It never uses the
+    // user's mood, camera or microphone to choose the tone.
+    const replyNorm = normalize(result.reply);
+    let toneKind: ToneResponseKind = 'information';
+    let toneOutcome: ToneOutcome = 'normal';
+    if (pendingConfirmRef.current || pendingProposalRef.current
+      || /^\s*(confermi|vuoi che (ricordi|ti chiami))\b/i.test(result.reply)) {
+      toneKind = 'irreversible-confirmation';
+      toneOutcome = 'confirmation-required';
+    } else if (FALLBACKS.includes(result.reply)
+      || result.reply.startsWith('Su questo non ho una spiegazione locale affidabile')
+      || /\b(non ho trovato|non riesco|non e valido|non valido|errore|non supportata|non ha risposto|non lo so|non ho una risposta|non proprio|memoria e piena|organizzatore e pieno|routine piena)\b/.test(replyNorm)) {
+      toneKind = 'error';
+      toneOutcome = 'failure';
+    } else if (/\b(respirazione|respira con me|respiriamo|pausa occhi|stretching|benessere)\b/.test(normalized)
+      || result.reply.startsWith('Apri Benessere')) {
+      toneKind = 'wellbeing';
+    } else if (/\bBravo!\b/.test(result.reply)
+      || /^(Esatto|Giusto!|Completata:|Quiz finito:)/.test(result.reply)
+      || /^Fatto:.*Bravo!$/.test(result.reply)) {
+      toneKind = 'completed';
+      toneOutcome = 'completed';
+    } else if (/^(ciao|buongiorno|buonasera|buon pomeriggio|salve|ehi)( robottino)?$/.test(trimmedNorm)) {
+      toneKind = 'greeting';
+    } else if (/\b(come stai|come va|grazie|battuta|barzelletta|storia|sei bello|sei bravo|ti voglio bene|sei dolce)\b/.test(normalized)) {
+      toneKind = 'conversation';
+    }
+    const toneTransformText = !result.reply.includes('\n')
+      && !/\b(lista|note|nota|agenda|cosa ricordi|promemoria di oggi|cosa devo fare)\b/.test(normalized);
+
     const time = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
     const userMessage: ChatMessage = { id: ++messageId.current, role: 'user', text, time };
     setMessages((prev) => {
@@ -2040,11 +2105,25 @@ export default function App() {
     if (result.needsPersonalisation || shouldSpeak) {
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'ascolto' });
     }
-    const deliverReply = (finalResult: typeof result) => {
+    const deliverReply = (
+      finalResult: typeof result,
+      toneOverride?: {
+        kind: ToneResponseKind;
+        outcome?: ToneOutcome;
+        transformText?: boolean;
+      },
+    ) => {
+      const finalToneKind = toneOverride?.kind ?? toneKind;
+      const finalTone = toneFor(finalToneKind, toneOverride?.outcome ?? toneOutcome);
+      const finalReply = applyToneToText(finalResult.reply, finalTone, finalToneKind, {
+        enabled: voiceSettingsRef.current.adaptiveTone,
+        seed: messageId.current + 1,
+        transformText: toneOverride?.transformText ?? toneTransformText,
+      });
       const replyTime = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
       setMessages((prev) => {
         const next = [...prev.slice(-99),
-          { id: ++messageId.current, role: 'robot' as const, text: finalResult.reply, time: replyTime }];
+          { id: ++messageId.current, role: 'robot' as const, text: finalReply, time: replyTime }];
         if (!skipPersist) persistMessages(next);
         return next;
       });
@@ -2060,10 +2139,10 @@ export default function App() {
       }
       // Comic text synchronises with the reply. The bubble itself is shown
       // only if Betty enabled it, or explicitly asked to show it above.
-      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: finalResult.reply, user: text });
+      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: finalReply, user: text });
       avatarRef.current?.sendExpression('parla');
       const spoken = shouldSpeak
-        ? speakReply(finalResult.reply)
+        ? speakReply(finalReply, voiceSettingsRef.current, finalTone)
         : false;
       if (!spoken) {
         timers.current.push(window.setTimeout(
@@ -2090,7 +2169,7 @@ export default function App() {
             actions: [{ type: 'emotion', value: 'comprensione' }],
             expression: 'felice',
             needsPersonalisation: true,
-          });
+          }, { kind: 'information', outcome: 'normal', transformText: false });
         })
         .catch((error: unknown) => {
           const cancelled = error instanceof LocalAiError && error.code === 'cancelled';
@@ -2106,7 +2185,9 @@ export default function App() {
           } : {
             ...result,
             reply: `${result.reply} ${detail}`,
-          });
+          }, cancelled
+            ? { kind: 'conversation', outcome: 'normal' }
+            : { kind: 'error', outcome: 'failure' });
         })
         .finally(() => {
           if (localAiAbortRef.current === controller) localAiAbortRef.current = null;
@@ -2427,7 +2508,7 @@ export default function App() {
           onSpeak={(text) => {
             if (voiceSettingsRef.current.enabled) {
               finalExpressionRef.current = 'calmo';
-              speakReply(text);
+              speakReply(text, voiceSettingsRef.current, toneFor('wellbeing'));
             }
           }}
           onStopSpeech={() => speechRef.current?.stop()}
