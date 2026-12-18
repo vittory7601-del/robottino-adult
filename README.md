@@ -26,6 +26,7 @@ autorizzazione esplicita di Betty.
 | 9 — Consolidamento finale | In `main` tramite PR #9 | Pannello Dati e privacy, inventario locale, backup unico validato con anteprima, cancellazioni per categoria, audit privacy/accessibilità e checklist telefono finale. |
 | 10 — IA locale opzionale | Branch separato `fase-10-ia-locale`, nessun merge | Client loopback per llama-server in Termux sullo stesso telefono, spento di default, comandi locali prioritari, prova connessione, timeout/stop e fallback onesto. |
 | 11 — Interfaccia snella e moderna | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge | Dock con 4 azioni e menu Altro, finestre a scomparsa, grafica blu notte/grafite matura, pannelli secondari lazy, precache essenziale, preset reversibile Studio moderno, ascolto continuo facoltativo e tono circostanziale 0.11.2. Dettagli in `docs/FASE-11-SNELLO-MODERNO.md`. |
+| 12A — Controllo vocale | Lavoro locale su copia Fase 11, versione 0.12.0, nessuna pubblicazione in questo incremento | Registro azioni tipizzato/validato, navigazione vocale con sezioni e aiuto contestuale, personalizzazione vocale completa tramite bridge allowlist, look, configurazioni nominate, contesto/annulla e sequenze fino a 3 azioni. Dettagli in `docs/FASE-12A-CONTROLLO-VOCALE.md`. Telefono/microfono reale NON TESTATO. |
 
 `main` è al merge PR #9 (`c26737efc02d99841e84e5bfdc3b6da458ac0d0a`) e
 contiene le Fasi 1–9, inclusa la scelta fotocamera davanti/dietro. Le PR
@@ -49,12 +50,12 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   accessori, personalità, configurazioni con nome in IndexedDB
   (salva/richiama/duplica/rinomina/esporta/importa/elimina/ripristina).
 - **Ambienti:** preset, immagine personale locale, stanza 3D
-  Giorno/Notte e Azzurra/Rosa, galleria di 12 ambienti e grandezza in scena
+  Giorno/Notte e Azzurra/Rosa, galleria di 13 ambienti (incluso Studio moderno) e grandezza in scena
   Automatica/Grande/Media/Piccola con piedi appoggiati.
 - **Fumetto:** nuvolette Robottino/utente, dimensione/posizione e simboli
   emozionali coerenti.
 - **Chat locale (4.1):** risposte base oneste in italiano e comandi
-  deterministici per movimenti, espressioni/simboli, 12 sfondi, stanza,
+  deterministici per movimenti, espressioni/simboli, 13 sfondi, stanza,
   grandezza e fumetto. Non è un modello linguistico generale e non finge di
   sapere tutto: per richieste sconosciute dichiara il limite e propone
   comandi noti. Senza Fase 10 accesa non chiama servizi AI.
@@ -72,7 +73,13 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   errori, calmo per benessere, allegro per completamenti/saluti diurni,
   neutro altrimenti). Non è un'emozione reale, non rileva lo stato d'animo
   e il tono calcolato non viene salvato; nel backup può stare solo la
-  preferenza on/off.
+  preferenza on/off. **Controllo vocale Fase 12A:** a voce/testo si possono
+  aprire sezioni/pannelli, cambiare tuta/maschera/bordo/occhi/pelle,
+  accessori e colori, maschera/iride/capelli/bocca, proporzioni, ambienti
+  incluso Studio moderno, look e configurazioni nominate, con
+  contesto/annulla e sequenze fino a 3 azioni sicure (es. “tuta rossa,
+  occhiali neri e balla”). Fotocamera attivazione/scatto/salvataggio,
+  file, permessi e chiavi restano tocco/conferma.
 - **Memoria (4.3):** cronologia spenta di default e attivabile; ricordi solo
   dopo conferma esplicita; elenco/modifica/cancella/export/import JSON;
   rifiuti per password, codici e altri dati sensibili evidenti.
