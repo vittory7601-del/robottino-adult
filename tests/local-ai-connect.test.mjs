@@ -83,6 +83,49 @@ await check('comando vocale connetti IA locale validato e negazione', async () =
   assert.equal(mod.parseVoiceControl('Non connettere IA locale').status, 'negated');
 });
 
+await check('indicatore: verde solo con successo recente, poi da verificare', async () => {
+  const now = 1_000_000;
+  const fresh = mod.deriveLocalAiIndicator({
+    enabled: true, checking: false, busy: false, connection: 'connected',
+    lastSuccessAt: now - 1_000, now,
+  });
+  assert.equal(fresh.state, 'connected');
+  assert.equal(fresh.label, 'IA locale connessa');
+  assert.equal(fresh.icon, '🟢');
+  const stale = mod.deriveLocalAiIndicator({
+    enabled: true, checking: false, busy: false, connection: 'connected',
+    lastSuccessAt: now - mod.LOCAL_AI_CONNECTED_FRESH_MS - 1, now,
+  });
+  assert.equal(stale.state, 'stale');
+  assert.equal(stale.label, 'IA locale da verificare');
+  assert.notEqual(stale.icon, '🟢');
+});
+
+await check('indicatore: rosso spenta, giallo controllo, bianco off/da verificare', async () => {
+  const base = { enabled: true, checking: false, busy: false, lastSuccessAt: null, now: 10 };
+  assert.deepEqual(
+    (({ state, icon, label }) => ({ state, icon, label }))(
+      mod.deriveLocalAiIndicator({ ...base, connection: 'unreachable' })),
+    { state: 'unreachable', icon: '🔴', label: 'IA locale spenta' },
+  );
+  assert.equal(mod.deriveLocalAiIndicator({ ...base, checking: true, connection: 'unchecked' }).label,
+    'Controllo IA locale…');
+  assert.equal(mod.deriveLocalAiIndicator({ ...base, connection: 'unchecked' }).label,
+    'IA locale da verificare');
+  assert.equal(mod.deriveLocalAiIndicator({ ...base, enabled: false, connection: 'connected', lastSuccessAt: 9 }).label,
+    'IA locale non attiva');
+});
+
+await check('polling prudente: solo dopo primo controllo, visibile e non occupata', async () => {
+  const base = { enabled: true, visible: true, checking: false, busy: false };
+  assert.equal(mod.shouldPollLocalAi({ ...base, connection: 'unchecked' }), false);
+  assert.equal(mod.shouldPollLocalAi({ ...base, connection: 'connected' }), true);
+  assert.equal(mod.shouldPollLocalAi({ ...base, connection: 'unreachable' }), true);
+  assert.equal(mod.shouldPollLocalAi({ ...base, visible: false, connection: 'connected' }), false);
+  assert.equal(mod.shouldPollLocalAi({ ...base, busy: true, connection: 'connected' }), false);
+  assert.equal(mod.LOCAL_AI_POLL_MS, 25_000);
+});
+
 const failed = results.filter((item) => !item.ok);
 console.log(`IA locale connect: ${results.length - failed.length}/${results.length} PASS`);
 if (failed.length) process.exit(1);
