@@ -5,12 +5,16 @@ Base: `fase-11-snello-moderno` v0.17.0, testa pubblicata `0d7bbc8`
 Branch proposto: `personaggi-prototipo`  
 Stato: prima consegna locale + correzioni collaudo (bootstrap read-only,
 landscape mobile, code/maschere) + modifica Betty 18 dic 20:45 (maschere
-animaletti senza bordo e colore abbinato, pancia pulita), non pubblicata in
-questa passata, nessun merge. Galaxy A15 **NON TESTATO**.
+senza bordo e colore abbinato, pancia pulita) + Betty 18 dic 21:05
+«Ora fai restanti personaggi»: aggiunti Principessa, Unicorno, Dinosauro,
+Leoncino, Cagnolino, Pulcino. Selettore completo a 10 personaggi.
+Non pubblicato in questa passata, nessun merge. Galaxy A15 **NON TESTATO**.
 
 ## Obiettivo
 
-Prototipo funzionante con Robottino originale, Gattino, Orsetto e Coniglietto
+Prototipo funzionante con 10 personaggi: Robottino originale, Gattino,
+Orsetto, Coniglietto, Principessa, Unicorno, Dinosauro, Leoncino,
+Cagnolino e Pulcino
 come personaggi/costumi modulari sullo stesso rig plush approvato. Maschere,
 orecchie, code e cuscinetto mano sono geometrie Three.js reali agganciate
 ai gruppi animati del rig, non overlay 2D.
@@ -113,23 +117,27 @@ Regole anti-duplicazione:
 - geometrie e materiali rimossi vengono disposti (`dispose()`);
 - ID validati, definizioni duplicate rifiutate;
 - ID sconosciuto non cambia il personaggio attivo;
-- accessori esistenti nascosti durante Gattino/Orsetto/Coniglietto per evitare
+- accessori esistenti nascosti durante i personaggi per evitare
   sovrapposizioni, ripristinati tornando a Robottino;
 - maschera forzata Classica per i personaggi: occhi ciano piccoli e
   ravvicinati, nessuna bocca umana; dettagli animale sotto/sopra gli occhi,
-  senza coprirli. **Niente bordo/montatura per gli animaletti** (Betty
-  18 dic 20:45): geometria `MaskSetting` nascosta solo per
-  Gattino/Orsetto/Coniglietto, palette `border` uguale a `mask`, volto
-  colorato abbinato (Gattino albicocca/corallo `#b85c38`, Orsetto
-  miele/marrone `#6f421f`, Coniglietto lavanda `#6d5aa8`) e `FacePlate`
+  senza coprirli. **Niente bordo/montatura per i personaggi** (Betty
+  18 dic 20:45, esteso 21:05 ai restanti sei): geometria `MaskSetting`
+  nascosta per tutti i personaggi non originali, palette `border` uguale
+  a `mask`, volto colorato abbinato (Gattino `#b85c38`, Orsetto
+  `#6f421f`, Coniglietto `#6d5aa8`, Principessa `#9b4d86`, Unicorno
+  `#7c5cbf`, Dinosauro `#3e7d4e`, Leoncino `#c47a1e`, Cagnolino
+  `#7a4a2b`, Pulcino `#d99a16`) e `FacePlate`
   appena allargata a riempire l'apertura testa (Gattino 1,08×1,02 larga,
   Orsetto 1,05×1,08 quasi tonda, Coniglietto 1,04×1,12 stretta/alta).
   Robottino ripristina 1×1, montatura, palette e maschera precedenti;
   Classica/Con viso/Dolce intatte;
-- **pancia/petto puliti**: slot `outfit: 'none'` per i tre animaletti,
-  nessun collare, campanella, gilet, sciarpa, salopette, fiocco o bottoni
-  sul torso. Sul torso resta solo la coda agganciata lateralmente/
-  posteriormente. Simbolo `>-` e cuoricino esistente liberi; il cuore
+- **pancia/petto puliti**: slot `outfit: 'none'` per tutti i personaggi,
+  nessun collare, campanella, gilet, sciarpa, salopette, fiocco, bottoni,
+  gonna o oggetto staccato/non aderente sul torso. Sul torso resta solo la
+  coda (o le ali laterali del Pulcino) agganciata lateralmente/
+  posteriormente; Principessa non ha coda né mantellina. Simbolo `>-` e
+  cuoricino esistente liberi; il cuore
   conserva la visibilità scelta in personalizzazione.
 
 ## Personaggi
@@ -168,8 +176,59 @@ precedenti ripristinati.
 - nessun oggetto su collo/pancia/petto;
 - cuscinetto rosa sulla mano destra.
 
+### Principessa
+
+- volto rosa/porpora senza bordo, guance rosa, ciglia piccole;
+- corona oro aderente alla sommità testa: fascia, cinque punte, gemme
+  incastonate; frangia a festoni e ciocche laterali aderenti, occhi liberi;
+- nessuna gonna, mantellina o oggetto su pancia/petto; nessuna coda;
+- cuscinetto stellina oro sulla mano destra.
+
+### Unicorno
+
+- volto lavanda senza bordo, musetto chiaro, narici, guance rosa;
+- corno oro centrato con base aderente e anelli a spirale, orecchie
+  piccole, ciuffo e criniera arcobaleno morbida aderente ai lati/retro
+  testa senza coprire il volto;
+- coda arcobaleno laterale/posteriore con ciuffi colorati;
+- nessun oggetto su pancia/petto; cuscinetto rosa sulla mano destra.
+
+### Dinosauro
+
+- volto verde senza bordo, creste sopracciliari morbide, musetto chiaro,
+  narici, guance verdi; niente denti spaventosi;
+- placche morbide aderenti ad arco sulla sommità testa, visibili anche
+  frontalmente, e sulla coda spessa laterale/posteriore;
+- nessun oggetto su pancia/petto; cuscinetto crema sulla mano destra.
+
+### Leoncino
+
+- volto miele/arancio senza bordo, muso crema, naso marrone, puntini baffi;
+- criniera folta ad anello intorno alla testa, dietro il volto e aderente,
+  orecchie tonde davanti alla criniera;
+- coda lunga laterale/posteriore con ciuffo marrone;
+- nessun oggetto su pancia/petto; cuscinetto crema sulla mano destra.
+
+### Cagnolino
+
+- volto caramello/marrone senza bordo, macchia scura intorno all'occhio
+  destro dietro l'occhio luminoso, muso crema, naso marrone, lentiggini;
+- orecchie lunghe cadenti aderenti ai lati della testa con interno chiaro;
+- coda curva laterale/posteriore con punta crema;
+- nessun oggetto su pancia/petto; cuscinetto crema sulla mano destra.
+
+### Pulcino
+
+- volto giallo caldo senza bordo, guance arancio, ciglia piccole;
+- ciuffo di tre piume morbide sulla sommità;
+- becco arancio piccolo integrato al centro basso del volto, base
+  aderente alla maschera, non staccato;
+- ali piccole piatte aderenti ai lati del corpo, mai sulla pancia;
+  coda di piume corta posteriore;
+- cuscinetto arancio sulla mano destra.
+
 Proporzioni conservate: testa grande, maschera colorata senza bordo per gli
-animaletti (blu notte originale per Robottino), occhi
+personaggi (blu notte originale per Robottino), occhi
 ciano piccoli e ravvicinati, Classica senza bocca, corpo corto a pera,
 simbolo `>-`, braccia corte, gambe piccole, niente proporzioni umanoidi.
 Nota: nella scheda esistente testa e corpo condividono un unico materiale
@@ -182,18 +241,24 @@ dopo approvazione visiva.
 ## UI prototipo
 
 - personaggio intero in primo piano;
-- pannello discreto in basso: personaggi, movimenti, espressioni;
+- pannello discreto in basso: 10 personaggi sempre visibili senza
+  scorrimento nascosto (portrait/desktop griglia 5×2; landscape mobile
+  riga unica da 10), poi movimenti ed espressioni;
 - movimenti: Fermo, Saluta, Balla, Salta, Sì, No, Abbraccio;
 - espressioni: Felice, Calmo, Sorpreso, Triste, Ascolta, Parla;
 - portrait mobile e desktop;
-- framing per personaggio: portrait invariato (Coniglietto scala 0,80,
-  altri 0,84); desktop invariato (Coniglietto FOV 38°, scala 0,84);
-  **landscape mobile** (altezza ≤540px, es. 844×390): pannello compatto
-  su due righe alto ~75px, area personaggio 310px, scala canvas 1,06 con
-  origine 63% e FOV per altezza reale incluse orecchie (Robottino 32°,
-  Gattino 36°, Orsetto 35°, Coniglietto 39°): tutti grandi, interi e in
-  primo piano, orecchie intere con margine, 17 controlli raggiungibili
-  senza scorrimento, stato a sinistra senza coprire la testa;
+- framing per personaggio: portrait Coniglietto/Unicorno scala 0,80,
+  Principessa/Leoncino 0,82 (corona/criniera), altri 0,84; desktop scala
+  0,84 e FOV per altezza (Coniglietto 38°, Unicorno 36°, Leoncino 33°,
+  Principessa 32°, Dinosauro/Pulcino 31°); **landscape mobile**
+  (altezza ≤540px, es. 844×390): pannello compatto su due righe
+  (10 personaggi in riga unica, movimenti+espressioni sotto), scala
+  canvas 1,06 con origine 63% e FOV per altezza reale incluse
+  orecchie/corona/corno/cresta (Robottino 32°, Gattino 36°, Orsetto 35°,
+  Coniglietto 39°, Principessa 35°, Unicorno 38°, Dinosauro 34°,
+  Leoncino 36°, Cagnolino 33°, Pulcino 34°): tutti grandi, interi e in
+  primo piano, 23 controlli raggiungibili senza scorrimento, stato a
+  sinistra senza coprire la testa;
 - `prefers-reduced-motion`: movimenti diversi da Fermo disabilitati nel
   prototipo e stato dichiarato in UI. Il respiro/idle interno della scheda
   resta quello esistente.
@@ -224,7 +289,7 @@ Non toccati:
 - `npm run build:characters`;
 - `node tests/character-system.test.mjs`;
 - `npm test`, `npm run typecheck`, `npm run build`;
-- headless Chromium mobile/desktop: cambio 4 personaggi ripetuto, slot unici,
+- headless Chromium mobile/desktop: cambio 10 personaggi ripetuto, slot unici,
   movimenti/espressioni, screenshot, 0 richieste esterne, 0 errori console.
 
 Evidenze fuori repo:
@@ -232,7 +297,7 @@ Evidenze fuori repo:
 con report, headless JSON, screenshot/contact sheet e diff.
 
 Galaxy A15 reale: **NON TESTATO** — fluidità, leggibilità pannello, orecchie
-lunghe in portrait, coda durante rotazione, batteria/calore e tocco restano da
+lunghe/corona/corno in portrait, code durante rotazione, batteria/calore e tocco restano da
 verificare da Betty.
 
 ## Piano integrazione dopo approvazione Betty
@@ -242,7 +307,7 @@ Solo dopo prova telefono e approvazione esplicita:
 1. Portare `character-system.js` nel ponte runtime di `AvatarFrame.tsx`,
    iniettandolo nello stesso scope scheda come fa il generatore prototipo.
 2. Estendere liste chiuse:
-   - `CharacterId = 'robottino' | 'gattino' | 'orsetto' | 'coniglietto'`;
+   - `CharacterId` con i 10 ID del selettore prototipo;
    - comando `{ type: 'character', value: CharacterId }`;
    - validazione parent e bridge, ID sconosciuto ignorato con errore onesto.
 3. Aggiungere selezione personaggio in Personalizza/Movimenti con pannello
@@ -296,7 +361,13 @@ autosalvataggio che può sovrascrivere scelte.
 
 Correzioni in questo sistema:
 
-- solo Robottino + 3 personaggi richiesti, slot unici e dispose;
+- Robottino + 9 personaggi, slot unici e dispose; i sei restanti del
+  vecchio elenco (Principessa, Unicorno, Dinosauro, Leoncino, Cagnolino,
+  Pulcino) ricostruiti con dettagli aderenti: corona/capelli senza gonna
+  né oggetto pancia, corno+criniera arcobaleno, placche testa-coda,
+  criniera ad anello, orecchie cadenti+macchia occhio, becco integrato+
+  ali laterali. Niente disco pancia, niente code generiche uguali,
+  niente nasi/becco staccati;
 - orecchie gatto triangolari, orso tonde grandi, coniglio lunghe con punta
   piegata; code tutte diverse: curva gatto, corta orso, ponpon coniglio;
 - muso orso integrato, baffi gatto corti luminosi ai lati, nasi aderenti;
