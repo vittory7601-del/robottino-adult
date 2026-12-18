@@ -120,8 +120,10 @@ check('cambio ripetuto senza duplicati e dispose', () => {
   for (const id of ['gattino', 'orsetto', 'coniglietto', 'gattino', 'robottino', 'coniglietto']) {
     assert.equal(manager.setCharacter(id).ok, true);
     const stats = manager.stats();
-    const expected = id === 'robottino' ? 0 : 1;
-    for (const slot of system.CHARACTER_SLOTS) assert.equal(stats.slotCounts[slot], expected, `${id}:${slot}`);
+    for (const slot of system.CHARACTER_SLOTS) {
+      const expected = id === 'robottino' || slot === 'outfit' ? 0 : 1;
+      assert.equal(stats.slotCounts[slot], expected, `${id}:${slot}`);
+    }
     if (id !== 'robottino') assert.ok(stats.meshCount >= 8, `${id} mesh ${stats.meshCount}`);
   }
   assert.ok(manager.stats().disposedGeometryCount > 20);
@@ -133,7 +135,7 @@ check('elementi agganciati ai gruppi rig corretti', () => {
   const manager = system.createCharacterManager({ THREE, rig });
   manager.setCharacter('gattino');
   assert.equal(rig.head.children.filter((child) => child.userData.characterSlot).length, 2);
-  assert.equal(rig.torso.children.filter((child) => child.userData.characterSlot).length, 2);
+  assert.equal(rig.torso.children.filter((child) => child.userData.characterSlot).length, 1); // solo coda: pancia pulita
   assert.equal(rig.rightElbow.children.filter((child) => child.userData.characterSlot).length, 1);
   assert.equal(rig.leftElbow.children.length, 0);
 });
@@ -167,32 +169,39 @@ check('framing coniglietto include orecchie lunghe', () => {
   }
 });
 
-check('outfit fuori da simbolo e cuore petto', () => {
-  const zone = system.CHEST_SAFE_ZONE;
+check('animaletti senza oggetti su pancia/petto', () => {
   for (const id of ['gattino', 'orsetto', 'coniglietto']) {
+    const definition = system.CHARACTER_DEFINITIONS.find((item) => item.id === id);
+    assert.equal(definition.slots.outfit, 'none', id);
     const rig = fakeRig();
     const manager = system.createCharacterManager({ THREE, rig });
     manager.setCharacter(id);
-    const outfit = rig.torso.children.find((child) => child.userData.characterSlot === 'outfit');
-    assert.ok(outfit, id);
-    outfit.traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      const isTorus = /Collar|Scarf$|SweaterBand|SweaterStripe/.test(mesh.name);
-      const isCapsule = /Slot$/.test(mesh.name);
-      const halfX = isTorus ? 0.44 : isCapsule ? 0.04 : Math.abs(mesh.scale.x);
-      const halfY = isTorus ? 0.09 : isCapsule ? 0.03 : Math.abs(mesh.scale.y);
-      const frontZ = mesh.position.z + (isTorus ? 0.44 : isCapsule ? 0.02 : Math.abs(mesh.scale.z));
-      const overlapsXY =
-        mesh.position.x + halfX > zone.minX && mesh.position.x - halfX < zone.maxX &&
-        mesh.position.y + halfY > zone.minY && mesh.position.y - halfY < zone.maxY;
-      // Collari/sciarpa al collo e bande basse possono circondare il torso,
-      // ma nessun pannello frontale deve stare davanti a simbolo/cuore
-      // (z simbolo circa 0,375-0,415; cuore z circa 0,40-0,45).
-      if (overlapsXY) {
-        assert.ok(frontZ < 0.34, `${id}:${mesh.name} frontZ=${frontZ}`);
-      }
-    });
+    const torsoSlots = rig.torso.children
+      .filter((child) => child.userData.characterSlot)
+      .map((child) => child.userData.characterSlot);
+    assert.deepEqual(torsoSlots, ['tail'], `${id}: sul torso solo la coda`);
+    assert.equal(manager.stats().slotCounts.outfit, 0, id);
+    const names = [];
+    rig.torso.traverse((child) => { if (child.name) names.push(child.name); });
+    assert.ok(!names.some((name) => /Collar|Bell|Suit|Scarf|Sweater|Vest|Button|Bow/.test(name)),
+      `${id}: nessun collare/campanella/gilet/sciarpa/fiocco/bottoni (${names.join(',')})`);
   }
+});
+
+check('maschere animaletti colore abbinato e bordo senza contrasto', () => {
+  const expected = { gattino: '#b85c38', orsetto: '#6f421f', coniglietto: '#6d5aa8' };
+  for (const [id, mask] of Object.entries(expected)) {
+    const definition = system.CHARACTER_DEFINITIONS.find((item) => item.id === id);
+    assert.equal(definition.palette.mask, mask, id);
+    assert.equal(definition.palette.border, definition.palette.mask, `${id}: bordo = maschera`);
+    assert.equal(definition.palette.eyes, '#7df9ff', `${id}: occhi ciano leggibili`);
+  }
+  const broken = structuredClone(system.CHARACTER_DEFINITIONS);
+  broken[1].palette.border = '#334155';
+  broken[2].slots.outfit = 'bear-scarf-sweater';
+  const errors = system.validateCharacterDefinitions(broken);
+  assert.ok(errors.includes('mask-border-contrast:gattino'));
+  assert.ok(errors.includes('torso-outfit-not-empty:orsetto'));
 });
 
 check('framing landscape mobile grande per tutti', () => {
@@ -215,9 +224,9 @@ check('forma maschera distinta per proporzioni, originale 1x1', () => {
     return shape.x / shape.y;
   };
   assert.equal(aspect('robottino'), 1);
-  assert.ok(aspect('gattino') > 1.1, 'gattino larga/bassa');
-  assert.ok(aspect('orsetto') > 1 && aspect('orsetto') < aspect('gattino'), 'orsetto quasi tonda');
-  assert.ok(aspect('coniglietto') < 0.95, 'coniglietto stretta/alta');
+  assert.ok(aspect('gattino') > 1.04, 'gattino larga');
+  assert.ok(aspect('orsetto') < 1 && aspect('orsetto') > aspect('coniglietto'), 'orsetto quasi tonda');
+  assert.ok(aspect('coniglietto') < 0.94, 'coniglietto stretta/alta');
 });
 
 check('code orsetto/coniglietto sporgono lateralmente dal torso', () => {
@@ -244,6 +253,8 @@ check('bootstrap prototipo read-only nel generatore', () => {
   assert.ok(generator.includes('if (suppressAutosave) return false; // prototipo read-only'));
   assert.ok(generator.includes('return false; // prototipo read-only: nessuna scrittura storage'));
   assert.ok(generator.includes('// prototipo read-only: nessuna cancellazione storage'));
+  assert.ok(generator.includes("rig.head.getObjectByName('MaskSetting')"));
+  assert.ok(generator.includes('maskSetting.visible = isOriginal'));
 });
 
 console.log(`Character system: ${passed}/${passed} PASS`);
