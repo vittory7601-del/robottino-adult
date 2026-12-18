@@ -35,7 +35,8 @@
       label: 'Robottino',
       description: 'Originale invariato, senza elementi aggiunti.',
       palette: null,
-      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30 },
+      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 32 },
+      maskShape: { x: 1, y: 1 },
       slots: { mask: 'none', ears: 'none', tail: 'none', outfit: 'none', accessory: 'none' }
     },
     {
@@ -43,7 +44,8 @@
       label: 'Gattino',
       description: 'Orecchie triangolari, strisce albicocca, baffi luminosi, coda curva, collare ottanio e gilet corallo.',
       palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
-      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30 },
+      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 36 },
+      maskShape: { x: 0.96, y: 0.86 },
       colors: {
         fur: '#e9a45b', furDark: '#c46a2d', inner: '#fff0d6', cream: '#fff0d6',
         accent: '#17879a', accentDark: '#f08a68', gold: '#e8b84b', line: '#65e8ff'
@@ -55,7 +57,8 @@
       label: 'Orsetto',
       description: 'Orecchie tonde, muso crema, sopracciglia miele, coda corta, sciarpa salvia e salopette.',
       palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
-      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30 },
+      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 35 },
+      maskShape: { x: 0.99, y: 0.97 },
       colors: {
         fur: '#c98a45', furDark: '#8a5a33', inner: '#fff0d6', cream: '#fff0d6',
         accent: '#9dba96', accentDark: '#c98a45', gold: '#e8b84b', line: '#8a5a33'
@@ -67,7 +70,8 @@
       label: 'Coniglietto',
       description: 'Orecchie lunghe con punta piegata, ciuffo lavanda, ponpon, fiocco menta e gilet.',
       palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
-      framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 38 },
+      framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 38, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 39 },
+      maskShape: { x: 0.90, y: 1 },
       colors: {
         fur: '#b9a7e6', furDark: '#9d8bd0', inner: '#f4a9c0', cream: '#ffffff',
         accent: '#b9a7e6', accentDark: '#a8ddd0', gold: '#e8b84b', line: '#f4a9c0'
@@ -323,16 +327,16 @@
     function buildBearTail(definition) {
       var group = slotGroup(definition, 'tail');
       ellipsoid(group, material(definition.colors.cream), 'BearTail',
-        [0.42, -0.72, -0.28], [0.17, 0.16, 0.15]);
+        [-0.52, -0.84, -0.02], [0.24, 0.18, 0.17]);
       return group;
     }
 
     function buildRabbitTail(definition) {
       var group = slotGroup(definition, 'tail');
       ellipsoid(group, material('#ffffff'), 'RabbitPonpon',
-        [0.44, -0.68, -0.27], [0.20, 0.19, 0.17]);
+        [-0.54, -0.82, 0.00], [0.24, 0.21, 0.19]);
       ellipsoid(group, material(definition.colors.inner), 'RabbitPonponShade',
-        [0.50, -0.62, -0.16], [0.10, 0.09, 0.06]);
+        [-0.63, -0.76, 0.08], [0.11, 0.10, 0.07]);
       return group;
     }
 
