@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from './types';
 import type { VoiceLike, VoiceSettings } from './speech';
 import MemoryPanel, { type PendingProposal } from './MemoryPanel';
 import type { MemoryRecord, MemorySettings } from './memory';
+import type { LocalAiSettings } from './localAi';
 
 const QUICK = ['Saluta', 'Balla', 'Oggi', 'Lista spesa', 'Spiaggia', 'Stanza', 'Fumetto', 'Aiuto'];
 
@@ -35,6 +36,13 @@ interface Props {
   onClearAllMemory: () => void;
   onExportMemory: () => void;
   onImportMemory: (file: File) => Promise<string>;
+  localAiSettings: LocalAiSettings;
+  localAiStatus: string;
+  localAiChecking: boolean;
+  localAiBusy: boolean;
+  onLocalAiSettingsChange: (settings: LocalAiSettings) => string | null;
+  onCheckLocalAi: () => void;
+  onStopLocalAi: () => void;
 }
 
 export default function AssistantPanel({
@@ -56,8 +64,16 @@ export default function AssistantPanel({
   memories, memorySettings, memoryBackend, pendingProposal,
   onConfirmProposal, onCancelProposal, onToggleHistory, onEditMemory,
   onDeleteMemory, onClearHistory, onClearAllMemory, onExportMemory, onImportMemory,
+  localAiSettings, localAiStatus, localAiChecking, localAiBusy,
+  onLocalAiSettingsChange, onCheckLocalAi, onStopLocalAi,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
+  const [localAiUrlDraft, setLocalAiUrlDraft] = useState(localAiSettings.baseUrl);
+  const [localAiUrlError, setLocalAiUrlError] = useState('');
+
+  useEffect(() => {
+    setLocalAiUrlDraft(localAiSettings.baseUrl);
+  }, [localAiSettings.baseUrl]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -148,6 +164,65 @@ export default function AssistantPanel({
         è garantito offline; l’app non salva l’audio.
       </p>
 
+      <details className="local-ai-panel">
+        <summary>IA locale {localAiSettings.enabled ? 'accesa' : 'spenta'}</summary>
+        <div className="local-ai-body">
+          <label className="memory-toggle">
+            <input
+              type="checkbox"
+              checked={localAiSettings.enabled}
+              onChange={(event) => {
+                setLocalAiUrlError(onLocalAiSettingsChange({
+                  ...localAiSettings,
+                  enabled: event.target.checked,
+                }) ?? '');
+              }}
+            />
+            <span>
+              Usa il modello sul telefono per le domande conversazionali non gestite dai comandi locali.
+              È spenta di default.
+            </span>
+          </label>
+          <label className="local-ai-url">
+            Indirizzo llama-server (solo questo telefono)
+            <input
+              value={localAiUrlDraft}
+              onChange={(event) => setLocalAiUrlDraft(event.target.value)}
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby="local-ai-privacy"
+            />
+          </label>
+          <div className="memory-actions wrap">
+            <button
+              type="button"
+              onClick={() => setLocalAiUrlError(onLocalAiSettingsChange({
+                ...localAiSettings,
+                baseUrl: localAiUrlDraft,
+              }) ?? '')}
+            >
+              Salva indirizzo
+            </button>
+            <button type="button" disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}>
+              {localAiChecking ? 'Provo…' : 'Prova connessione'}
+            </button>
+            {localAiBusy && (
+              <button type="button" onClick={onStopLocalAi}>Ferma risposta</button>
+            )}
+          </div>
+          <p className="local-ai-status" role="status" aria-live="polite">
+            {localAiUrlError || localAiStatus}
+          </p>
+          <p className="memory-privacy" id="local-ai-privacy">
+            Accetta solo http://127.0.0.1 o http://localhost, senza API key.
+            Al modello invio solo la domanda corrente e un breve prompt di sistema:
+            niente memoria, cronologia, organizzatore, foto o allegati.
+            Chrome può chiedere il permesso di accesso alla rete locale.
+          </p>
+        </div>
+      </details>
+
       <MemoryPanel
         memories={memories}
         settings={memorySettings}
@@ -187,7 +262,16 @@ export default function AssistantPanel({
             <time>{message.time}</time>
           </div>
         ))}
-        {thinking && <div className="chat-bubble robot thinking">Robottino sta pensando…</div>}
+        {thinking && (
+          <div className="chat-bubble robot thinking">
+            {localAiBusy ? 'Il modello locale sta pensando…' : 'Robottino sta pensando…'}
+            {localAiBusy && (
+              <button type="button" className="thinking-stop" onClick={onStopLocalAi}>
+                Ferma
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <div className="chat-input-row">
         <input
