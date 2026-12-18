@@ -37,6 +37,59 @@ if (occurrences !== 1) {
 }
 if (system.includes('</script')) throw new Error('character-system.js contiene </script');
 
+/*
+ * Bootstrap read-only del prototipo (correzione collaudo 18 dic):
+ * la scheda originale, all'apertura, sonda localStorage con set/remove e
+ * chiama saveNow(false) dopo il caricamento, riscrivendo/normalizzando la
+ * personalizzazione (un campo extra andava perso). Nel SOLO file generato:
+ * - sonda storage in sola lettura (getItem);
+ * - suppressAutosave=true fin dalla dichiarazione, prima del load;
+ * - saveNow() esce subito se suppressAutosave è attivo (la scheda originale
+ *   controllava il flag solo in scheduleAutosave);
+ * - storeSet/storeRemove diventano no-op: nessun percorso del prototipo,
+ *   clic inclusi, può scrivere o cancellare la personalizzazione.
+ * Le schede su disco restano byte-identiche; ogni sostituzione è verificata
+ * a occorrenza unica, altrimenti la generazione fallisce.
+ */
+function replaceOnce(source, from, to, label) {
+  const occurrences = source.split(from).length - 1;
+  if (occurrences !== 1) {
+    throw new Error(`Trasformazione read-only ${label}: atteso 1, trovato ${occurrences}`);
+  }
+  return source.replace(from, to);
+}
+let readOnlySheet = sheet;
+readOnlySheet = replaceOnce(readOnlySheet,
+  "      localStorage.setItem(storageKey + '-test', '1');\n      localStorage.removeItem(storageKey + '-test');",
+  "      localStorage.getItem(storageKey); // prototipo read-only: sonda senza scrittura",
+  'sonda storage');
+readOnlySheet = replaceOnce(readOnlySheet,
+  '    var suppressAutosave = false, autosaveTimer = null;',
+  '    var suppressAutosave = true, autosaveTimer = null; // prototipo read-only: attivo prima del load',
+  'suppressAutosave iniziale');
+readOnlySheet = replaceOnce(readOnlySheet,
+  '    function saveNow(showMsg){\n      custom.roundEyes = roundEyes;',
+  '    function saveNow(showMsg){\n      if (suppressAutosave) return false; // prototipo read-only\n      custom.roundEyes = roundEyes;',
+  'guardia saveNow');
+readOnlySheet = replaceOnce(readOnlySheet,
+  `    function storeSet(k, v){
+      if (storageOK) { try { localStorage.setItem(k, v); return true; } catch (e) { storageOK = false; } }
+      memoryStore[k] = v; return false;
+    }`,
+  `    function storeSet(k, v){
+      return false; // prototipo read-only: nessuna scrittura storage
+    }`,
+  'storeSet no-op');
+readOnlySheet = replaceOnce(readOnlySheet,
+  `    function storeRemove(k){
+      if (storageOK) { try { localStorage.removeItem(k); } catch (e) {} }
+      delete memoryStore[k];
+    }`,
+  `    function storeRemove(k){
+      // prototipo read-only: nessuna cancellazione storage
+    }`,
+  'storeRemove no-op');
+
 const bootstrap = String.raw`
     /* ===== Prototipo isolato personaggi 3D (generato) =====
        Iniettato nello scope init(): ha accesso reale a rig.head/torso/gomiti.
@@ -58,7 +111,6 @@ const bootstrap = String.raw`
       // punte orecchie entrano nel viewport senza sollevare troppo i piedi.
       'body[data-character="coniglietto"] #app canvas{transform:scale(.80);transform-origin:50% 60%}',
       '@media (min-aspect-ratio:1/1){body[data-character="coniglietto"] #app canvas{transform:scale(.84);transform-origin:50% 56%}}',
-      '@media (orientation:landscape) and (max-height:540px){body[data-character="coniglietto"] #app canvas{transform:scale(.80);transform-origin:50% 56%}}',
       'body.panel-open #app{bottom:148px!important}',
       '#characterPrototype{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(7,18,36,.78);backdrop-filter:blur(10px);border-top:1px solid rgba(148,197,255,.28);color:#eef6ff}',
       '#characterPrototype .row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px 0}',
@@ -69,7 +121,10 @@ const bootstrap = String.raw`
       '#characterStatus{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;z-index:20;text-align:center;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.55);pointer-events:none}',
       '#characterStatus small{display:block;margin-top:3px;font-size:12px;font-weight:600;opacity:.9}',
       '@media (max-width:520px){#app{bottom:154px!important}#characterPrototype button{font-size:13px;padding:8px 9px}}',
-      '@media (orientation:landscape) and (max-height:540px){#app{bottom:112px!important}#characterPrototype{padding-top:4px}#characterPrototype button{min-height:32px;padding:5px 9px}#characterStatus{font-size:14px}}',
+      // Landscape mobile (es. 844x390): pannello compatto su due righe
+      // (personaggi+movimenti, poi espressioni), personaggio grande e
+      // intero sopra, stato a sinistra senza coprire orecchie/testa.
+      '@media (orientation:landscape) and (max-height:540px){#app{bottom:80px!important}body.panel-open #app{bottom:80px!important}#characterPrototype{display:flex;flex-wrap:wrap;gap:4px;padding:5px 8px calc(5px + env(safe-area-inset-bottom))}#characterPrototype .row{flex:1 1 auto;padding:0;gap:4px}#characterPrototype .row:nth-child(1){flex-basis:33%}#characterPrototype .row:nth-child(2){flex-basis:64%}#characterPrototype .row:nth-child(3){flex-basis:100%}#characterPrototype button{min-height:30px;padding:4px 7px;font-size:12.5px}#characterStatus{left:12px;right:auto;max-width:34%;text-align:left;font-size:14px}#characterStatus small{display:none}}',
       '@media (prefers-reduced-motion:reduce){#characterPrototype button{transition:none}}'
     ].join('\n');
     document.head.appendChild(characterStyle);
@@ -97,6 +152,16 @@ const bootstrap = String.raw`
       rig.eyeGlow.needsUpdate = true;
       var isOriginal = definition && definition.id === 'robottino';
       rig.setMaskType(isOriginal ? originalMaskType : 'classica');
+      // Forma maschera distinta per proporzioni della piastra esistente
+      // (Gattino larga/bassa, Orsetto quasi tonda, Coniglietto stretta/alta;
+      // Robottino 1x1). Solo scala x/y della FacePlate incastonata: occhi,
+      // dettagli e maschere Classica/Con viso/Dolce restano quelli del rig,
+      // ripristinati a 1x1 tornando a Robottino.
+      var facePlate = rig.head.getObjectByName('FacePlate');
+      if (facePlate) {
+        var shape = definition.maskShape || { x: 1, y: 1 };
+        facePlate.scale.set(shape.x, shape.y, 1);
+      }
       originalAccessories.forEach(function (entry) {
         // Cuoricino petto: conserva la scelta originale anche nei personaggi;
         // outfit spostati sui fianchi lo lasciano libero insieme al simbolo.
@@ -180,18 +245,21 @@ ${system}
     function applyPrototypeFraming(definition) {
       var framing = definition.framing || { portraitScale: 0.84, landscapeScale: 0.84, originY: 56 };
       var landscape = window.innerWidth >= window.innerHeight;
-      var scale = landscape ? framing.landscapeScale : framing.portraitScale;
-      if (landscape && window.innerHeight <= 540 && definition.id === 'coniglietto') scale = 0.80;
-      // Bounds camera reali: in landscape la scheda avvicina la camera
-      // (z 5,2) e le orecchie lunghe uscivano dal frustum prima del CSS.
-      // FOV più largo solo per Coniglietto include punte e piedi nel canvas.
-      camera.fov = landscape
-        ? (window.innerHeight <= 540 && definition.id === 'coniglietto'
-          ? 40 : (framing.cameraFovLandscape || 30))
-        : 30;
+      var landscapeSmall = landscape && window.innerHeight <= 540;
+      // Landscape mobile: scala canvas 1,06 con origine 63% e FOV
+      // per personaggio calcolato sulle altezze reali (orecchie incluse):
+      // personaggio grande/intero sopra il pannello compatto da ~80px.
+      // Portrait e desktop restano come prima.
+      var scale = landscapeSmall
+        ? (framing.landscapeSmallScale || 1)
+        : landscape ? framing.landscapeScale : framing.portraitScale;
+      camera.fov = landscapeSmall
+        ? (framing.landscapeSmallFov || framing.cameraFovLandscape || 30)
+        : landscape ? (framing.cameraFovLandscape || 30) : 30;
       camera.updateProjectionMatrix();
       renderer.domElement.style.transform = 'scale(' + scale + ')';
-      renderer.domElement.style.transformOrigin = '50% ' + framing.originY + '%';
+      renderer.domElement.style.transformOrigin = '50% ' +
+        (landscapeSmall ? (framing.landscapeSmallOriginY || framing.originY) : framing.originY) + '%';
       document.body.dataset.framingScale = String(scale);
       document.body.dataset.cameraFov = String(camera.fov);
     }
@@ -225,7 +293,12 @@ ${system}
       setCharacter: setPrototypeCharacter,
       stats: function () { return characterManager.stats(); },
       chestSafeZone: RobottinoCharacterSystem.CHEST_SAFE_ZONE,
-      heartVisible: function () { return heartGroup.visible; }
+      heartVisible: function () { return heartGroup.visible; },
+      readOnlyStorage: true,
+      facePlateScale: function () {
+        var plate = rig.head.getObjectByName('FacePlate');
+        return plate ? { x: plate.scale.x, y: plate.scale.y } : null;
+      }
     };
     setPrototypeCharacter('robottino');
     markOn('[data-prototype-motion]', 'idle');
@@ -235,7 +308,7 @@ ${system}
     window.dispatchEvent(new CustomEvent('robottino-characters-ready'));
 `;
 
-const generated = sheet
+const generated = readOnlySheet
   .replace(marker, marker + '\n' + bootstrap)
   .replace(
     '<title>Robottino Adult — scheda animazioni v4 — gambe personalizzabili</title>',
