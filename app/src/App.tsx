@@ -33,6 +33,10 @@ import {
   type OrganizerItem, type OrganizerKind, type OrganizerSettings,
 } from './assistant/organizer';
 import { knowledgeReply } from './assistant/knowledge';
+import {
+  LocalAiError, askLocalAi, checkLocalAiConnection, loadLocalAiSettings,
+  normalizeLocalAiBaseUrl, saveLocalAiSettings, type LocalAiSettings,
+} from './assistant/localAi';
 import { FALLBACKS } from './assistant/replies';
 import WellbeingPanel, { type WellbeingAvatarCue } from './assistant/WellbeingPanel';
 import CameraPanel, { type CameraAvatarCue } from './assistant/CameraPanel';
@@ -120,6 +124,12 @@ export default function App() {
   const [cameraRequestedFacingNonce, setCameraRequestedFacingNonce] = useState(0);
   const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
   const [historyCount, setHistoryCount] = useState(0);
+  const [localAiSettings, setLocalAiSettings] = useState<LocalAiSettings>(() => loadLocalAiSettings());
+  const [localAiStatus, setLocalAiStatus] = useState(() => loadLocalAiSettings().enabled
+    ? 'IA locale accesa, connessione non ancora provata.'
+    : 'IA locale spenta. Avvia llama-server in Termux, poi prova la connessione.');
+  const [localAiChecking, setLocalAiChecking] = useState(false);
+  const [localAiBusy, setLocalAiBusy] = useState(false);
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
   const [avatarReloadKey, setAvatarReloadKey] = useState(0);
   const cameraPhotoPresentRef = useRef(false);
@@ -149,6 +159,9 @@ export default function App() {
   const gameRef = useRef<ActiveGame>(null);
   const lastTopicRef = useRef<string>('');
   const lastReplyRef = useRef<string>('');
+  const localAiSettingsRef = useRef(localAiSettings);
+  const localAiAbortRef = useRef<AbortController | null>(null);
+  const localAiCheckAbortRef = useRef<AbortController | null>(null);
 
   const speechRef = useRef<SpeechController | null>(null);
   if (!speechRef.current) {
@@ -909,6 +922,53 @@ export default function App() {
     }
   };
 
+
+  const updateLocalAiSettings = (next: LocalAiSettings): string | null => {
+    const baseUrl = normalizeLocalAiBaseUrl(next.baseUrl);
+    if (!baseUrl) {
+      return 'Indirizzo non valido: usa solo http://127.0.0.1:8080 oppure http://localhost:8080.';
+    }
+    const saved = saveLocalAiSettings({ enabled: next.enabled, baseUrl });
+    const wasEnabled = localAiSettingsRef.current.enabled;
+    localAiSettingsRef.current = saved;
+    setLocalAiSettings(saved);
+    if (!saved.enabled) {
+      localAiAbortRef.current?.abort();
+      setLocalAiStatus('IA locale spenta. I comandi e le risposte locali restano attivi.');
+    } else if (!wasEnabled) {
+      setLocalAiStatus('IA locale accesa. Tocca “Prova connessione” per verificare llama-server.');
+    } else {
+      setLocalAiStatus(`Indirizzo IA locale salvato: ${saved.baseUrl}`);
+    }
+    return null;
+  };
+
+  const checkLocalAi = async () => {
+    if (localAiChecking || localAiBusy) return;
+    const controller = new AbortController();
+    localAiCheckAbortRef.current = controller;
+    setLocalAiChecking(true);
+    setLocalAiStatus('Provo la connessione locale… Chrome potrebbe chiedere il permesso.');
+    try {
+      const result = await checkLocalAiConnection(localAiSettingsRef.current, {
+        signal: controller.signal,
+      });
+      setLocalAiStatus(`Connessione riuscita: ${result.model} è pronto su ${localAiSettingsRef.current.baseUrl}.`);
+    } catch (error) {
+      setLocalAiStatus(error instanceof LocalAiError
+        ? error.message
+        : 'Connessione locale non riuscita. Controlla Termux e riprova.');
+    } finally {
+      if (localAiCheckAbortRef.current === controller) localAiCheckAbortRef.current = null;
+      setLocalAiChecking(false);
+    }
+  };
+
+  const stopLocalAi = () => {
+    localAiAbortRef.current?.abort();
+    setLocalAiStatus('Fermo la risposta del modello locale…');
+  };
+
   const sendChat = (rawText: string, fromVoice = false) => {
     const text = rawText.trim();
     if (!text || thinking) return;
@@ -1388,6 +1448,10 @@ export default function App() {
     let result = memoryResult
       ?? knowledgeReply(text, { items: organizerItemsRef.current, memories: memoriesRef.current })
       ?? interpret(text, messageId.current + 1);
+    const localAiCandidate = !memoryResult
+      && !sensitiveReason(text)
+      && (FALLBACKS.includes(result.reply)
+        || result.reply.startsWith('Su questo non ho una spiegazione locale affidabile'));
     if (!memoryResult) {
       if (FALLBACKS.includes(result.reply)) {
         result = { ...result, reply: pickAvoid(FALLBACKS, messageId.current + 13, lastReplyRef.current) };
@@ -1395,7 +1459,7 @@ export default function App() {
       const wbSettings = wellbeingRef.current.settings;
       const jokeEvery = wbSettings.jokeLevel === 3 ? 3 : wbSettings.jokeLevel === 2 ? 6
         : wbSettings.jokeLevel === 1 ? 12 : 0;
-      if (jokeEvery && wbSettings.tone !== 'professionale'
+      if (!localAiCandidate && jokeEvery && wbSettings.tone !== 'professionale'
         && (messageId.current + 1) % jokeEvery === 0
         && !result.reply.includes('?')) {
         result = {
@@ -1408,7 +1472,7 @@ export default function App() {
       else if (/\b(voce|parla|microfono)\b/.test(normalized)) lastTopicRef.current = 'voce';
     }
     lastReplyRef.current = result.reply;
-    if (!memoryResult) {
+    if (!memoryResult && !localAiCandidate) {
       const name = memoriesRef.current.find((r) => r.kind === 'nome');
       if (name && [' ciao ', ' buongiorno ', ' buonasera ', ' salve '].some((g) => normalized.includes(g))) {
         result = { ...result, reply: `Ciao ${name.text}! ${result.reply.replace(/^Ciao[^!]*!\s*/, '')}` };
@@ -1475,32 +1539,76 @@ export default function App() {
     if (result.needsPersonalisation || shouldSpeak) {
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'ascolto' });
     }
-    timers.current.push(window.setTimeout(() => {
+    const deliverReply = (finalResult: typeof result) => {
       const replyTime = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
       setMessages((prev) => {
         const next = [...prev.slice(-99),
-          { id: ++messageId.current, role: 'robot' as const, text: result.reply, time: replyTime }];
+          { id: ++messageId.current, role: 'robot' as const, text: finalResult.reply, time: replyTime }];
         if (!skipPersist) persistMessages(next);
         return next;
       });
       setThinking(false);
-      finalExpressionRef.current = result.expression;
-      result.actions.forEach(runAction);
-      if (!result.actions.some((action) => action.type === 'emotion')) {
+      setLocalAiBusy(false);
+      finalExpressionRef.current = finalResult.expression;
+      finalResult.actions.forEach(runAction);
+      if (!finalResult.actions.some((action) => action.type === 'emotion')) {
         avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
       }
       // Comic text synchronises with the reply. The bubble itself is shown
       // only if Betty enabled it, or explicitly asked to show it above.
-      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: result.reply, user: text });
+      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: finalResult.reply, user: text });
       avatarRef.current?.sendExpression('parla');
       const spoken = shouldSpeak
-        ? speechRef.current?.speak(result.reply, voiceSettingsRef.current)
+        ? speechRef.current?.speak(finalResult.reply, voiceSettingsRef.current)
         : false;
       if (!spoken) {
         timers.current.push(window.setTimeout(
-          () => avatarRef.current?.sendExpression(result.expression), 1500));
+          () => avatarRef.current?.sendExpression(finalResult.expression), 1500));
       }
-    }, 450));
+    };
+
+    const stillFallback = FALLBACKS.includes(result.reply)
+      || result.reply.startsWith('Su questo non ho una spiegazione locale affidabile');
+    if (localAiCandidate && stillFallback && localAiSettingsRef.current.enabled) {
+      const controller = new AbortController();
+      localAiAbortRef.current = controller;
+      setLocalAiBusy(true);
+      setLocalAiStatus('Chiedo al modello locale sul telefono…');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'pensiero' });
+      void askLocalAi(localAiSettingsRef.current, text, { signal: controller.signal })
+        .then((reply) => {
+          lastReplyRef.current = reply;
+          setLocalAiStatus('Risposta ricevuta dal modello locale.');
+          deliverReply({
+            reply,
+            actions: [{ type: 'emotion', value: 'comprensione' }],
+            expression: 'felice',
+            needsPersonalisation: true,
+          });
+        })
+        .catch((error: unknown) => {
+          const cancelled = error instanceof LocalAiError && error.code === 'cancelled';
+          const detail = error instanceof LocalAiError
+            ? error.message
+            : 'Il modello locale non ha risposto.';
+          setLocalAiStatus(detail);
+          deliverReply(cancelled ? {
+            reply: 'Va bene, ho fermato la risposta del modello locale.',
+            actions: [{ type: 'emotion', value: 'comprensione' }],
+            expression: 'calmo',
+            needsPersonalisation: true,
+          } : {
+            ...result,
+            reply: `${result.reply} ${detail}`,
+          });
+        })
+        .finally(() => {
+          if (localAiAbortRef.current === controller) localAiAbortRef.current = null;
+          setLocalAiBusy(false);
+        });
+    } else {
+      timers.current.push(window.setTimeout(() => deliverReply(result), 450));
+    }
   };
   sendChatRef.current = sendChat;
 
@@ -1663,6 +1771,13 @@ export default function App() {
             }
             return `Import completato: ${parsed.added.length} ricordi aggiunti, ${parsed.skipped} saltati (duplicati o limite). Nulla è stato sovrascritto.`;
           }}
+          localAiSettings={localAiSettings}
+          localAiStatus={localAiStatus}
+          localAiChecking={localAiChecking}
+          localAiBusy={localAiBusy}
+          onLocalAiSettingsChange={updateLocalAiSettings}
+          onCheckLocalAi={() => { void checkLocalAi(); }}
+          onStopLocalAi={stopLocalAi}
         />
       )}
 
