@@ -27,7 +27,7 @@ autorizzazione esplicita di Betty.
 | 10 — IA locale opzionale | Branch separato `fase-10-ia-locale`, nessun merge | Client loopback per llama-server in Termux sullo stesso telefono, spento di default, comandi locali prioritari, prova connessione, timeout/stop e fallback onesto. |
 | 11 — Interfaccia snella e moderna | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge | Dock con 4 azioni e menu Altro, finestre a scomparsa, grafica blu notte/grafite matura, pannelli secondari lazy, precache essenziale, preset reversibile Studio moderno, ascolto continuo facoltativo e tono circostanziale 0.11.2. Dettagli in `docs/FASE-11-SNELLO-MODERNO.md`. |
 | 12A — Controllo vocale | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge, versione pubblicata 0.12.0 | Registro azioni tipizzato/validato, navigazione vocale con sezioni e aiuto contestuale, personalizzazione vocale completa tramite bridge allowlist, look, configurazioni nominate, contesto/annulla e sequenze fino a 3 azioni. Dettagli in `docs/FASE-12A-CONTROLLO-VOCALE.md`. Telefono/microfono reale NON TESTATO. |
-| 13 — Micro-interazioni lotti A+B+C | Lavoro locale su copia Fase 11/12A, versione 0.15.0, nessuna pubblicazione in questo incremento | Motore compositivo leggero con 94 stati: 30 lotto A + 32 lotto B scrivania/oggetti e corpo/cooperazione + 32 lotto C visiera/petto e routine scelta/assistenza; catalogo Movimenti con ricerca, simboli/oggetti SVG leggeri a lato, comandi voce/testo e circostanze reali o anteprime esplicite. Dettagli in `docs/FASE-13-MICRO-INTERAZIONI.md`. Telefono reale NON TESTATO. |
+| 13 — Micro-interazioni lotti A+B+C+D | Lavoro locale su copia Fase 11/12A, versione 0.16.0, nessuna pubblicazione in questo incremento | Motore compositivo leggero con 126 stati: 30 lotto A + 32 lotto B scrivania/oggetti e corpo/cooperazione + 32 lotto C visiera/petto e routine scelta/assistenza + 32 lotto D interazione IA/voce e tocco/cooperazione; catalogo Movimenti con ricerca, simboli/oggetti SVG leggeri a lato, comandi voce/testo e circostanze reali o anteprime esplicite. Dettagli in `docs/FASE-13-MICRO-INTERAZIONI.md`. Telefono reale NON TESTATO. |
 
 `main` è al merge PR #9 (`c26737efc02d99841e84e5bfdc3b6da458ac0d0a`) e
 contiene le Fasi 1–9, inclusa la scelta fotocamera davanti/dietro. Le PR
@@ -46,10 +46,11 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 - **Avatar:** Robottino resta protagonista a figura intera; pannelli e chat
   sono discreti in basso e non devono coprire volto/corpo.
 - **Animazioni e movimenti:** Saluta, Cammina, Balla, Salta, Sì, No, Inchino,
-  Seduto, Bravo, Abbraccio, più espressioni. **Micro-interazioni:** 94 stati
+  Seduto, Bravo, Abbraccio, più espressioni. **Micro-interazioni:** 126 stati
   compositivi in Movimenti (ascolto, pensiero, ricerca, offline, espressioni,
   petto, micro-gesti, sonno, timer/promemoria, aggiornamento, errore,
-  scrivania/oggetti, corpo/cooperazione, visiera/petto e routine scelta),
+  scrivania/oggetti, corpo/cooperazione, visiera/petto, routine scelta,
+  interazione IA/voce e tocco/cooperazione in anteprima),
   comandabili a voce/testo e collegati a circostanze reali; vedi
   `docs/FASE-13-MICRO-INTERAZIONI.md`.
 - **Personalizza:** nome, colori, maschere Classica/Con viso/Dolce, aspetto,
