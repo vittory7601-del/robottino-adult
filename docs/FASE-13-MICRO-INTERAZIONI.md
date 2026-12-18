@@ -1,7 +1,7 @@
-# Fase 13 — Prime 30 micro-interazioni
+# Fase 13 — Micro-interazioni lotti A+B (62 stati)
 
 Data: 18 dicembre 2026  
-Versione locale: 0.13.1  
+Versione locale: 0.14.0  
 Stato: lavoro locale sulla copia Fase 11/12A. Nessuna pubblicazione GitHub,
 nessun merge, `main` non toccato. Telefono reale **NON TESTATO**.
 
@@ -77,7 +77,7 @@ e stato `IMPLEMENTATO`.
 
 ## Interfaccia e comandi
 
-- **Movimenti → Micro-interazioni**: catalogo con 30 pulsanti raggruppati,
+- **Movimenti → Micro-interazioni**: catalogo con 62 pulsanti raggruppati,
   ricerca leggera e anteprima immediata. Il pannello è discreto, scorrevole
   internamente e a scomparsa come gli altri.
 - Chat: esempi rapidi aggiornati con “Inclina la testa”, “Pensa
@@ -189,3 +189,50 @@ Pulsante **Connetti IA locale** in Chat/accesso rapido, comando voce/testo sicur
 
 
 Indicatore 0.13.1: badge sempre visibile 🟢 connessa solo con controllo recente, 🔴 spenta, 🟡 controllo, ⚪ non attiva/da verificare; tocco apre Chat e ricontrolla; polling `/health` ogni 25 s solo dopo primo controllo esplicito, IA attiva e pagina visibile. Telefono NON TESTATO.
+
+
+## Lotto B — Scrivania, oggetti, corpo e cooperazione (32 nuovi, totale 62)
+
+Betty ha detto “Ok continu con i restanti movimenti”. Il lotto B aggiunge
+32 stati compositivi senza ridisegnare il personaggio e senza asset pesanti:
+oggetti SVG 2D leggeri a lato, mai sopra faccia/corpo, maschera Classica
+senza bocca, Robottino intero in primo piano.
+
+### Scrivania e oggetti — 18
+
+Idea, Messaggi, Musica, Calendario, Lettura con libro, Scrittura sul
+quaderno, Penna, Tazza di caffè, Laptop, Tastiera, Mouse, Nota post-it,
+Pianta, Lampada, Pausa caffè, Concentrazione alla scrivania, Mostra oggetto,
+Lavoro insieme.
+
+### Corpo e cooperazione — 14
+
+Passettini, Indica, Piegamento, Tre quarti, Guarda indietro, Seduto sul
+bordo, Testa tra le mani, Rotolamento, Rialzarsi, Cinque, Carezza,
+Abbraccio affetto, Annuisce piano, Scusa.
+
+Comandi esempi: “Leggi un libro”, “Scrivi sul quaderno”, “Tazza di caffè”,
+“Pausa caffè”, “Mostra laptop”, “Lavoriamo insieme”, “Fai passettini”,
+“Guarda indietro”, “Fai un rotolamento”, “Dammi il cinque”, “Fai una
+carezza”, “Annuisci piano”, “Chiedi scusa”. Negazioni rispettate;
+ambiguità sicure per “Scrivi”, “Caffè”, “Leggi” e “Abbracciami”.
+Sequenze fino a 3 azioni e annulla restano quelle Fase 12A.
+
+Circostanze: messaggi, musica, calendario, lettura/scrittura e oggetti sono
+anteprime esplicite o stati di comando; non fingono messaggi/eventi reali e
+non introducono routine non richiesta. Cinque/carezza sono anteprima/comando
+senza mani umane realistiche sopra il corpo; non è stata aggiunta
+interazione tap sul personaggio per evitare conflitti con dock, pannelli e
+voce. Indicatore IA locale, finestre a scomparsa e
+`prefers-reduced-motion` sono conservati.
+
+### Lotti restanti
+
+- **C — Routine scelta da Betty:** risveglio, pausa, focus, sera, ricarica.
+- **D — Tocco e cooperazione avanzata:** tocco mano/testa/petto solo se
+  sicuro e disattivabile.
+- **E — Diagnostica:** batteria/sensori solo se il browser fornisce dati reali.
+- **F — Archivio completo:** catalogo esteso per famiglie atlante.
+
+Telefono Galaxy A15 reale: **NON TESTATO** per pose, oggetti, fluidità,
+leggibilità e comandi vocali del lotto B.
