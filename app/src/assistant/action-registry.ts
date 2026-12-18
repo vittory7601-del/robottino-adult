@@ -1,7 +1,10 @@
 // Registro azioni Fase 12A: unico catalogo tipizzato per voce, testo e
 // futura IA che propone JSON. Il parser è puro: non tocca DOM, storage o rete.
 // L'app valida sempre le azioni prima di eseguirle tramite bridge allowlist.
-import { MICRO_IDS, MICRO_INTERACTIONS, normalizeMicroText, parseMicroInteraction } from './micro-interactions';
+import {
+  MICRO_IDS, MICRO_INTERACTIONS, normalizeMicroText, parseMicroInteraction,
+  type MicroArchiveView, type MicroCategory, type MicroLot,
+} from './micro-interactions';
 
 export type ActionRisk = 'safe' | 'confirm' | 'touch';
 export type NavigationTarget =
@@ -61,6 +64,7 @@ export type VoiceAction =
   | { id: 'context.again' }
   | { id: 'motion.play'; motion: MotionId }
   | { id: 'micro.play'; microId: string }
+  | { id: 'micro.archive'; category?: MicroCategory | 'all'; lot?: MicroLot | 'all'; view?: MicroArchiveView }
   | { id: 'local-ai.connect' }
   | { id: 'camera.activate' }
   | { id: 'file.import' };
@@ -113,7 +117,8 @@ export const ACTION_REGISTRY: readonly ActionDefinition[] = [
   def('context.adjust-color', 'Regola ultimo colore', { adjustment: 'lighter|darker|saturated|desaturated' }, 'safe', true, ['Più scuro']),
   def('context.again', 'Ripeti ultima azione sensata', {}, 'safe', true, ['Ancora']),
   def('motion.play', 'Movimento Robottino', { motion: 'id movimento consentito' }, 'safe', true, ['Balla']),
-  def('micro.play', 'Una delle 126 micro-interazioni compositive', { microId: 'id micro-interazione consentita' }, 'safe', true, ['Pensa profondamente', 'Leggi un libro', 'Occhi scintillanti', 'Mostra onde audio', 'Tocco testa']),
+  def('micro.play', 'Una delle 158 micro-interazioni compositive', { microId: 'id micro-interazione consentita' }, 'safe', true, ['Pensa profondamente', 'Leggi un libro', 'Occhi scintillanti', 'Mostra onde audio', 'Tocco testa', 'Mostra sistema pronto']),
+  def('micro.archive', 'Apri/filtra archivio micro-interazioni lotti A-E', { category: 'categoria consentita o all', lot: 'A|B|C|D|E|all', view: 'all|favorites|recent' }, 'safe', true, ['Apri archivio movimenti', 'Filtra diagnostica', 'Mostra lotto E', 'Mostra preferiti movimenti']),
   def('local-ai.connect', 'Accendi Usa IA locale e prova solo /health sul loopback salvato', {}, 'safe', true, ['Connetti IA locale']),
   def('camera.activate', 'Attivazione fotocamera: solo tocco di Betty', {}, 'touch', true, []),
   def('file.import', 'Scelta/importazione file: solo tocco di Betty', {}, 'touch', false, []),
@@ -226,6 +231,11 @@ export function validateVoiceAction(value: unknown): ValidationResult {
       break;
     case 'micro.play':
       if (!oneOf(value.microId, MICRO_IDS)) return fail('Micro-interazione non consentita.');
+      break;
+    case 'micro.archive':
+      if (value.category !== undefined && !oneOf(value.category, ['all', 'ascolto-ia', 'espressioni-petto', 'micro-gesti', 'assistenza-sistema', 'scrivania-oggetti', 'corpo-cooperazione', 'visiera-petto', 'routine-assistenza', 'ia-voce', 'tocco-cooperazione', 'diagnostica-sistema'])) return fail('Categoria archivio non consentita.');
+      if (value.lot !== undefined && !oneOf(value.lot, ['all', 'A', 'B', 'C', 'D', 'E'])) return fail('Lotto archivio non consentito.');
+      if (value.view !== undefined && !oneOf(value.view, ['all', 'favorites', 'recent'])) return fail('Vista archivio non consentita.');
       break;
     default:
       break;
@@ -393,7 +403,7 @@ export const LOOKS: Record<LookId, { label: string; patch: PersonalizationPatch 
 export const HELP_TEXTS: Record<HelpTopic, string> = {
   generale: 'Puoi dire: “apri Personalizza”, “tuta rossa e balla”, “inclina la testa”, “dormi sdraiato”, “annulla”, oppure “timer pasta otto minuti”.',
   chat: 'In Chat puoi chiedere, dettare comandi e dire “apri Organizza”, “tuta blu” o “cosa posso dire in Personalizza?”.',
-  movimenti: 'Puoi dire: “balla”, “inclina la testa”, “occhi scintillanti”, “mostra onde audio”, “tocco testa”, “carezza lenta” o “apri Animazioni”. Nelle Micro-interazioni trovi 126 stati, anche IA/voce e tocco/cooperazione in anteprima.',
+  movimenti: 'Puoi dire: “balla”, “inclina la testa”, “occhi scintillanti”, “mostra onde audio”, “tocco testa”, “mostra sistema pronto”, “apri archivio movimenti”, “filtra diagnostica” o “mostra lotto E”. Nell’archivio trovi 158 stati dei lotti A-E, con ricerca, filtri, preferiti e recenti locali.',
   animazioni: 'Puoi dire: “balla”, “pensa profondamente”, “occhi determinati”, “mostra risveglio”, “posa meditazione” o “mostra solo Robottino”.',
   personalizza: 'Puoi dire: “tuta rosso corallo”, “maschera blu notte e occhi ciano”, “cappellino nero”, “look elegante”, “più scuro” o “annulla”.',
   personalizzazione: 'Puoi dire: “tuta rosso corallo”, “maschera blu notte e occhi ciano”, “cappellino nero”, “look elegante”, “più scuro” o “annulla”.',
@@ -556,6 +566,66 @@ function parseConfiguration(original: string, normalized: string): ParseResult |
   }
   if (/\bconfigurazione\b/.test(normalized) && /\b(salva|richiama|carica|duplica|elimina|cancella|rinomina)\b/.test(normalized)) {
     return { status: 'clarify', reply: 'Dimmi anche il nome della configurazione.', toneKind: 'error' };
+  }
+  return null;
+}
+
+
+function parseMicroArchive(text: string): ParseResult | null {
+  if (/^(non|mai) (aprire|apri|mostrare|mostra|filtrare|filtra) (l )?(archivio|catalogo|lotto|diagnostica)/.test(text)) {
+    return { status: 'negated', reply: 'Va bene, non apro l’archivio.', toneKind: 'neutral' };
+  }
+  const archiveAction = (
+    action: Extract<VoiceAction, { id: 'micro.archive' }>, reply: string,
+  ): ParseResult => ({ status: 'actions', actions: [action], reply, toneKind: 'neutral' });
+  if (/^(apri|mostra|vai a|vai in) (l )?(archivio|catalogo) (dei )?(movimenti|micro interazioni|microinterazioni)$/.test(text)
+    || /^(archivio|catalogo) (movimenti|micro interazioni|microinterazioni)$/.test(text)) {
+    return archiveAction({ id: 'micro.archive', category: 'all', lot: 'all', view: 'all' },
+      'Apro l’archivio movimenti: 158 stati dei lotti A-E, con ricerca e filtri.');
+  }
+  if (/^(mostra|apri|filtra) (i )?(preferiti|preferite)( movimenti| micro interazioni)?$/.test(text)) {
+    return archiveAction({ id: 'micro.archive', view: 'favorites' },
+      'Apro i preferiti locali dell’archivio movimenti.');
+  }
+  if (/^(mostra|apri|filtra) (i )?(recenti|ultimi movimenti)( movimenti| micro interazioni)?$/.test(text)) {
+    return archiveAction({ id: 'micro.archive', view: 'recent' },
+      'Apro i movimenti recenti salvati solo su questo dispositivo.');
+  }
+  const lotMatch = text.match(/^(?:apri|mostra|filtra|vai a|vai in)(?: l)?(?: archivio| catalogo)?(?: movimenti)? lotto ([abcde])$/)
+    || text.match(/^lotto ([abcde])(?: movimenti| micro interazioni)?$/);
+  if (lotMatch) {
+    const lot = lotMatch[1].toUpperCase() as MicroLot;
+    return archiveAction({ id: 'micro.archive', category: 'all', lot, view: 'all' },
+      `Apro l’archivio filtrato sul lotto ${lot}.`);
+  }
+  const categories: Array<[MicroCategory, string, string[]]> = [
+    ['ascolto-ia', 'Ascolto e IA', ['ascolto e ia', 'ascolto ia']],
+    ['espressioni-petto', 'Espressioni e petto', ['espressioni e petto', 'espressioni petto']],
+    ['micro-gesti', 'Micro-gesti', ['micro gesti', 'microgesti']],
+    ['assistenza-sistema', 'Assistenza e sistema', ['assistenza e sistema', 'assistenza sistema']],
+    ['scrivania-oggetti', 'Scrivania e oggetti', ['scrivania e oggetti', 'scrivania oggetti', 'scrivania']],
+    ['corpo-cooperazione', 'Corpo e cooperazione', ['corpo e cooperazione', 'corpo cooperazione']],
+    ['visiera-petto', 'Visiera e petto', ['visiera e petto', 'visiera petto', 'visiera']],
+    ['routine-assistenza', 'Routine scelta e assistenza', ['routine scelta e assistenza', 'routine assistenza', 'routine']],
+    ['ia-voce', 'Interazione IA e voce', ['interazione ia e voce', 'ia e voce', 'ia voce']],
+    ['tocco-cooperazione', 'Tocco e cooperazione', ['tocco e cooperazione', 'tocco cooperazione']],
+    ['diagnostica-sistema', 'Diagnostica e sistema', ['diagnostica e sistema', 'diagnostica sistema', 'diagnostica']],
+  ];
+  for (const [category, label, aliases] of categories) {
+    for (const alias of aliases) {
+      const pattern = new RegExp(`^(?:apri|mostra|filtra|vai a|vai in)(?: l)?(?: archivio| catalogo)?(?: movimenti)?(?: categoria)? ${alias}$`);
+      if (pattern.test(text)) {
+        return archiveAction({ id: 'micro.archive', category, lot: 'all', view: 'all' },
+          `Apro l’archivio filtrato su ${label}.`);
+      }
+    }
+  }
+  if (/^(filtra|mostra) (categoria|lotto)$/.test(text)) {
+    return {
+      status: 'clarify',
+      reply: 'Quale filtro vuoi: lotto A, B, C, D, E oppure una categoria come diagnostica, IA e voce o tocco e cooperazione?',
+      toneKind: 'error',
+    };
   }
   return null;
 }
@@ -928,6 +998,9 @@ function parseSingle(original: string, context: VoiceContext): ParseResult {
     return { status: 'negated', reply: 'Va bene, non lo faccio.', toneKind: 'neutral' };
   }
 
+  const archive = parseMicroArchive(text);
+  if (archive) return archive;
+
   const micro = parseMicroInteraction(original);
   if (micro.status === 'action') {
     return {
@@ -972,14 +1045,14 @@ function parseSingle(original: string, context: VoiceContext): ParseResult {
 export function parseVoiceControl(original: string, context: VoiceContext = {}): ParseResult {
   const direct = parseSingle(original, context);
   if (direct.status === 'actions'
-      && direct.actions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play' || a.id === 'micro.play')) {
+      && direct.actions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play' || a.id === 'micro.play' || a.id === 'micro.archive')) {
     const chunks = original.split(/\s*(?:,|;|\be poi\b|\bpoi\b|\s+e\s+)\s*/i)
       .map((part) => part.trim()).filter(Boolean);
     if (chunks.length > 1) {
       for (const chunk of chunks) {
         if (/^(grazie|per favore|perfavore)$/i.test(chunk.trim())) continue;
         const parsedChunk = parseSingle(chunk, context);
-        const chunkLooksCommand = /(fai|metti|togli|apri|chiudi|vai|cambia|accendi|spegni|balla|saluta|salta|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice|leggi|scrivi|mostra|dammi|rotolati|rialzati|annuisci|chiedi|lavoriamo|posa|anteprima|occhi|petto|risveglio|ricarica|medita|gratitudine|standby|focus)/i.test(chunk);
+        const chunkLooksCommand = /(fai|metti|togli|apri|chiudi|vai|cambia|accendi|spegni|balla|saluta|salta|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice|leggi|scrivi|mostra|dammi|rotolati|rialzati|annuisci|chiedi|lavoriamo|posa|anteprima|occhi|petto|risveglio|ricarica|medita|gratitudine|standby|focus|filtra|archivio|lotto|preferiti|recenti|diagnostica|sistema)/i.test(chunk);
         if ((parsedChunk.status === 'clarify' && chunkLooksCommand)
             || (parsedChunk.status === 'none' && chunkLooksCommand)) {
           return {
@@ -1022,7 +1095,7 @@ export function parseVoiceControl(original: string, context: VoiceContext = {}):
     if (parsed.status === 'none') {
       // Una sequenza con una parte non capita non deve partire a metà, ma
       // una frase conversazionale con "e" resta al dialogo normale.
-      const looksCommand = /(metti|togli|apri|chiudi|vai|cambia|balla|saluta|salta|look|tuta|maschera|occhiali|cappellino|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice|leggi|scrivi|mostra|dammi|rotolati|rialzati|annuisci|chiedi|lavoriamo|posa|anteprima|occhi|petto|risveglio|ricarica|medita|gratitudine|standby|focus|fai)/i.test(original);
+      const looksCommand = /(metti|togli|apri|chiudi|vai|cambia|balla|saluta|salta|look|tuta|maschera|occhiali|cappellino|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice|leggi|scrivi|mostra|dammi|rotolati|rialzati|annuisci|chiedi|lavoriamo|posa|anteprima|occhi|petto|risveglio|ricarica|medita|gratitudine|standby|focus|filtra|archivio|lotto|preferiti|recenti|diagnostica|sistema|fai)/i.test(original);
       return looksCommand
         ? { status: 'clarify', reply: `Non ho capito “${part}”: non eseguo nessuna parte della sequenza.`, toneKind: 'error' }
         : { status: 'none' };
@@ -1041,6 +1114,6 @@ export function parseVoiceControl(original: string, context: VoiceContext = {}):
   return {
     status: 'actions', actions,
     reply: `Fatto: ${replies.join('; ')}.`,
-    toneKind: actions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play' || a.id === 'micro.play') ? 'completed' : 'neutral',
+    toneKind: actions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play' || a.id === 'micro.play' || a.id === 'micro.archive') ? 'completed' : 'neutral',
   };
 }

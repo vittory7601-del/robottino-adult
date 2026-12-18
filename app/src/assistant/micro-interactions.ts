@@ -1,8 +1,9 @@
-// Motore compositivo delle micro-interazioni Robottino Adult: lotti A (30) + B (32) + C (32) + D (32).
+// Motore compositivo delle micro-interazioni Robottino Adult: lotti A (30) + B (32) + C (32) + D (32) + E (32), archivio F consultabile.
 // Registro puro e testabile: nessun DOM, storage, rete o selettore arbitrario.
 // Gli atlanti sono riferimenti di posa/stato; il personaggio approvato non cambia.
 
-export type MicroCategory = 'ascolto-ia' | 'espressioni-petto' | 'micro-gesti' | 'assistenza-sistema' | 'scrivania-oggetti' | 'corpo-cooperazione' | 'visiera-petto' | 'routine-assistenza' | 'ia-voce' | 'tocco-cooperazione';
+export type MicroCategory = 'ascolto-ia' | 'espressioni-petto' | 'micro-gesti' | 'assistenza-sistema' | 'scrivania-oggetti' | 'corpo-cooperazione' | 'visiera-petto' | 'routine-assistenza' | 'ia-voce' | 'tocco-cooperazione' | 'diagnostica-sistema';
+export type MicroLot = 'A' | 'B' | 'C' | 'D' | 'E';
 export type MicroExpression = 'felice' | 'calmo' | 'sorpreso' | 'triste' | 'ascolta' | 'parla';
 export type MicroMotion = 'idle' | 'wave' | 'walking' | 'dance' | 'jump' | 'yes' | 'no' | 'bow' | 'sitting' | 'bravo' | 'hug';
 export type MicroPose =
@@ -33,7 +34,15 @@ export type MicroPose =
   | 'touch-head' | 'touch-hand' | 'touch-chest' | 'slow-caress'
   | 'high-five-high' | 'handshake' | 'side-hug' | 'gentle-lift'
   | 'sticky-together' | 'point-together' | 'teamwork' | 'pass-object'
-  | 'receive-object' | 'applause-together' | 'encouragement' | 'comfort';
+  | 'receive-object' | 'applause-together' | 'encouragement' | 'comfort'
+  | 'system-online' | 'system-offline' | 'wifi-weak' | 'connection-returned'
+  | 'update-progress' | 'update-complete' | 'restart-pose' | 'maintenance-preview'
+  | 'system-check' | 'sensors-preview' | 'camera-ready' | 'microphone-denied'
+  | 'battery-preview' | 'energy-saving' | 'local-memory' | 'backup-ready'
+  | 'importing' | 'exporting' | 'storage-space' | 'network-error' | 'voice-error'
+  | 'retry' | 'recovery-complete' | 'airplane-preview' | 'app-install'
+  | 'local-sync' | 'privacy-shield' | 'secure-key' | 'access-denied'
+  | 'long-loading' | 'patient-wait' | 'system-ready';
 export type MicroSymbol =
   | 'none' | 'waves' | 'waves-continuous' | 'dots' | 'idea' | 'search' | 'check'
   | 'question' | 'offline' | 'sparkle' | 'focus' | 'surprise' | 'curiosity'
@@ -57,7 +66,15 @@ export type MicroSymbol =
   | 'microphone-off' | 'speaker' | 'touch-head' | 'touch-hand' | 'touch-chest'
   | 'slow-caress' | 'high-five-high' | 'handshake' | 'side-hug' | 'gentle-lift'
   | 'sticky-together' | 'point-together' | 'teamwork' | 'pass-object'
-  | 'receive-object' | 'applause' | 'encouragement' | 'comfort';
+  | 'receive-object' | 'applause' | 'encouragement' | 'comfort'
+  | 'system-online' | 'system-offline' | 'wifi-weak' | 'connection-returned'
+  | 'update-progress' | 'update-complete' | 'restart-pose' | 'maintenance-preview'
+  | 'system-check' | 'sensors-preview' | 'camera-ready' | 'microphone-denied'
+  | 'battery-preview' | 'energy-saving' | 'local-memory' | 'backup-ready'
+  | 'importing' | 'exporting' | 'storage-space' | 'network-error' | 'voice-error'
+  | 'retry' | 'recovery-complete' | 'airplane-preview' | 'app-install'
+  | 'local-sync' | 'privacy-shield' | 'secure-key' | 'access-denied'
+  | 'long-loading' | 'patient-wait' | 'system-ready';
 export type MicroObject =
   | 'none' | 'bulb' | 'message' | 'music' | 'calendar' | 'book' | 'notebook'
   | 'pen' | 'coffee' | 'laptop' | 'keyboard' | 'mouse' | 'sticky' | 'plant'
@@ -72,7 +89,15 @@ export type MicroObject =
   | 'microphone-off' | 'speaker' | 'touch-head' | 'touch-hand' | 'touch-chest'
   | 'slow-caress' | 'high-five-high' | 'handshake' | 'side-hug' | 'gentle-lift'
   | 'sticky-together' | 'point-together' | 'teamwork' | 'pass-object'
-  | 'receive-object' | 'applause' | 'encouragement' | 'comfort';
+  | 'receive-object' | 'applause' | 'encouragement' | 'comfort'
+  | 'system-online' | 'system-offline' | 'wifi-weak' | 'connection-returned'
+  | 'update-progress' | 'update-complete' | 'restart-pose' | 'maintenance-preview'
+  | 'system-check' | 'sensors-preview' | 'camera-ready' | 'microphone-denied'
+  | 'battery-preview' | 'energy-saving' | 'local-memory' | 'backup-ready'
+  | 'importing' | 'exporting' | 'storage-space' | 'network-error' | 'voice-error'
+  | 'retry' | 'recovery-complete' | 'airplane-preview' | 'app-install'
+  | 'local-sync' | 'privacy-shield' | 'secure-key' | 'access-denied'
+  | 'long-loading' | 'patient-wait' | 'system-ready';
 export type MicroChest = 'normal' | 'pulse' | 'success' | 'dim' | 'warm' | 'alert' | 'loading' | 'gentle-alert' | 'warm-light' | 'waves' | 'heart' | 'pause';
 export type MicroTone = 'neutro' | 'allegro' | 'calmo' | 'incoraggiante' | 'serio';
 export type MicroCircumstance =
@@ -89,11 +114,23 @@ export type MicroCircumstance =
   | 'riassunto-richiesto' | 'checklist-pronta' | 'risposta-in-corso'
   | 'prompt-ricevuto' | 'debug-anteprima' | 'ia-connessa'
   | 'ia-pensa-simbolo' | 'voce-pronta' | 'microfono-spento'
-  | 'voce-in-corso' | 'tocco-cooperazione-scelto';
+  | 'voce-in-corso' | 'tocco-cooperazione-scelto'
+  | 'online-reale' | 'offline-reale' | 'wifi-debole-anteprima'
+  | 'connessione-tornata' | 'aggiornamento-in-corso' | 'aggiornamento-completato'
+  | 'riavvio-anteprima' | 'manutenzione-anteprima' | 'controllo-sistema-scelto'
+  | 'sensori-anteprima' | 'fotocamera-pronta-reale' | 'microfono-negato-reale'
+  | 'batteria-anteprima' | 'risparmio-energia-scelto' | 'memoria-locale-reale'
+  | 'backup-pronto-reale' | 'importazione-reale' | 'esportazione-reale'
+  | 'spazio-dati-reale' | 'errore-rete-reale' | 'errore-voce-reale'
+  | 'riprova-scelta' | 'recupero-completato' | 'aereo-anteprima'
+  | 'installazione-reale' | 'sincronizzazione-locale-reale'
+  | 'privacy-scelta' | 'chiave-sicura-scelta' | 'accesso-negato-reale'
+  | 'caricamento-lungo-reale' | 'attesa-paziente-scelta' | 'sistema-pronto-reale';
 
 export interface MicroInteraction {
   id: string;
   category: MicroCategory;
+  lot: MicroLot;
   atlasRef: string;
   name: string;
   description: string;
@@ -134,9 +171,24 @@ const OBJECT_SYMBOLS: readonly string[] = [
   'touch-head','touch-hand','touch-chest','slow-caress','high-five-high',
   'handshake','side-hug','gentle-lift','sticky-together','point-together',
   'teamwork','pass-object','receive-object','applause','encouragement','comfort',
+  'system-online','system-offline','wifi-weak','connection-returned',
+  'update-progress','update-complete','restart-pose','maintenance-preview',
+  'system-check','sensors-preview','camera-ready','microphone-denied',
+  'battery-preview','energy-saving','local-memory','backup-ready',
+  'importing','exporting','storage-space','network-error','voice-error',
+  'retry','recovery-complete','airplane-preview','app-install',
+  'local-sync','privacy-shield','secure-key','access-denied',
+  'long-loading','patient-wait','system-ready',
 ];
+const LOT_BY_CATEGORY: Record<MicroCategory, MicroLot> = {
+  'ascolto-ia': 'A', 'espressioni-petto': 'A', 'micro-gesti': 'A',
+  'assistenza-sistema': 'A', 'scrivania-oggetti': 'B', 'corpo-cooperazione': 'B',
+  'visiera-petto': 'C', 'routine-assistenza': 'C', 'ia-voce': 'D',
+  'tocco-cooperazione': 'D', 'diagnostica-sistema': 'E',
+};
 const seed = (value: Seed): MicroInteraction => ({
-  id: value[0], category: value[1], atlasRef: value[2], name: value[3],
+  id: value[0], category: value[1], lot: LOT_BY_CATEGORY[value[1]],
+  atlasRef: value[2], name: value[3],
   description: value[4], expression: value[5], motion: value[6], pose: value[7],
   chest: value[8], symbol: value[9],
   object: (OBJECT_SYMBOLS.includes(value[9]) ? value[9] : 'none') as MicroObject,
@@ -293,6 +345,42 @@ export const MICRO_INTERACTIONS: readonly MicroInteraction[] = [
   seed(['coop.encouragement','tocco-cooperazione','701-850','Incoraggiamento','Stella e freccia in salita a lato, tono incoraggiante e gesto Bravo.','felice','bravo','encouragement','success','encouragement','comprensione',7000,'once','incoraggiante',['mostra incoraggiamento','incoraggiamento robottino','fai incoraggiamento','incoraggiami robottino'],'tocco-cooperazione-scelto',48]),
   seed(['coop.comfort','tocco-cooperazione','701-850','Conforto','Cuore caldo e postura raccolta ma accogliente; conforto scelto, nessun umore rilevato.','calmo','hug','comfort','heart','comfort','affetto',9000,'pulse','calmo',['mostra conforto','conforto robottino','fai conforto','confortami robottino'],'tocco-cooperazione-scelto',48]),
 
+  // Lotto E — diagnostica e sistema (32), atlante 851-1000. Eventi reali
+  // solo da browser/app; batteria, Wi-Fi, sensori, riavvio e manutenzione
+  // restano anteprime esplicite senza valori o diagnosi inventate.
+  seed(['system.online','diagnostica-sistema','851-1000','Online','Segnale online a lato quando il browser segnala davvero la connessione, o anteprima scelta.','felice','bravo','system-online','success','system-online','comprensione',6000,'once','allegro',['mostra online','stato online','posa online','online robottino'],'online-reale',66]),
+  seed(['system.offline-pose','diagnostica-sistema','851-1000','Offline posa','Posa offline del sistema quando il browser segnala davvero assenza di rete; distinta dall’IA locale non disponibile.','calmo','idle','system-offline','dim','system-offline','tristezza',7000,'pulse','incoraggiante',['mostra offline sistema','offline posa','posa offline','stato offline sistema'],'offline-reale',78]),
+  seed(['system.wifi-weak','diagnostica-sistema','851-1000','Wi-Fi debole anteprima','Simbolo Wi-Fi debole solo come anteprima scelta: non misura la rete e non dichiara qualità del segnale.','calmo','idle','wifi-weak','gentle-alert','wifi-weak','curiosita',7000,'pulse','incoraggiante',['wifi debole anteprima','wi fi debole anteprima','mostra wifi debole','mostra wi fi debole','anteprima wifi debole','posa wifi debole'],'wifi-debole-anteprima',42]),
+  seed(['system.connection-returned','diagnostica-sistema','851-1000','Connessione tornata','Segnale di ritorno quando il browser passa davvero da offline a online, o anteprima scelta.','felice','jump','connection-returned','success','connection-returned','comprensione',7000,'once','allegro',['mostra connessione tornata','connessione tornata','posa connessione tornata','rete tornata'],'connessione-tornata',76]),
+  seed(['system.update-progress','diagnostica-sistema','851-1000','Aggiornamento in corso','Frecce di aggiornamento mentre Betty attiva davvero l’aggiornamento PWA, o anteprima scelta.','ascolta','idle','update-progress','loading','update-progress','pensiero',8000,'pulse','neutro',['mostra aggiornamento in corso','aggiornamento in corso','anteprima aggiornamento in corso','posa aggiornamento in corso'],'aggiornamento-in-corso',72]),
+  seed(['system.update-complete','diagnostica-sistema','851-1000','Aggiornamento completato','Conferma dopo il riavvio reale della PWA aggiornata, o anteprima scelta.','felice','bravo','update-complete','success','update-complete','comprensione',7000,'once','allegro',['mostra aggiornamento completato','aggiornamento completato','anteprima aggiornamento completato','posa aggiornamento completato'],'aggiornamento-completato',74]),
+  seed(['system.restart-pose','diagnostica-sistema','851-1000','Riavvio posa','Giro morbido solo come anteprima: non riavvia app, telefono o sistema.','calmo','idle','restart-pose','pulse','restart-pose','pensiero',7000,'once','calmo',['mostra riavvio posa','riavvio posa','anteprima riavvio','posa riavvio'],'riavvio-anteprima',42]),
+  seed(['system.maintenance-preview','diagnostica-sistema','851-1000','Manutenzione anteprima','Chiave inglese a lato solo come anteprima: nessuna manutenzione o diagnosi viene eseguita.','calmo','sitting','maintenance-preview','warm','maintenance-preview','pensiero',8000,'pulse','calmo',['manutenzione anteprima','mostra manutenzione anteprima','anteprima manutenzione','posa manutenzione'],'manutenzione-anteprima',42]),
+  seed(['system.check','diagnostica-sistema','851-1000','Controllo sistema','Lente e conferma a lato su richiesta esplicita; controlla solo lo stato dichiarato dall’app, senza diagnosi inventate.','ascolta','idle','system-check','pulse','system-check','pensiero',7000,'pulse','neutro',['mostra controllo sistema','controllo sistema robottino','posa controllo sistema','anteprima controllo sistema'],'controllo-sistema-scelto',52]),
+  seed(['system.sensors-preview','diagnostica-sistema','851-1000','Sensori anteprima','Simbolo sensori solo come anteprima: non legge sensori del telefono e non chiede permessi.','ascolta','idle','sensors-preview','pulse','sensors-preview','curiosita',7000,'pulse','neutro',['sensori anteprima','mostra sensori anteprima','anteprima sensori','posa sensori'],'sensori-anteprima',42]),
+  seed(['system.camera-ready','diagnostica-sistema','851-1000','Fotocamera pronta posa','Simbolo fotocamera dopo l’attivazione reale scelta da Betty, o anteprima; il comando non accende mai la fotocamera.','felice','idle','camera-ready','success','camera-ready','curiosita',6000,'once','neutro',['mostra fotocamera pronta','fotocamera pronta posa','anteprima fotocamera pronta','posa fotocamera pronta'],'fotocamera-pronta-reale',58]),
+  seed(['system.microphone-denied','diagnostica-sistema','851-1000','Microfono permesso negato posa','Microfono barrato dopo un rifiuto reale del permesso, o anteprima; non chiede né cambia permessi.','calmo','idle','microphone-denied','dim','microphone-denied','tristezza',7000,'once','incoraggiante',['mostra microfono permesso negato','microfono permesso negato','anteprima microfono negato','posa microfono negato'],'microfono-negato-reale',80]),
+  seed(['system.battery-preview','diagnostica-sistema','851-1000','Batteria anteprima','Batteria a lato solo come anteprima onesta: nessuna percentuale se il browser non fornisce un dato reale autorizzato.','calmo','sitting','battery-preview','loading','battery-preview','sonno',8000,'pulse','calmo',['batteria anteprima','mostra batteria anteprima','anteprima batteria','posa batteria'],'batteria-anteprima',42]),
+  seed(['system.energy-saving','diagnostica-sistema','851-1000','Risparmio energia posa','Foglia e luce tenue su scelta esplicita; non cambia impostazioni energetiche del telefono.','calmo','sitting','energy-saving','warm-light','energy-saving','sonno',9000,'pulse','calmo',['mostra risparmio energia','risparmio energia posa','posa risparmio energia','anteprima risparmio energia'],'risparmio-energia-scelto',44]),
+  seed(['system.local-memory','diagnostica-sistema','851-1000','Memoria locale','Archivio locale a lato dopo un ricordo confermato e salvato sul dispositivo, o anteprima scelta.','felice','idle','local-memory','warm','local-memory','comprensione',7000,'once','calmo',['mostra memoria locale','memoria locale posa','anteprima memoria locale','posa memoria locale'],'memoria-locale-reale',56]),
+  seed(['system.backup-ready','diagnostica-sistema','851-1000','Backup pronto','Pacco backup a lato dopo l’esportazione reale del backup unico, o anteprima; il comando non esporta file.','felice','bravo','backup-ready','success','backup-ready','comprensione',7000,'once','allegro',['mostra backup pronto','backup pronto posa','anteprima backup pronto','posa backup pronto'],'backup-pronto-reale',68]),
+  seed(['system.importing','diagnostica-sistema','851-1000','Importazione','Freccia in entrata dopo un’importazione locale reale riuscita, o anteprima; il comando non sceglie né importa file.','ascolta','idle','importing','loading','importing','pensiero',7000,'pulse','neutro',['mostra importazione','importazione posa','anteprima importazione','posa importazione'],'importazione-reale',64]),
+  seed(['system.exporting','diagnostica-sistema','851-1000','Esportazione','Freccia in uscita dopo un’esportazione locale reale avviata da Betty, o anteprima; il comando non esporta file.','felice','bravo','exporting','success','exporting','comprensione',7000,'once','neutro',['mostra esportazione','esportazione posa','anteprima esportazione','posa esportazione'],'esportazione-reale',64]),
+  seed(['system.storage-space','diagnostica-sistema','851-1000','Spazio dati','Archivio a lato quando Betty apre l’inventario locale reale in Dati, o anteprima; nessun valore inventato.','ascolta','idle','storage-space','pulse','storage-space','pensiero',7000,'once','neutro',['mostra spazio dati','spazio dati posa','anteprima spazio dati','posa spazio dati'],'spazio-dati-reale',54]),
+  seed(['system.network-error','diagnostica-sistema','851-1000','Errore rete','Segnale interrotto dopo un errore di rete reale del riconoscimento o dell’IA locale, o anteprima scelta.','triste','idle','network-error','dim','network-error','tristezza',7000,'once','incoraggiante',['mostra errore rete','errore rete posa','anteprima errore rete','posa errore rete'],'errore-rete-reale',82]),
+  seed(['system.voice-error','diagnostica-sistema','851-1000','Errore voce','Altoparlante con avviso dopo un errore reale di sintesi o riconoscimento, o anteprima scelta.','triste','idle','voice-error','dim','voice-error','tristezza',7000,'once','incoraggiante',['mostra errore voce','errore voce posa','anteprima errore voce','posa errore voce'],'errore-voce-reale',82]),
+  seed(['system.retry','diagnostica-sistema','851-1000','Riprova','Freccia circolare dolce quando un’operazione reale può essere riprovata, o anteprima scelta; non ripete azioni da sola.','calmo','idle','retry','pulse','retry','comprensione',6000,'pulse','incoraggiante',['mostra riprova','riprova posa','anteprima riprova','posa riprova'],'riprova-scelta',60]),
+  seed(['system.recovery-complete','diagnostica-sistema','851-1000','Recupero completato','Conferma quando una connessione o un’operazione locale reale torna a funzionare, o anteprima scelta.','felice','bravo','recovery-complete','success','recovery-complete','comprensione',7000,'once','allegro',['mostra recupero completato','recupero completato','anteprima recupero completato','posa recupero completato'],'recupero-completato',74]),
+  seed(['system.airplane-preview','diagnostica-sistema','851-1000','Modalità aereo anteprima','Aeroplano a lato solo come anteprima: non cambia la modalità aereo del telefono.','calmo','idle','airplane-preview','dim','airplane-preview','sonno',8000,'pulse','calmo',['modalita aereo anteprima','mostra modalita aereo anteprima','anteprima modalita aereo','posa modalita aereo'],'aereo-anteprima',42]),
+  seed(['system.app-install','diagnostica-sistema','851-1000','Installazione app posa','Telefono e freccia quando l’installazione PWA è disponibile o completata davvero, o anteprima; il comando non installa nulla.','felice','bravo','app-install','success','app-install','comprensione',7000,'once','allegro',['mostra installazione app','installazione app posa','anteprima installazione app','posa installazione app'],'installazione-reale',58]),
+  seed(['system.local-sync','diagnostica-sistema','851-1000','Sincronizzazione locale','Frecce locali dopo un’importazione/backup locale reale completata, o anteprima; nessun cloud e nessuna sincronizzazione remota.','calmo','idle','local-sync','pulse','local-sync','comprensione',7000,'pulse','calmo',['mostra sincronizzazione locale','sincronizzazione locale posa','anteprima sincronizzazione locale','posa sincronizzazione locale'],'sincronizzazione-locale-reale',62]),
+  seed(['system.privacy-shield','diagnostica-sistema','851-1000','Protezione privacy','Scudo a lato su scelta esplicita per ricordare che dati e fotocamera restano sotto controllo di Betty.','calmo','idle','privacy-shield','warm','privacy-shield','comprensione',8000,'pulse','calmo',['mostra protezione privacy','protezione privacy posa','anteprima protezione privacy','posa protezione privacy'],'privacy-scelta',54]),
+  seed(['system.secure-key','diagnostica-sistema','851-1000','Chiave sicura posa','Chiave a lato solo come posa: non crea, legge o salva chiavi, password o codici.','calmo','idle','secure-key','warm','secure-key','comprensione',7000,'once','calmo',['mostra chiave sicura','chiave sicura posa','anteprima chiave sicura','posa chiave sicura'],'chiave-sicura-scelta',52]),
+  seed(['system.access-denied','diagnostica-sistema','851-1000','Accesso negato dolce','Scudo barrato dolce dopo un permesso reale negato, o anteprima; non ripete la richiesta di permesso.','calmo','bow','access-denied','dim','access-denied','affetto',7000,'once','incoraggiante',['mostra accesso negato dolce','accesso negato dolce','anteprima accesso negato','posa accesso negato'],'accesso-negato-reale',79]),
+  seed(['system.long-loading','diagnostica-sistema','851-1000','Caricamento lungo','Clessidra paziente durante un’attesa reale prolungata dell’app o del modello locale, o anteprima scelta.','calmo','idle','long-loading','loading','long-loading','pensiero',9000,'pulse','calmo',['mostra caricamento lungo','caricamento lungo posa','anteprima caricamento lungo','posa caricamento lungo'],'caricamento-lungo-reale',61]),
+  seed(['system.patient-wait','diagnostica-sistema','851-1000','Attesa paziente','Postura calma e orologio morbido su scelta esplicita mentre si aspetta senza fretta.','calmo','sitting','patient-wait','warm-light','patient-wait','sonno',10000,'pulse','calmo',['mostra attesa paziente','attesa paziente posa','anteprima attesa paziente','posa attesa paziente'],'attesa-paziente-scelta',44]),
+  seed(['system.ready','diagnostica-sistema','851-1000','Sistema pronto','Conferma luminosa quando l’app è pronta dopo un controllo o recupero reale, o anteprima scelta.','felice','bravo','system-ready','success','system-ready','comprensione',7000,'once','allegro',['mostra sistema pronto','sistema pronto posa','anteprima sistema pronto','posa sistema pronto'],'sistema-pronto-reale',66]),
+
 ];
 
 export const MICRO_IDS = MICRO_INTERACTIONS.map((item) => item.id);
@@ -308,7 +396,51 @@ export const MICRO_CATEGORIES: Array<{ id: MicroCategory; label: string }> = [
   { id: 'routine-assistenza', label: 'Routine scelta e assistenza' },
   { id: 'ia-voce', label: 'Interazione IA e voce' },
   { id: 'tocco-cooperazione', label: 'Tocco e cooperazione' },
+  { id: 'diagnostica-sistema', label: 'Diagnostica e sistema' },
 ];
+
+export const MICRO_LOTS: Array<{ id: MicroLot; label: string; description: string }> = [
+  { id: 'A', label: 'Lotto A', description: 'Prime 30' },
+  { id: 'B', label: 'Lotto B', description: 'Scrivania, oggetti, corpo e cooperazione' },
+  { id: 'C', label: 'Lotto C', description: 'Visiera, petto, routine scelta e assistenza' },
+  { id: 'D', label: 'Lotto D', description: 'Interazione IA, voce, tocco e cooperazione' },
+  { id: 'E', label: 'Lotto E', description: 'Diagnostica e sistema' },
+];
+
+export type MicroArchiveView = 'all' | 'favorites' | 'recent';
+export interface MicroArchiveFilter {
+  query?: string;
+  category?: MicroCategory | 'all';
+  lot?: MicroLot | 'all';
+  view?: MicroArchiveView;
+  favorites?: readonly string[];
+  recent?: readonly string[];
+}
+
+/** Filtro puro dell’archivio F: nessuna rete/storage, solo registro locale. */
+export function filterMicroArchive(filter: MicroArchiveFilter = {}): MicroInteraction[] {
+  const query = normalizeMicroText(filter.query ?? '');
+  const favorites = new Set(filter.favorites ?? []);
+  const recent = filter.recent ?? [];
+  const recentRank = new Map(recent.map((id, index) => [id, index]));
+  return MICRO_INTERACTIONS.filter((item) => {
+    if (filter.category && filter.category !== 'all' && item.category !== filter.category) return false;
+    if (filter.lot && filter.lot !== 'all' && item.lot !== filter.lot) return false;
+    if (filter.view === 'favorites' && !favorites.has(item.id)) return false;
+    if (filter.view === 'recent' && !recentRank.has(item.id)) return false;
+    if (!query) return true;
+    const categoryLabel = MICRO_CATEGORIES.find((entry) => entry.id === item.category)?.label ?? '';
+    return normalizeMicroText(`${item.name} ${item.description} ${item.commands.join(' ')} ${categoryLabel} lotto ${item.lot} ${item.atlasRef} ${item.status}`).includes(query);
+  }).sort((a, b) => filter.view === 'recent'
+    ? (recentRank.get(a.id) ?? 999) - (recentRank.get(b.id) ?? 999)
+    : MICRO_INTERACTIONS.indexOf(a) - MICRO_INTERACTIONS.indexOf(b));
+}
+
+export function microArchiveCounts(): Record<MicroLot, number> {
+  const counts: Record<MicroLot, number> = { A: 0, B: 0, C: 0, D: 0, E: 0 };
+  for (const item of MICRO_INTERACTIONS) counts[item.lot] += 1;
+  return counts;
+}
 
 export function validateMicroInteraction(value: unknown):
   | { ok: true; interaction: MicroInteraction }
@@ -356,12 +488,19 @@ const AMBIGUOUS: Array<[RegExp, string]> = [
   [/^(?:carezza|una carezza)$/, 'Vuoi la carezza normale o la carezza lenta?'],
   [/^(?:traduci|traduzione)$/, 'Vuoi tradurre un testo con IA locale accesa, oppure vedere l’anteprima traduzione?'],
   [/^(?:riassumi|riassunto)$/, 'Vuoi riassumere un testo con IA locale accesa, oppure vedere l’anteprima riassunto?'],
-  [/^(?:sincronizza|sincronizzazione)$/, 'Non sincronizzo dati da solo: vuoi solo l’anteprima sincronizzazione?'],
-  [/^(?:debug|diagnostica)$/, 'Non faccio diagnosi inventate: vuoi solo l’anteprima debug dolce?'],
+  [/^(?:sincronizza|sincronizzazione)$/, 'Non sincronizzo dati da solo: vuoi l’anteprima sincronizzazione o la posa sincronizzazione locale?'],
+  [/^(?:debug|diagnostica)$/, 'Non faccio diagnosi inventate: vuoi l’anteprima debug dolce, il controllo sistema o l’archivio diagnostica?'],
   [/^(?:voce|mostra voce)$/, 'Vuoi voce pronta o altoparlante e voce?'],
   [/^(?:microfono|mostra microfono)$/, 'Vuoi la posa microfono spento o aprire Chat per controllare l’ascolto?'],
   [/^(?:oggetto|mostra oggetto insieme)$/, 'Vuoi mostra oggetto, passa oggetto o riceve oggetto?'],
   [/^(?:insieme|facciamo insieme)$/, 'Vuoi lavoro insieme, lavoro di squadra, post-it insieme, indica insieme o applauso insieme?'],
+  [/^(?:online|offline|connessione|rete)$/, 'Vuoi la posa online, offline sistema, connessione tornata o errore rete?'],
+  [/^(?:aggiornamento|aggiorna)$/, 'Vuoi aggiornamento pronto, in corso o completato? Per attivarlo davvero serve il pulsante Aggiornamento pronto.'],
+  [/^(?:batteria|wifi|wi fi|sensori|manutenzione|riavvio)$/, 'Sono solo anteprime oneste, senza valori inventati: dimmi “batteria anteprima”, “Wi-Fi debole anteprima”, “sensori anteprima”, “manutenzione anteprima” o “riavvio posa”.'],
+  [/^(?:backup|importa|importazione|esporta|esportazione)$/, 'Vuoi solo la posa backup pronto/importazione/esportazione, oppure aprire Dati? File e importazioni restano con tocco e conferma.'],
+  [/^(?:errore|errore sistema)$/, 'Quale errore vuoi vedere: recuperabile, rete o voce?'],
+  [/^(?:installa|installazione)$/, 'Vuoi la posa installazione app oppure aprire Altro per installare davvero con il tocco?'],
+  [/^(?:privacy|chiave|accesso negato)$/, 'Vuoi protezione privacy, chiave sicura posa, accesso negato dolce oppure aprire Dati e privacy?'],
 ];
 
 export function parseMicroInteraction(original: string): MicroParseResult {
@@ -438,6 +577,28 @@ export interface MicroCircumstances {
   voiceReady?: boolean;
   microphoneOff?: boolean;
   voiceSpeaking?: boolean;
+  online?: boolean;
+  offline?: boolean;
+  connectionReturned?: boolean;
+  updateInProgress?: boolean;
+  updateCompleted?: boolean;
+  systemCheckChosen?: boolean;
+  cameraReady?: boolean;
+  microphoneDenied?: boolean;
+  localMemorySaved?: boolean;
+  backupReady?: boolean;
+  importing?: boolean;
+  exporting?: boolean;
+  storageSpace?: boolean;
+  networkError?: boolean;
+  voiceError?: boolean;
+  retryAvailable?: boolean;
+  recoveryComplete?: boolean;
+  appInstallAvailable?: boolean;
+  localSyncComplete?: boolean;
+  accessDenied?: boolean;
+  longLoading?: boolean;
+  systemReady?: boolean;
 }
 
 /** Sceglie solo stati collegati a eventi oggettivi; la voce in corso vince. */
@@ -449,6 +610,28 @@ export function microForCircumstances(input: MicroCircumstances): MicroInteracti
   if (input.recoverableError) candidates.push('system.error');
   if (input.notUnderstood) candidates.push('understand.no');
   if (input.aiOffline) candidates.push('ai.offline');
+  if (input.microphoneDenied) candidates.push('system.microphone-denied');
+  if (input.accessDenied) candidates.push('system.access-denied');
+  if (input.networkError) candidates.push('system.network-error');
+  if (input.voiceError) candidates.push('system.voice-error');
+  if (input.offline) candidates.push('system.offline-pose');
+  if (input.connectionReturned) candidates.push('system.connection-returned');
+  if (input.recoveryComplete) candidates.push('system.recovery-complete');
+  if (input.updateCompleted) candidates.push('system.update-complete');
+  if (input.updateInProgress) candidates.push('system.update-progress');
+  if (input.backupReady) candidates.push('system.backup-ready');
+  if (input.online) candidates.push('system.online');
+  if (input.systemReady) candidates.push('system.ready');
+  if (input.importing) candidates.push('system.importing');
+  if (input.exporting) candidates.push('system.exporting');
+  if (input.localSyncComplete) candidates.push('system.local-sync');
+  if (input.longLoading) candidates.push('system.long-loading');
+  if (input.retryAvailable) candidates.push('system.retry');
+  if (input.cameraReady) candidates.push('system.camera-ready');
+  if (input.appInstallAvailable) candidates.push('system.app-install');
+  if (input.localMemorySaved) candidates.push('system.local-memory');
+  if (input.storageSpace) candidates.push('system.storage-space');
+  if (input.systemCheckChosen) candidates.push('system.check');
   if (input.listCompleted) candidates.push('routine.list-done');
   if (input.activityCompleted) candidates.push('routine.activity-done');
   if (input.completed) candidates.push('assist.goal');
