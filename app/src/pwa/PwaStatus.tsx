@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  UPDATE_COMPLETED_KEY,
   activateServiceWorkerUpdate,
   registerServiceWorker,
 } from './registerServiceWorker';
@@ -16,10 +17,12 @@ function isStandalone(): boolean {
 
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 
-export default function PwaStatus({ mode = 'full', onOnlineChange, onUpdateReadyChange }: {
+export default function PwaStatus({ mode = 'full', onOnlineChange, onUpdateReadyChange, onUpdateStateChange, onInstallStateChange }: {
   mode?: 'alerts' | 'full';
   onOnlineChange?: (online: boolean) => void;
   onUpdateReadyChange?: (ready: boolean) => void;
+  onUpdateStateChange?: (state: 'ready' | 'installing' | 'completed') => void;
+  onInstallStateChange?: (state: 'available' | 'installed') => void;
 }) {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [installed, setInstalled] = useState(() => isStandalone());
@@ -37,6 +40,7 @@ export default function PwaStatus({ mode = 'full', onOnlineChange, onUpdateReady
       deferredInstallPrompt = event as BeforeInstallPromptEvent;
       installPromptRef.current = deferredInstallPrompt;
       setCanInstall(true);
+      onInstallStateChange?.('available');
     };
     const onInstalled = () => {
       deferredInstallPrompt = null;
@@ -44,6 +48,7 @@ export default function PwaStatus({ mode = 'full', onOnlineChange, onUpdateReady
       setCanInstall(false);
       setInstalled(true);
       setShowHelp(false);
+      onInstallStateChange?.('installed');
     };
 
     window.addEventListener('online', onOnline);
@@ -52,9 +57,18 @@ export default function PwaStatus({ mode = 'full', onOnlineChange, onUpdateReady
     window.addEventListener('appinstalled', onInstalled);
 
     onOnlineChange?.(navigator.onLine);
+    if (mode === 'alerts') {
+      try {
+        if (sessionStorage.getItem(UPDATE_COMPLETED_KEY) === '1') {
+          sessionStorage.removeItem(UPDATE_COMPLETED_KEY);
+          onUpdateStateChange?.('completed');
+        }
+      } catch { /* session storage is optional */ }
+    }
     void registerServiceWorker((registration) => {
       setUpdateRegistration(registration);
       onUpdateReadyChange?.(true);
+      onUpdateStateChange?.('ready');
     });
 
     return () => {
@@ -63,7 +77,7 @@ export default function PwaStatus({ mode = 'full', onOnlineChange, onUpdateReady
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onInstalled);
     };
-  }, [onOnlineChange, onUpdateReadyChange]);
+  }, [mode, onInstallStateChange, onOnlineChange, onUpdateReadyChange, onUpdateStateChange]);
 
   const install = async () => {
     const prompt = installPromptRef.current;
@@ -96,7 +110,7 @@ export default function PwaStatus({ mode = 'full', onOnlineChange, onUpdateReady
           <button
             type="button"
             className="pwa-update"
-            onClick={() => activateServiceWorkerUpdate(updateRegistration)}
+            onClick={() => { onUpdateStateChange?.('installing'); activateServiceWorkerUpdate(updateRegistration); }}
           >
             Aggiornamento pronto
           </button>

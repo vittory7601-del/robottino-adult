@@ -1,4 +1,5 @@
 export type ServiceWorkerUpdateHandler = (registration: ServiceWorkerRegistration) => void;
+export const UPDATE_COMPLETED_KEY = 'robottino-adult-update-completed-v1';
 
 let registrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 
@@ -68,6 +69,7 @@ export function activateServiceWorkerUpdate(
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (reloading) return;
     reloading = true;
+    try { sessionStorage.setItem(UPDATE_COMPLETED_KEY, '1'); } catch { /* reload still proceeds */ }
     window.location.reload();
   }, { once: true });
   registration.waiting.postMessage({ type: 'SKIP_WAITING' });
