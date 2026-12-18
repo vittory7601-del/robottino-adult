@@ -1,7 +1,7 @@
-# Fase 13 — Micro-interazioni lotti A+B+C+D (126 stati)
+# Fase 13 — Micro-interazioni lotti A+B+C+D+E+F (158 stati + archivio)
 
 Data: 18 dicembre 2026  
-Versione locale: 0.16.0  
+Versione locale: 0.17.0  
 Stato: lavoro locale sulla copia Fase 11/12A. Nessuna pubblicazione GitHub,
 nessun merge, `main` non toccato. Telefono reale **NON TESTATO**.
 
@@ -77,9 +77,11 @@ e stato `IMPLEMENTATO`.
 
 ## Interfaccia e comandi
 
-- **Movimenti → Micro-interazioni**: catalogo con 126 pulsanti raggruppati,
-  ricerca leggera e anteprima immediata. Il pannello è discreto, scorrevole
-  internamente e a scomparsa come gli altri.
+- **Movimenti → Archivio micro-interazioni (lotto F)**: 158 stati con filtri
+  categoria/lotto A-E, ricerca, conteggi, comando vocale e stato
+  IMPLEMENTATO su ogni card, preferiti/recenti locali e anteprima immediata
+  a pannello chiuso. Rendering a blocchi da 60 per non appesantire il
+  Galaxy A15; pannello discreto, scorrevole internamente e a scomparsa.
 - Chat: esempi rapidi aggiornati con “Inclina la testa”, “Pensa
   profondamente” e “Dormi sdraiato”.
 - Comandi voce/testo esempi:
@@ -148,7 +150,7 @@ telefono.
 
 ## TESTATO
 
-- `npm test`: tono 12/12, controllo vocale 16/16, micro-interazioni 25/25, IA locale/indicatore 7/7.
+- `npm test`: tono, controllo vocale, micro-interazioni 29/29 e IA locale/indicatore; conteggi esatti nel report di verifica lotto E/F.
 - `npm run typecheck`: PASS.
 - `npm run build`: PASS; service worker e precache riportati nel report.
 - Headless mobile/desktop con mock voce/sintesi: vedi
@@ -159,8 +161,8 @@ telefono.
 
 - Telefono Samsung Galaxy A15 reale: **NON TESTATO** — fluidità, pose,
   simbolo, microfono/eco, silenzio lungo, batteria/calore e tastiera.
-- Lotti successivi atlante E–F: diagnostica completa con dati reali e
-  archivio consultabile esteso.
+- Varianti atlante residue oltre i 158 stati compositivi: archivio futuro,
+  non 1.000 animazioni separate.
 - Fasi 12B–12E del controllo vocale totale restano separate.
 - Gemini/OpenAI e cloud privato Mac M4 non sono parte di questo incremento.
 - Nessuna pubblicazione GitHub e nessun merge in questo incremento.
@@ -353,13 +355,84 @@ a 3 azioni, negazioni e annulla restano quelli Fase 12A. Indicatore IA
 locale, finestre a scomparsa, Robottino intero/primo piano e
 `prefers-reduced-motion` sono conservati.
 
-### Lotti restanti E–F
-
-- **E — Diagnostica:** batteria/sensori/connessione solo se il browser
-  fornisce dati reali e autorizzati; mai valori inventati.
-- **F — Archivio completo:** catalogo esteso per famiglie atlante, ricerca,
-  anteprima, comando vocale e stato di implementazione.
-
 Telefono Galaxy A15 reale: **NON TESTATO** per pose, simboli, fluidità,
 leggibilità, comandi vocali, microfono/eco, IA locale/Termux e circostanze
 reali del lotto D.
+
+## Lotto E — Diagnostica e sistema (32 nuovi, totale 158)
+
+Atlante 851–1000, categoria `diagnostica-sistema`, lotto E. Elenco finale:
+Online; Offline posa; Wi-Fi debole anteprima; Connessione tornata;
+Aggiornamento in corso; Aggiornamento completato; Riavvio posa;
+Manutenzione anteprima; Controllo sistema; Sensori anteprima; Fotocamera
+pronta posa; Microfono permesso negato posa; Batteria anteprima;
+Risparmio energia posa; Memoria locale; Backup pronto; Importazione;
+Esportazione; Spazio dati; Errore rete; Errore voce; Riprova; Recupero
+completato; Modalità aereo anteprima; Installazione app posa;
+Sincronizzazione locale; Protezione privacy; Chiave sicura posa; Accesso
+negato dolce; Caricamento lungo; Attesa paziente; Sistema pronto.
+
+Duplicati evitati: Offline posa è il sistema/browser, distinta da IA non
+disponibile/offline; Aggiornamento in corso/completato sono distinti da
+Aggiornamento pronto; Sincronizzazione locale è distinta dall’anteprima
+sincronizzazione IA e riguarda solo import/backup locale completato;
+Microfono permesso negato è distinto da Microfono spento posa; Caricamento
+lungo è distinto da Petto caricamento e Attesa dati.
+
+Circostanze reali collegate:
+
+- browser online/offline e passaggio offline → online;
+- aggiornamento PWA pronto, attivazione scelta da Betty e completamento
+  dopo il riavvio reale della PWA;
+- fotocamera pronta solo dopo stream reale avviato dal tocco di Betty;
+  comando/anteprima non attiva mai fotocamera;
+- permesso microfono negato, altri permessi negati, errore rete del
+  riconoscimento e errore voce reale;
+- ricordo confermato salvato localmente, backup unico esportato,
+  importazioni/esportazioni locali riuscite, sincronizzazione locale dopo
+  import backup completato, inventario Spazio dati aperto in Dati;
+- installazione PWA disponibile/completata, recupero IA locale dopo
+  irraggiungibilità, caricamento lungo dopo attesa reale prolungata.
+
+Solo anteprima/posa scelta, senza valori o azioni inventate: Wi-Fi debole,
+riavvio, manutenzione, sensori, batteria (nessuna percentuale), risparmio
+energia (non cambia impostazioni), modalità aereo (non cambia il telefono),
+protezione privacy, chiave sicura (non crea/legge/salva chiavi), attesa
+paziente e controllo sistema descrittivo. Importazione/esportazione/backup
+da comando mostrano solo la posa: file, permessi e conferme restano tocco.
+
+Comandi esempi: “Mostra online”, “Mostra offline sistema”, “Wi-Fi debole
+anteprima”, “Mostra connessione tornata”, “Mostra aggiornamento in corso”,
+“Mostra controllo sistema”, “Batteria anteprima”, “Mostra backup pronto”,
+“Mostra errore rete”, “Mostra recupero completato”, “Mostra protezione
+privacy”, “Mostra sistema pronto”. Ambiguità sicure per aggiornamento,
+batteria/Wi-Fi/sensori/manutenzione/riavvio, backup/import/export, errore,
+installazione e privacy/chiave. Sequenze fino a 3 azioni, negazioni e
+annulla restano quelli Fase 12A.
+
+## Lotto F — Archivio consultabile
+
+Movimenti contiene ora l’archivio completo dei 158 stati implementati:
+
+- filtri per vista Tutti/Preferiti/Recenti, lotto A-E e categoria, con
+  conteggi totali e per lotto/categoria;
+- ricerca su nome, descrizione, comandi, categoria, lotto, riferimento
+  atlante e stato;
+- ogni card mostra nome, lotto, categoria, primo comando vocale/testo e
+  stato IMPLEMENTATO; descrizione completa nel titolo/accessibilità;
+- anteprima immediata con pannello che si chiude, Robottino intero;
+- preferiti con stella e recenti (ultimi 12 anteprime/comandi scelti)
+  salvati solo in `localStorage` locale, validati contro il registro;
+- rendering iniziale/filtrato a blocchi da 60 con “Mostra altri”, per
+  ridurre DOM e lavoro sul Galaxy A15; nessuna rete o asset pesante;
+- comandi “Apri archivio movimenti”, “Filtra diagnostica”, “Mostra lotto
+  E”, “Mostra preferiti movimenti”, “Mostra recenti movimenti”, anche in
+  sequenza; annulla ripristina pannello e filtri precedenti.
+
+I lotti A-F sono completati come **motore compositivo + archivio**, non come
+1.000 animazioni separate. Le molte varianti residue degli atlanti restano
+materiale d’archivio futuro da aggiungere solo se utili e leggere.
+
+Telefono Galaxy A15 reale: **NON TESTATO** per pose/simboli E, leggibilità e
+fluidità archivio F, filtri/preferiti/recenti, comandi vocali, permessi,
+online/offline, aggiornamento/installazione PWA e backup/import reali.
