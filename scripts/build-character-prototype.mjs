@@ -152,19 +152,24 @@ const bootstrap = String.raw`
       rig.eyeGlow.needsUpdate = true;
       var isOriginal = definition && definition.id === 'robottino';
       rig.setMaskType(isOriginal ? originalMaskType : 'classica');
-      // Forma maschera distinta per proporzioni della piastra esistente
-      // (Gattino larga/bassa, Orsetto quasi tonda, Coniglietto stretta/alta;
-      // Robottino 1x1). Solo scala x/y della FacePlate incastonata: occhi,
-      // dettagli e maschere Classica/Con viso/Dolce restano quelli del rig,
-      // ripristinati a 1x1 tornando a Robottino.
+      // Betty 18 dic 20:45: animaletti senza bordo/montatura maschera.
+      // MaskSetting (labbro/cornice) nascosto solo per Gattino/Orsetto/
+      // Coniglietto e ripristinato per Robottino; palette border = mask
+      // come ulteriore garanzia anti-anello. FacePlate colorata abbinata
+      // al personaggio e appena allargata a riempire l'apertura testa,
+      // così non resta una cornice chiara intorno al volto. Proporzioni
+      // ancora distinte: Gattino larga, Orsetto quasi tonda, Coniglietto
+      // stretta/alta; Robottino 1x1 e montatura originale ripristinati.
       var facePlate = rig.head.getObjectByName('FacePlate');
       if (facePlate) {
         var shape = definition.maskShape || { x: 1, y: 1 };
         facePlate.scale.set(shape.x, shape.y, 1);
       }
+      var maskSetting = rig.head.getObjectByName('MaskSetting');
+      if (maskSetting) maskSetting.visible = isOriginal;
       originalAccessories.forEach(function (entry) {
         // Cuoricino petto: conserva la scelta originale anche nei personaggi;
-        // outfit spostati sui fianchi lo lasciano libero insieme al simbolo.
+        // nessun outfit sul torso, quindi pancia pulita e simbolo/cuore liberi.
         entry[0].visible = (isOriginal || entry[0] === heartGroup) ? entry[1] : false;
       });
     }
@@ -294,6 +299,15 @@ ${system}
       stats: function () { return characterManager.stats(); },
       chestSafeZone: RobottinoCharacterSystem.CHEST_SAFE_ZONE,
       heartVisible: function () { return heartGroup.visible; },
+      maskSettingVisible: function () {
+        var setting = rig.head.getObjectByName('MaskSetting');
+        return setting ? setting.visible : null;
+      },
+      torsoCharacterSlots: function () {
+        return rig.torso.children
+          .filter(function (child) { return child.userData && child.userData.characterSlot; })
+          .map(function (child) { return child.userData.characterSlot; });
+      },
       readOnlyStorage: true,
       facePlateScale: function () {
         var plate = rig.head.getObjectByName('FacePlate');
