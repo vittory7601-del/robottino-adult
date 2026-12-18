@@ -117,3 +117,8 @@ Esempi:
 | Negazione/ambiguità | “Non ballare”, “Metti rosso” | NON TESTATO |
 | Ascolto continuo | Accenderlo e dire due comandi senza toccare | NON TESTATO |
 | Primo piano | Mentre parla, nessuna finestra sopra Robottino | NON TESTATO |
+
+
+## Estensione successiva
+
+Le prime 30 micro-interazioni sono documentate in `FASE-13-MICRO-INTERAZIONI.md`: usano il registro azioni Fase 12A tramite `micro.play`, senza selettori arbitrari e senza modificare `main`.

@@ -137,3 +137,8 @@ I test automatici Fase 10 sono riportati nelle evidenze consegnate
 con la build e vanno riportati nella PR: unit test con `fetch` mock, build, headless mobile/desktop con
 server mock locale, regressioni comandi e fallback. La prova reale
 Termux + Chrome + telefono resta **NON TESTATO** finché Betty non la esegue.
+
+
+## Connessione veloce (18 dicembre 2026)
+
+Betty ha scelto entrambi: pulsante **Connetti IA locale** dentro Robottino (Chat, accesso rapido e comando voce/testo) e widget Home Termux:Widget. Il pulsante accende Usa IA locale e prova solo `GET /health` sul loopback; dal browser non può avviare Termux. Guida e script: `CONNETTI-IA-LOCALE-WIDGET.md` e `termux-widget/robottino-ia.sh`. Telefono NON TESTATO.
