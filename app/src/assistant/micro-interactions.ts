@@ -1,8 +1,8 @@
-// Motore compositivo delle micro-interazioni Robottino Adult: lotto A (30) + lotto B (32).
+// Motore compositivo delle micro-interazioni Robottino Adult: lotti A (30) + B (32) + C (32).
 // Registro puro e testabile: nessun DOM, storage, rete o selettore arbitrario.
 // Gli atlanti sono riferimenti di posa/stato; il personaggio approvato non cambia.
 
-export type MicroCategory = 'ascolto-ia' | 'espressioni-petto' | 'micro-gesti' | 'assistenza-sistema' | 'scrivania-oggetti' | 'corpo-cooperazione';
+export type MicroCategory = 'ascolto-ia' | 'espressioni-petto' | 'micro-gesti' | 'assistenza-sistema' | 'scrivania-oggetti' | 'corpo-cooperazione' | 'visiera-petto' | 'routine-assistenza';
 export type MicroExpression = 'felice' | 'calmo' | 'sorpreso' | 'triste' | 'ascolta' | 'parla';
 export type MicroMotion = 'idle' | 'wave' | 'walking' | 'dance' | 'jump' | 'yes' | 'no' | 'bow' | 'sitting' | 'bravo' | 'hug';
 export type MicroPose =
@@ -17,7 +17,15 @@ export type MicroPose =
   | 'plant' | 'lamp' | 'coffee-break' | 'desk-focus' | 'show-object'
   | 'work-together' | 'tiny-steps' | 'pointing' | 'bending' | 'three-quarter'
   | 'look-back' | 'sit-edge' | 'head-hands' | 'rolling' | 'getting-up'
-  | 'high-five' | 'caress' | 'hug-affection' | 'slow-nod' | 'apology';
+  | 'high-five' | 'caress' | 'hug-affection' | 'slow-nod' | 'apology'
+  | 'wink' | 'relaxed-eyes' | 'sparkle-eyes' | 'sleep-eyes' | 'worried-eyes'
+  | 'determined-eyes' | 'chest-loading' | 'chest-gentle-alert' | 'chest-warm-light'
+  | 'chest-waves' | 'chest-heart' | 'chest-pause'
+  | 'wake-up' | 'good-morning' | 'night-standby' | 'recharge' | 'eye-break'
+  | 'movement-break' | 'focus-mode' | 'deep-focus' | 'water-reminder'
+  | 'posture-reminder' | 'activity-start' | 'activity-done' | 'list-done'
+  | 'calendar-today' | 'appointment-soon' | 'calm-evening' | 'goodnight'
+  | 'guided-breathing' | 'meditation' | 'gratitude';
 export type MicroSymbol =
   | 'none' | 'waves' | 'waves-continuous' | 'dots' | 'idea' | 'search' | 'check'
   | 'question' | 'offline' | 'sparkle' | 'focus' | 'surprise' | 'curiosity'
@@ -27,18 +35,35 @@ export type MicroSymbol =
   | 'coffee' | 'laptop' | 'keyboard' | 'mouse' | 'sticky' | 'plant' | 'lamp'
   | 'coffee-break' | 'desk' | 'object' | 'together' | 'steps' | 'point'
   | 'bend' | 'turn' | 'look-back' | 'edge' | 'head-hands' | 'roll' | 'rise'
-  | 'high-five' | 'caress' | 'affection' | 'nod' | 'apology';
+  | 'high-five' | 'caress' | 'affection' | 'nod' | 'apology'
+  | 'wink' | 'relaxed-eyes' | 'sparkle-eyes' | 'sleep-eyes' | 'worried-eyes'
+  | 'determined-eyes' | 'chest-loading' | 'chest-gentle-alert' | 'chest-warm-light'
+  | 'chest-waves' | 'chest-heart' | 'chest-pause'
+  | 'sunrise' | 'morning' | 'night-standby' | 'battery' | 'eye-break'
+  | 'movement-break' | 'do-not-disturb' | 'deep-focus' | 'water' | 'posture'
+  | 'activity-start' | 'activity-done' | 'list-done' | 'calendar-today'
+  | 'appointment' | 'calm-evening' | 'goodnight' | 'breathing' | 'meditation'
+  | 'gratitude';
 export type MicroObject =
   | 'none' | 'bulb' | 'message' | 'music' | 'calendar' | 'book' | 'notebook'
   | 'pen' | 'coffee' | 'laptop' | 'keyboard' | 'mouse' | 'sticky' | 'plant'
-  | 'lamp' | 'coffee-break' | 'desk' | 'object';
-export type MicroChest = 'normal' | 'pulse' | 'success' | 'dim' | 'warm' | 'alert';
+  | 'lamp' | 'coffee-break' | 'desk' | 'object'
+  | 'sunrise' | 'morning' | 'night-standby' | 'battery' | 'eye-break'
+  | 'movement-break' | 'do-not-disturb' | 'deep-focus' | 'water' | 'posture'
+  | 'activity-start' | 'activity-done' | 'list-done' | 'calendar-today'
+  | 'appointment' | 'calm-evening' | 'goodnight' | 'breathing' | 'meditation'
+  | 'gratitude';
+export type MicroChest = 'normal' | 'pulse' | 'success' | 'dim' | 'warm' | 'alert' | 'loading' | 'gentle-alert' | 'warm-light' | 'waves' | 'heart' | 'pause';
 export type MicroTone = 'neutro' | 'allegro' | 'calmo' | 'incoraggiante' | 'serio';
 export type MicroCircumstance =
   | 'comando' | 'ascolto-singolo' | 'ascolto-continuo' | 'pensiero' | 'pensiero-lungo'
   | 'ricerca-reale' | 'risposta-pronta' | 'non-capito' | 'ia-offline'
   | 'timer-in-corso' | 'timer-scaduto' | 'promemoria-scaduto' | 'completamento'
-  | 'aggiornamento-pronto' | 'errore-recuperabile';
+  | 'aggiornamento-pronto' | 'errore-recuperabile'
+  | 'attivita-completata' | 'lista-completata' | 'respirazione-attiva'
+  | 'pausa-occhi-attiva' | 'pausa-movimento-scaduta' | 'acqua-scaduta'
+  | 'postura-scelta' | 'calendario-oggi-richiesto' | 'appuntamento-vicino'
+  | 'focus-scelto' | 'caricamento-reale';
 
 export interface MicroInteraction {
   id: string;
@@ -74,6 +99,10 @@ type Seed = [
 const OBJECT_SYMBOLS: readonly string[] = [
   'bulb','message','music','calendar','book','notebook','pen','coffee',
   'laptop','keyboard','mouse','sticky','plant','lamp','coffee-break','desk','object',
+  'sunrise','morning','night-standby','battery','eye-break','movement-break',
+  'do-not-disturb','deep-focus','water','posture','activity-start','activity-done',
+  'list-done','calendar-today','appointment','calm-evening','goodnight','breathing',
+  'meditation','gratitude',
 ];
 const seed = (value: Seed): MicroInteraction => ({
   id: value[0], category: value[1], atlasRef: value[2], name: value[3],
@@ -156,6 +185,44 @@ export const MICRO_INTERACTIONS: readonly MicroInteraction[] = [
   seed(['body.slow-nod','corpo-cooperazione','251-400','Annuisce piano','Sì lento e composto con simbolo di conferma.','calmo','yes','slow-nod','normal','nod','comprensione',6000,'once','calmo',['annuisci piano','annuisce piano','fai si piano','annuisci lentamente'],'comando',44]),
   seed(['body.apology','corpo-cooperazione','701-850','Scusa','Inchino piccolo e simbolo scusa, tono incoraggiante.','triste','bow','apology','warm','apology','affetto',6000,'once','incoraggiante',['chiedi scusa','fai scusa','scusati robottino','mostra scusa'],'comando',46]),
 
+  // Lotto C — visiera e petto (12). La maschera Classica non viene ridisegnata:
+  // espressione esistente + simbolo occhi/petto a lato e bagliore compositivo.
+  seed(['visor.wink','visiera-petto','401-550','Occhi ammiccanti','Espressione felice, inclinazione giocosa e simbolo occhi ammiccanti a lato; maschera Classica invariata.','felice','idle','wink','warm','wink','felicita',6000,'once','allegro',['occhi ammiccanti','fai occhi ammiccanti','ammicca con gli occhi','occhiolino robottino'],'comando',42]),
+  seed(['visor.relaxed-eyes','visiera-petto','401-550','Occhi socchiusi rilassati','Occhi rilassati rappresentati dal simbolo a lato, postura calma e respiro lento.','calmo','idle','relaxed-eyes','warm','relaxed-eyes','sonno',8000,'pulse','calmo',['occhi socchiusi','occhi rilassati','fai occhi socchiusi','sguardo rilassato'],'comando',42]),
+  seed(['visor.sparkle-eyes','visiera-petto','401-550','Occhi scintillanti','Espressione felice e scintille a lato per meraviglia scelta, senza cambiare gli occhi della maschera.','felice','bravo','sparkle-eyes','success','sparkle-eyes','felicita',6000,'once','allegro',['occhi scintillanti','fai occhi scintillanti','sguardo scintillante','occhi con scintille'],'comando',42]),
+  seed(['visor.sleep-eyes','visiera-petto','401-550','Occhi sonno --','Simbolo -- a lato, postura seduta e respiro lento; nessuna bocca aggiunta alla Classica.','calmo','sitting','sleep-eyes','warm','sleep-eyes','sonno',9000,'pulse','calmo',['occhi sonno','occhi trattini','fai occhi sonno','sguardo sonno'],'comando',42]),
+  seed(['visor.worried-eyes','visiera-petto','401-550','Occhi preoccupati','Espressione triste e simbolo occhi preoccupati per un errore o un’anteprima scelta, senza rilevare umore.','triste','idle','worried-eyes','dim','worried-eyes','tristezza',6000,'once','incoraggiante',['occhi preoccupati','fai occhi preoccupati','sguardo preoccupato','faccia preoccupata'],'comando',42]),
+  seed(['visor.determined-eyes','visiera-petto','401-550','Occhi determinati','Sguardo attento, postura composta e simbolo occhi determinati a lato.','ascolta','idle','determined-eyes','pulse','determined-eyes','comprensione',7000,'pulse','incoraggiante',['occhi determinati','fai occhi determinati','sguardo determinato','faccia determinata'],'comando',42]),
+  seed(['chest.loading','visiera-petto','401-550','Petto caricamento','Simbolo >- con caricamento discreto, solo durante un’attesa reale o anteprima esplicita.','ascolta','idle','chest-loading','loading','chest-loading','pensiero',7000,'pulse','neutro',['petto caricamento','mostra caricamento petto','simbolo caricamento','fai petto caricamento'],'caricamento-reale',52]),
+  seed(['chest.gentle-alert','visiera-petto','401-550','Petto allerta dolce','Bagliore ambrato morbido per richiamare attenzione senza allarmare.','sorpreso','idle','chest-gentle-alert','gentle-alert','chest-gentle-alert','sorpresa',6000,'pulse','serio',['petto allerta dolce','allerta dolce','mostra allerta dolce','fai allerta dolce'],'comando',50]),
+  seed(['chest.warm-light','visiera-petto','401-550','Petto luce calda','Luce calda e calma sul petto, adatta a sera scelta o riposo.','calmo','idle','chest-warm-light','warm-light','chest-warm-light','affetto',8000,'pulse','calmo',['petto luce calda','luce calda petto','mostra luce calda','fai luce calda'],'comando',42]),
+  seed(['chest.waves','visiera-petto','401-550','Petto onde','Onde luminose discrete dal simbolo >-, senza onde audio finte.','calmo','idle','chest-waves','waves','chest-waves','pensiero',7000,'pulse','calmo',['petto onde','onde sul petto','mostra petto onde','fai petto onde'],'comando',42]),
+  seed(['chest.heart','visiera-petto','401-550','Petto cuore','Cuore luminoso a lato e bagliore affettuoso, maschera invariata.','felice','hug','chest-heart','heart','chest-heart','affetto',7000,'pulse','calmo',['petto cuore','cuore sul petto','mostra petto cuore','fai petto cuore'],'comando',44]),
+  seed(['chest.pause','visiera-petto','401-550','Petto pausa','Simbolo pausa e luce tenue: anteprima scelta, non mette in pausa attività reali da solo.','calmo','sitting','chest-pause','pause','chest-pause','sonno',8000,'pulse','calmo',['petto pausa','pausa sul petto','mostra petto pausa','fai petto pausa'],'comando',42]),
+
+  // Lotto C — routine scelta e assistenza quotidiana (20). Mai routine non
+  // richiesta in saluto/aiuto: comando esplicito, anteprima o evento reale.
+  seed(['routine.wake-up','routine-assistenza','551-700','Risveglio','Salto piccolo, sole a lato e luce calda come risveglio scelto da Betty.','felice','jump','wake-up','warm-light','sunrise','felicita',7000,'once','allegro',['mostra risveglio','fai risveglio','posa risveglio','svegliati robottino'],'comando',45]),
+  seed(['routine.good-morning','routine-assistenza','551-700','Buongiorno scelto','Saluto con sole a lato solo quando Betty lo chiede esplicitamente.','felice','wave','good-morning','warm-light','morning','felicita',7000,'once','allegro',['mostra buongiorno','fai buongiorno scelto','posa buongiorno','buongiorno scelto'],'comando',45]),
+  seed(['routine.night-standby','routine-assistenza','551-700','Standby notturno','Seduto, luce tenue e luna a lato; non spegne app o telefono.','calmo','sitting','night-standby','dim','night-standby','sonno',10000,'pulse','calmo',['standby notturno','mostra standby notturno','posa standby notturno','modalita notte robottino'],'comando',44]),
+  seed(['routine.recharge','routine-assistenza','551-700','Ricarica / riposo energia','Batteria a lato e respiro lento; non dichiara una percentuale reale se il browser non la fornisce.','calmo','sitting','recharge','loading','battery','sonno',9000,'pulse','calmo',['mostra ricarica','fai ricarica','riposo energia','posa ricarica'],'comando',44]),
+  seed(['routine.eye-break','routine-assistenza','551-700','Pausa occhi','Posa calma con simbolo occhi; collegata alla pausa occhi reale avviata in Benessere o ad anteprima esplicita.','calmo','idle','eye-break','warm','eye-break','sonno',9000,'pulse','calmo',['mostra pausa occhi','posa pausa occhi','anteprima pausa occhi','fai pausa occhi robottino'],'pausa-occhi-attiva',48]),
+  seed(['routine.movement-break','routine-assistenza','551-700','Pausa movimento','Passettini e simbolo movimento; collegata a stretching scelto o promemoria movimento opt-in scaduto.','felice','walking','movement-break','warm','movement-break','felicita',8000,'pulse','incoraggiante',['mostra pausa movimento','posa pausa movimento','anteprima pausa movimento','fai pausa movimento'],'pausa-movimento-scaduta',52]),
+  seed(['routine.focus','routine-assistenza','551-700','Focus / non disturbare','Postura composta e simbolo non disturbare; anteprima scelta, non cambia le notifiche del telefono.','ascolta','sitting','focus-mode','pulse','do-not-disturb','pensiero',9000,'pulse','neutro',['mostra non disturbare','posa non disturbare','focus non disturbare','anteprima non disturbare'],'focus-scelto',47]),
+  seed(['routine.deep-focus','routine-assistenza','551-700','Concentrazione profonda','Concentrazione più intensa e simbolo mirino, distinta da pensiero profondo e scrivania.','ascolta','sitting','deep-focus','loading','deep-focus','pensiero',9000,'pulse','neutro',['concentrazione profonda','mostra concentrazione profonda','posa concentrazione profonda','focus profondo'],'focus-scelto',47]),
+  seed(['routine.water-reminder','routine-assistenza','551-700','Promemoria acqua scelto','Bicchiere a lato solo per anteprima esplicita o promemoria acqua opt-in realmente scaduto.','felice','idle','water-reminder','warm','water','comprensione',7000,'once','incoraggiante',['mostra promemoria acqua','anteprima promemoria acqua','posa promemoria acqua','simbolo acqua robottino'],'acqua-scaduta',54]),
+  seed(['routine.posture-reminder','routine-assistenza','551-700','Promemoria postura scelto','Postura eretta e simbolo a lato solo su richiesta; nessuna diagnosi o controllo del corpo.','calmo','idle','posture-reminder','warm','posture','comprensione',7000,'once','incoraggiante',['mostra promemoria postura','anteprima promemoria postura','posa promemoria postura','simbolo postura robottino'],'postura-scelta',48]),
+  seed(['routine.activity-start','routine-assistenza','551-700','Inizio attività','Gesto Bravo e simbolo partenza per iniziare un’attività scelta.','felice','bravo','activity-start','success','activity-start','comprensione',6000,'once','incoraggiante',['mostra inizio attivita','posa inizio attivita','inizio attivita robottino','partenza attivita'],'comando',48]),
+  seed(['routine.activity-done','routine-assistenza','551-700','Attività completata','Conferma e bagliore per un’attività realmente completata o anteprima esplicita.','felice','bravo','activity-done','success','activity-done','felicita',7000,'once','allegro',['mostra attivita completata','posa attivita completata','anteprima attivita completata','attivita completata robottino'],'attivita-completata',68]),
+  seed(['routine.list-done','routine-assistenza','551-700','Lista completata','Checklist completa a lato quando tutti gli elementi di una lista reale sono completati, o anteprima esplicita.','felice','jump','list-done','success','list-done','felicita',7000,'once','allegro',['mostra lista completata','posa lista completata','anteprima lista completata','lista completata robottino'],'lista-completata',70]),
+  seed(['routine.calendar-today','routine-assistenza','551-700','Calendario oggi anteprima','Calendario di oggi a lato su richiesta reale dell’agenda o anteprima; non inventa eventi.','ascolta','idle','calendar-today','pulse','calendar-today','pensiero',7000,'once','neutro',['anteprima calendario oggi','mostra calendario oggi','posa calendario oggi','calendario oggi robottino'],'calendario-oggi-richiesto',48]),
+  seed(['routine.appointment-soon','routine-assistenza','551-700','Appuntamento vicino anteprima','Orologio e campanella a lato solo come anteprima esplicita o evento reale fornito dall’app.','sorpreso','bravo','appointment-soon','gentle-alert','appointment','sorpresa',7000,'once','serio',['anteprima appuntamento vicino','mostra appuntamento vicino','posa appuntamento vicino','appuntamento vicino robottino'],'appuntamento-vicino',62]),
+  seed(['routine.calm-evening','routine-assistenza','551-700','Sera calma','Luna, luce calda e postura rilassata solo su scelta esplicita.','calmo','sitting','calm-evening','warm-light','calm-evening','sonno',9000,'pulse','calmo',['mostra sera calma','posa sera calma','sera calma robottino','anteprima sera calma'],'comando',44]),
+  seed(['routine.goodnight','routine-assistenza','551-700','Buonanotte scelto','Saluto notturno di sera con luna a lato solo quando Betty lo chiede; non sostituisce il saluto conversazionale.','calmo','wave','goodnight','warm-light','goodnight','sonno',8000,'once','calmo',['mostra buonanotte','fai buonanotte scelto','posa buonanotte','buonanotte scelto'],'comando',45]),
+  seed(['routine.guided-breathing','routine-assistenza','551-700','Respirazione guidata posa','Onde respiratorie e respiro lento, collegata alla respirazione reale avviata in Benessere o ad anteprima esplicita.','calmo','sitting','guided-breathing','waves','breathing','sonno',10000,'pulse','calmo',['posa respirazione guidata','mostra respirazione guidata','anteprima respirazione guidata','respirazione guidata robottino'],'respirazione-attiva',52]),
+  seed(['routine.meditation','routine-assistenza','551-700','Meditazione','Seduto raccolto con fiore di loto a lato, solo su scelta esplicita.','calmo','sitting','meditation','warm-light','meditation','sonno',10000,'pulse','calmo',['mostra meditazione','posa meditazione','medita robottino','anteprima meditazione'],'comando',44]),
+  seed(['routine.gratitude','routine-assistenza','551-700','Gratitudine','Inchino piccolo, cuore a lato e luce calda per ringraziare su richiesta.','felice','bow','gratitude','heart','gratitude','affetto',7000,'once','calmo',['mostra gratitudine','posa gratitudine','fai gratitudine','gratitudine robottino'],'comando',45]),
+
 ];
 
 export const MICRO_IDS = MICRO_INTERACTIONS.map((item) => item.id);
@@ -167,6 +234,8 @@ export const MICRO_CATEGORIES: Array<{ id: MicroCategory; label: string }> = [
   { id: 'assistenza-sistema', label: 'Assistenza e sistema' },
   { id: 'scrivania-oggetti', label: 'Scrivania e oggetti' },
   { id: 'corpo-cooperazione', label: 'Corpo e cooperazione' },
+  { id: 'visiera-petto', label: 'Visiera e petto' },
+  { id: 'routine-assistenza', label: 'Routine scelta e assistenza' },
 ];
 
 export function validateMicroInteraction(value: unknown):
@@ -205,6 +274,11 @@ const AMBIGUOUS: Array<[RegExp, string]> = [
   [/^(?:caffe|il caffe)$/, 'Vuoi la tazza di caffè o la pausa caffè?'],
   [/^(?:leggi|leggere)$/, 'Vuoi la lettura con libro o mostrare un messaggio?'],
   [/^(?:abbraccio|abbracciami)$/, 'Vuoi l’abbraccio normale o l’abbraccio affetto con il cuore?'],
+  [/^(?:pausa|fai una pausa|mostra pausa)$/, 'Quale pausa vuoi: occhi, movimento, caffè o petto pausa?'],
+  [/^(?:concentrazione|concentrati|focus)$/, 'Vuoi concentrazione alla scrivania, focus/non disturbare o concentrazione profonda?'],
+  [/^(?:occhi|mostra occhi|fai occhi)$/, 'Quali occhi vuoi: ammiccanti, socchiusi, scintillanti, sonno, preoccupati o determinati?'],
+  [/^(?:petto|mostra petto|fai petto)$/, 'Quale petto vuoi: pulsante, caricamento, allerta dolce, luce calda, onde, cuore o pausa?'],
+  [/^(?:mostra routine|routine robottino)$/, 'Quale routine scelta vuoi: risveglio, pausa occhi, focus, sera calma o buonanotte?'],
 ];
 
 export function parseMicroInteraction(original: string): MicroParseResult {
@@ -254,6 +328,17 @@ export interface MicroCircumstances {
   updateReady?: boolean;
   recoverableError?: boolean;
   speaking?: boolean;
+  activityCompleted?: boolean;
+  listCompleted?: boolean;
+  breathingActive?: boolean;
+  eyePauseActive?: boolean;
+  movementBreakDue?: boolean;
+  waterReminderDue?: boolean;
+  postureReminderDue?: boolean;
+  calendarTodayRequested?: boolean;
+  appointmentSoon?: boolean;
+  focusChosen?: boolean;
+  loading?: boolean;
 }
 
 /** Sceglie solo stati collegati a eventi oggettivi; la voce in corso vince. */
@@ -265,7 +350,18 @@ export function microForCircumstances(input: MicroCircumstances): MicroInteracti
   if (input.recoverableError) candidates.push('system.error');
   if (input.notUnderstood) candidates.push('understand.no');
   if (input.aiOffline) candidates.push('ai.offline');
+  if (input.listCompleted) candidates.push('routine.list-done');
+  if (input.activityCompleted) candidates.push('routine.activity-done');
   if (input.completed) candidates.push('assist.goal');
+  if (input.waterReminderDue) candidates.push('routine.water-reminder');
+  if (input.movementBreakDue) candidates.push('routine.movement-break');
+  if (input.appointmentSoon) candidates.push('routine.appointment-soon');
+  if (input.breathingActive) candidates.push('routine.guided-breathing');
+  if (input.eyePauseActive) candidates.push('routine.eye-break');
+  if (input.postureReminderDue) candidates.push('routine.posture-reminder');
+  if (input.calendarTodayRequested) candidates.push('routine.calendar-today');
+  if (input.focusChosen) candidates.push('routine.focus');
+  if (input.loading) candidates.push('chest.loading');
   if (input.updateReady) candidates.push('system.update');
   if (input.continuousListening && input.listening) candidates.push('listen.continuous');
   else if (input.listening) candidates.push('listen.active');
