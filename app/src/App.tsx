@@ -42,6 +42,11 @@ import {
 } from './assistant/localAi';
 import { FALLBACKS } from './assistant/replies';
 import {
+  LOOKS, adjustColor, parseVoiceControl, validateVoiceSequence,
+  type AccessoryId, type ColorPart, type HelpTopic, type PersonalizationPatch,
+  type PersonalizationSection, type VoiceAction,
+} from './assistant/action-registry';
+import {
   selectTone, type ToneOutcome, type ToneResponseKind, type ToneSelection,
 } from './assistant/tone';
 import { applyToneToText } from './assistant/tone-phrases';
@@ -209,7 +214,24 @@ export default function App() {
   const memoriesRef = useRef<MemoryRecord[]>([]);
   const memorySettingsRef = useRef<MemorySettings>({ historyEnabled: false });
   const pendingProposalRef = useRef<PendingProposal | null>(null);
-  const pendingConfirmRef = useRef<{ label: string; run: () => Promise<string> } | null>(null);
+  const pendingConfirmRef = useRef<{
+    label: string; run: () => Promise<string>; doneReply?: string;
+  } | null>(null);
+  // Fase 12A contesto breve: solo ultima modifica sicura, mai dati/cancellazioni.
+  const voiceUndoRef = useRef<{
+    choices: string | null; background: string | null; comic: string | null;
+    studio: string | null; panel: Panel; view: AvatarView; sheetUi: SheetUi;
+    section: PersonalizationSection | null; label: string;
+  } | null>(null);
+  const voiceContextRef = useRef<{
+    lastColorPart?: ColorPart | AccessoryId | 'iris' | 'hair';
+    lastColorHex?: string; lastColorLabel?: string;
+    lastRepeatable?: VoiceAction[]; section: PersonalizationSection | null;
+  }>({ section: null });
+  const voiceNavHistoryRef = useRef<Array<{
+    panel: Panel; view: AvatarView; sheetUi: SheetUi;
+    section: PersonalizationSection | null;
+  }>>([]);
   const storedMessagesRef = useRef<ChatMessage[]>([]);
   const organizerStoreRef = useRef<OrganizerStore | null>(null);
   if (!organizerStoreRef.current) organizerStoreRef.current = new OrganizerStore();
@@ -912,6 +934,419 @@ export default function App() {
     else avatarRef.current?.sendAssistantCommand(action);
   };
 
+
+  // --- Fase 12A: esecuzione azioni dal registro (voce e testo) ---
+  const readChoicesObject = (): Record<string, string | number | boolean> => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CHOICES_KEY) || '{}') as unknown;
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? parsed as Record<string, string | number | boolean> : {};
+    } catch { return {}; }
+  };
+  const writeChoicesPatch = (patch: PersonalizationPatch) => {
+    const next = { ...readChoicesObject(), ...patch };
+    try {
+      localStorage.setItem(CHOICES_KEY, JSON.stringify(next));
+      localStorage.setItem(BACKGROUND_KEY, JSON.stringify({
+        backgroundPreset: next.backgroundPreset ?? 'azzurro',
+        backgroundMode: next.backgroundMode ?? 'preset',
+        backgroundFit: next.backgroundFit ?? 'cover',
+        backgroundGallery: next.backgroundGallery ?? 'salotto-moderno',
+        roomLight: next.roomLight ?? 'giorno',
+        roomVariant: next.roomVariant ?? 'azzurra',
+        sceneSize: next.sceneSize ?? 'automatica',
+      }));
+      localStorage.setItem(COMIC_KEY, JSON.stringify({
+        comicEnabled: next.comicEnabled ?? false,
+        comicUserEnabled: next.comicUserEnabled ?? false,
+        comicSize: next.comicSize ?? 'media',
+        comicPosition: next.comicPosition ?? 'alto',
+        emotionSymbol: next.emotionSymbol ?? 'nessuno',
+      }));
+    } catch { /* bridge still applies visually; sheet autosave may persist */ }
+    return next;
+  };
+  const snapshotVoiceUndo = (label: string) => {
+    try {
+      voiceUndoRef.current = {
+        choices: localStorage.getItem(CHOICES_KEY),
+        background: localStorage.getItem(BACKGROUND_KEY),
+        comic: localStorage.getItem(COMIC_KEY),
+        studio: localStorage.getItem(STUDIO_SNAPSHOT_KEY),
+        panel, view, sheetUi,
+        section: voiceContextRef.current.section,
+        label,
+      };
+    } catch { voiceUndoRef.current = null; }
+  };
+  const restoreVoiceUndo = (): string => {
+    const snapshot = voiceUndoRef.current;
+    if (!snapshot) return 'Non ho una modifica recente da annullare.';
+    voiceUndoRef.current = null;
+    try {
+      const restore = (key: string, value: string | null) => {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      };
+      restore(CHOICES_KEY, snapshot.choices);
+      restore(BACKGROUND_KEY, snapshot.background);
+      restore(COMIC_KEY, snapshot.comic);
+      restore(STUDIO_SNAPSHOT_KEY, snapshot.studio);
+      setStudioSnapshot(snapshot.studio !== null);
+    } catch { /* keep current if storage unavailable */ }
+    setPanel(snapshot.panel);
+    setView(snapshot.view);
+    setSheetUi(snapshot.sheetUi);
+    voiceContextRef.current.section = snapshot.section;
+    voiceContextRef.current.lastColorPart = undefined;
+    voiceContextRef.current.lastColorHex = undefined;
+    setAvatarReloadKey((key) => key + 1);
+    markActivity();
+    return `Annullato: torno come prima (${snapshot.label}).`;
+  };
+  const applyPersonalizationPatch = (patch: PersonalizationPatch) => {
+    writeChoicesPatch(patch);
+    setView('personalizzazione');
+    if (sheetUi !== 'personalizzazione') setSheetUi(null);
+    avatarRef.current?.sendAssistantCommand({ type: 'personalization-patch', patch });
+  };
+
+  const executeVoiceActions = async (
+    actions: VoiceAction[], fallbackReply: string,
+  ): Promise<{ reply: string; toneKind: 'completed' | 'neutral' | 'confirmation' | 'error' }> => {
+    const validation = validateVoiceSequence(actions);
+    if (!validation.ok) return { reply: validation.error, toneKind: 'error' };
+    if (validation.requiresTouch) {
+      return { reply: 'Questa azione resta con il tuo tocco per sicurezza.', toneKind: 'error' };
+    }
+    const safeActions = validation.actions;
+    if (safeActions.length === 1 && safeActions[0].id === 'context.undo') {
+      const reply = restoreVoiceUndo();
+      return { reply, toneKind: reply.startsWith('Annullato') ? 'completed' : 'error' };
+    }
+    if (safeActions.length === 1 && safeActions[0].id === 'context.again') {
+      const repeatable = voiceContextRef.current.lastRepeatable;
+      if (!repeatable?.length) return { reply: 'Non ho un’azione recente da ripetere in sicurezza.', toneKind: 'error' };
+      return executeVoiceActions(repeatable, 'Ancora una volta.');
+    }
+
+    const configAction = safeActions.find((a) => a.id.startsWith('configuration.'));
+    if (configAction) {
+      const snapshot = await readPersonalization();
+      const findConfig = (name: string) => snapshot.configurations.find(
+        (c) => c.nome.toLocaleLowerCase('it-IT') === name.toLocaleLowerCase('it-IT'));
+      if (configAction.id === 'configuration.save') {
+        const existing = findConfig(configAction.name);
+        const save = async () => {
+          await writePersonalization(snapshot.current, [{
+            nome: existing?.nome ?? configAction.name,
+            data: new Date().toISOString(), dati: snapshot.current,
+          }]);
+          return 'salvata';
+        };
+        if (existing) {
+          pendingConfirmRef.current = {
+            label: `configurazione “${existing.nome}” sovrascritta`,
+            run: save,
+            doneReply: `Fatto: configurazione “${existing.nome}” aggiornata con il look attuale.`,
+          };
+          return {
+            reply: `Esiste già “${existing.nome}”. Vuoi sovrascriverla con il look attuale? Dimmi “sì” oppure “annulla”.`,
+            toneKind: 'confirmation',
+          };
+        }
+        await save();
+        return { reply: `Configurazione “${configAction.name}” salvata solo su questo dispositivo.`, toneKind: 'completed' };
+      }
+      if (configAction.id === 'configuration.recall') {
+        const found = findConfig(configAction.name);
+        if (!found) return { reply: `Non ho trovato la configurazione “${configAction.name}”.`, toneKind: 'error' };
+        snapshotVoiceUndo(`prima di richiamare “${found.nome}”`);
+        await writePersonalization(found.dati, []);
+        setPanel(null); setSheetUi(null); setView('personalizzazione');
+        setAvatarReloadKey((key) => key + 1);
+        return { reply: `Configurazione “${found.nome}” richiamata. Puoi dire “annulla”.`, toneKind: 'completed' };
+      }
+      if (configAction.id === 'configuration.duplicate') {
+        const found = findConfig(configAction.name);
+        if (!found) return { reply: `Non ho trovato la configurazione “${configAction.name}”.`, toneKind: 'error' };
+        const taken = new Set(snapshot.configurations.map((c) => c.nome.toLocaleLowerCase('it-IT')));
+        let copyName = `${found.nome} copia`.slice(0, 40).trim();
+        for (let n = 2; taken.has(copyName.toLocaleLowerCase('it-IT')); n++) {
+          copyName = `${found.nome} copia ${n}`.slice(0, 40).trim();
+        }
+        await writePersonalization(snapshot.current, [{
+          nome: copyName, data: new Date().toISOString(), dati: found.dati,
+        }]);
+        return { reply: `Duplicata come “${copyName}”.`, toneKind: 'completed' };
+      }
+      if (configAction.id === 'configuration.rename') {
+        const found = findConfig(configAction.name);
+        if (!found) return { reply: `Non ho trovato la configurazione “${configAction.name}”.`, toneKind: 'error' };
+        const clash = snapshot.configurations.some((c) => c.nome !== found.nome
+          && c.nome.toLocaleLowerCase('it-IT') === configAction.newName.toLocaleLowerCase('it-IT'));
+        if (clash) return { reply: `Esiste già una configurazione chiamata “${configAction.newName}”.`, toneKind: 'error' };
+        const next = snapshot.configurations.map((c) => c.nome === found.nome
+          ? { ...c, nome: configAction.newName } : c);
+        await writePersonalization(snapshot.current, next, true);
+        return { reply: `Rinominata in “${configAction.newName}”.`, toneKind: 'completed' };
+      }
+      if (configAction.id === 'configuration.delete') {
+        const found = findConfig(configAction.name);
+        if (!found) return { reply: `Non ho trovato la configurazione “${configAction.name}”.`, toneKind: 'error' };
+        pendingConfirmRef.current = {
+          label: `configurazione “${found.nome}” eliminata`,
+          run: async () => {
+            const fresh = await readPersonalization();
+            await writePersonalization(
+              fresh.current,
+              fresh.configurations.filter((c) => c.nome !== found.nome),
+              true,
+            );
+            return 'eliminata';
+          },
+          doneReply: `Configurazione “${found.nome}” eliminata. Il look attuale non è cambiato.`,
+        };
+        return {
+          reply: `Vuoi eliminare davvero la configurazione “${found.nome}”? Dimmi “sì” oppure “annulla”.`,
+          toneKind: 'confirmation',
+        };
+      }
+    }
+
+    const needsUndo = safeActions.some((a) => a.id.startsWith('personalization.')
+      || a.id.startsWith('navigation.') || a.id === 'context.adjust-color');
+    if (needsUndo) snapshotVoiceUndo(fallbackReply.replace(/^Fatto: /, '').replace(/\.$/, ''));
+
+    const patch: PersonalizationPatch = {};
+    const motions: Motion[] = [];
+    let studioPreset = false;
+    let navigationReply: string | null = null;
+    const colorKeys: Record<ColorPart, string> = {
+      body: 'bodyColor', mask: 'maskColor', border: 'borderColor',
+      eyes: 'eyeColor', skin: 'maskColor',
+    };
+    const accessoryKeys: AccessoryId[] = ['bow', 'cap', 'glasses', 'star', 'heart', 'headphones', 'scarf'];
+    const current = readChoicesObject();
+
+    for (const action of safeActions) {
+      switch (action.id) {
+        case 'navigation.open': {
+          voiceNavHistoryRef.current = [...voiceNavHistoryRef.current.slice(-9), {
+            panel, view, sheetUi, section: voiceContextRef.current.section,
+          }];
+          setDockVisible(true); markActivity();
+          if (action.target === 'personalizza') {
+            setPanel(null); setView('personalizzazione'); setSheetUi('personalizzazione');
+            if (action.section) {
+              voiceContextRef.current.section = action.section;
+              avatarRef.current?.sendAssistantCommand({
+                type: 'personalization-section', section: action.section,
+              });
+            }
+          } else if (action.target === 'animazioni') {
+            voiceContextRef.current.section = null;
+            setPanel(null); setView('animazioni'); setSheetUi('animazioni');
+          } else if (action.target === 'movimenti' || action.target === 'altro') {
+            voiceContextRef.current.section = null;
+            setSheetUi(null); setPanel(action.target);
+          } else {
+            voiceContextRef.current.section = null;
+            setSheetUi(null); setPanel(action.target);
+            setVisitedPanels((prev) => prev.includes(action.target as SecondaryPanel)
+              ? prev : [...prev, action.target as SecondaryPanel]);
+          }
+          break;
+        }
+        case 'navigation.close':
+          voiceNavHistoryRef.current = [...voiceNavHistoryRef.current.slice(-9), {
+            panel, view, sheetUi, section: voiceContextRef.current.section,
+          }];
+          if (!action.target || panel === action.target) setPanel(null);
+          if (!action.target || action.target === 'personalizza' || action.target === 'animazioni') {
+            setSheetUi(null); voiceContextRef.current.section = null;
+          }
+          setDockVisible(true); markActivity();
+          break;
+        case 'navigation.home':
+          voiceNavHistoryRef.current = [...voiceNavHistoryRef.current.slice(-9), {
+            panel, view, sheetUi, section: voiceContextRef.current.section,
+          }];
+          setPanel(null); setSheetUi(null); voiceContextRef.current.section = null;
+          setDockVisible(true); markActivity();
+          break;
+        case 'navigation.back': {
+          const previous = voiceNavHistoryRef.current.pop();
+          if (!previous) navigationReply = 'Non ho una vista precedente a cui tornare.';
+          else {
+            setPanel(previous.panel); setView(previous.view); setSheetUi(previous.sheetUi);
+            voiceContextRef.current.section = previous.section;
+            if (previous.sheetUi === 'personalizzazione' && previous.section) {
+              avatarRef.current?.sendAssistantCommand({
+                type: 'personalization-section', section: previous.section,
+              });
+            }
+          }
+          setDockVisible(true); markActivity();
+          break;
+        }
+        case 'help.context':
+          break;
+        case 'personalization.color':
+          patch[colorKeys[action.part]] = action.color;
+          if (action.part === 'eyes') patch.irisColor = action.color;
+          voiceContextRef.current.lastColorPart = action.part;
+          voiceContextRef.current.lastColorHex = action.color;
+          voiceContextRef.current.lastColorLabel = action.label;
+          break;
+        case 'personalization.accessory':
+          patch[action.accessory] = action.enabled;
+          if (action.color) {
+            patch[`${action.accessory}Color`] = action.color;
+            voiceContextRef.current.lastColorPart = action.accessory;
+            voiceContextRef.current.lastColorHex = action.color;
+            voiceContextRef.current.lastColorLabel = action.label;
+          }
+          break;
+        case 'personalization.accessories-off':
+          accessoryKeys.forEach((key) => { patch[key] = false; });
+          break;
+        case 'personalization.accessory-only':
+          accessoryKeys.forEach((key) => { patch[key] = key === action.accessory; });
+          if (action.color) {
+            patch[`${action.accessory}Color`] = action.color;
+            voiceContextRef.current.lastColorPart = action.accessory;
+            voiceContextRef.current.lastColorHex = action.color;
+            voiceContextRef.current.lastColorLabel = action.label;
+          }
+          break;
+        case 'personalization.mask':
+          patch.maskType = action.maskType;
+          patch.maskFace = action.maskType === 'viso';
+          break;
+        case 'personalization.eye-shape':
+          patch.roundEyes = action.roundEyes;
+          break;
+        case 'personalization.iris':
+          patch.irisColor = action.color; patch.eyeColor = action.color;
+          voiceContextRef.current.lastColorPart = 'iris';
+          voiceContextRef.current.lastColorHex = action.color;
+          voiceContextRef.current.lastColorLabel = action.label;
+          break;
+        case 'personalization.hair':
+          patch.hairColor = action.color;
+          voiceContextRef.current.lastColorPart = 'hair';
+          voiceContextRef.current.lastColorHex = action.color;
+          voiceContextRef.current.lastColorLabel = action.label;
+          break;
+        case 'personalization.mouth':
+          patch.mouthType = action.mouthType;
+          break;
+        case 'personalization.expression':
+          patch.expression = action.expression;
+          break;
+        case 'personalization.proportion': {
+          const ranges: Record<string, [number, number]> = {
+            headScale: [0.85, 1.15], bodyScale: [0.85, 1.15], armLength: [0.8, 1.25],
+            legLength: [0.8, 1.25], legWidth: [0.8, 1.2], footSize: [0.8, 1.25],
+          };
+          const base = typeof current[action.key] === 'number' ? Number(current[action.key]) : 1;
+          const value = action.value ?? base + (action.delta ?? 0);
+          patch[action.key] = Math.round(Math.max(ranges[action.key][0],
+            Math.min(ranges[action.key][1], value)) * 100) / 100;
+          break;
+        }
+        case 'personalization.background':
+          if (action.background === 'studio-moderno') studioPreset = true;
+          else {
+            patch.backgroundMode = 'galleria';
+            patch.backgroundGallery = action.background;
+            patch.backgroundFit = 'cover';
+            if (patch.sceneSize === undefined) patch.sceneSize = 'automatica';
+          }
+          break;
+        case 'personalization.preset':
+          patch.backgroundMode = 'preset'; patch.backgroundPreset = action.preset;
+          patch.sceneSize = 'automatica';
+          break;
+        case 'personalization.original-background':
+          patch.backgroundMode = 'preset'; patch.backgroundPreset = 'azzurro';
+          patch.sceneSize = 'automatica';
+          break;
+        case 'personalization.room':
+          patch.backgroundMode = 'stanza';
+          if (action.light) patch.roomLight = action.light;
+          if (action.variant) patch.roomVariant = action.variant;
+          patch.sceneSize = 'automatica';
+          break;
+        case 'personalization.scene-size':
+          patch.sceneSize = action.size;
+          break;
+        case 'personalization.comic':
+          patch.comicEnabled = action.enabled;
+          break;
+        case 'personalization.emotion':
+          patch.emotionSymbol = action.emotion;
+          break;
+        case 'personalization.look':
+          if (action.look === 'studio-moderno') studioPreset = true;
+          else Object.assign(patch, LOOKS[action.look].patch);
+          break;
+        case 'context.adjust-color': {
+          const part = voiceContextRef.current.lastColorPart;
+          const hex = voiceContextRef.current.lastColorHex;
+          if (!part || !hex) return { reply: 'Prima dimmi quale colore cambiare.', toneKind: 'error' };
+          const nextHex = adjustColor(hex, action.adjustment);
+          if (part === 'iris') { patch.irisColor = nextHex; patch.eyeColor = nextHex; }
+          else if (part === 'hair') patch.hairColor = nextHex;
+          else if (accessoryKeys.includes(part as AccessoryId)) {
+            patch[part] = true; patch[`${part}Color`] = nextHex;
+          } else {
+            patch[colorKeys[part as ColorPart]] = nextHex;
+            if (part === 'eyes') patch.irisColor = nextHex;
+          }
+          voiceContextRef.current.lastColorHex = nextHex;
+          break;
+        }
+        case 'motion.play': {
+          const map: Record<string, Motion> = {
+            idle: 'idle', wave: 'wave', walk: 'walking', dance: 'dance',
+            jump: 'jump', yes: 'yes', no: 'no', bow: 'bow', sit: 'sitting',
+            clap: 'bravo', hug: 'hug',
+          };
+          motions.push(map[action.motion]);
+          break;
+        }
+        default:
+          break;
+      }
+    }
+
+    const repeatable = safeActions.filter((a) => a.id === 'motion.play'
+      || a.id === 'context.adjust-color'
+      || (a.id === 'personalization.proportion' && a.delta !== undefined));
+    if (repeatable.length) voiceContextRef.current.lastRepeatable = repeatable;
+
+    if (studioPreset) {
+      applyStudioPreset();
+      const delayedPatch = { ...patch };
+      const delayedMotions = [...motions];
+      window.setTimeout(() => {
+        if (Object.keys(delayedPatch).length) applyPersonalizationPatch(delayedPatch);
+        delayedMotions.forEach((motion) => avatarRef.current?.sendMotion(motion));
+      }, 950);
+    } else {
+      if (Object.keys(patch).length) applyPersonalizationPatch(patch);
+      motions.forEach((motion) => avatarRef.current?.sendMotion(motion));
+    }
+    if (navigationReply) return { reply: navigationReply, toneKind: 'error' };
+    return {
+      reply: fallbackReply,
+      toneKind: safeActions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play')
+        ? 'completed' : 'neutral',
+    };
+  };
+
   const updateVoiceSettings = (next: VoiceSettings, announce = false) => {
     const saved = saveVoiceSettings(next);
     voiceSettingsRef.current = saved;
@@ -1519,6 +1954,9 @@ export default function App() {
 
     const normalized = normalize(text);
     let suppressSpeech = false;
+    let voiceHandled = false;
+    let voicePromise: Promise<{ reply: string; toneKind: 'completed' | 'neutral' | 'confirmation' | 'error' }> | null = null;
+    let voiceToneOverride: { kind: ToneResponseKind; outcome?: ToneOutcome; transformText?: boolean } | null = null;
     let skipPersist = Boolean(sensitiveReason(text));
     // --- Fase 4.3 memory commands (text and voice share this path) ---
     let memoryResult: ReturnType<typeof interpret> | null = null;
@@ -1541,11 +1979,50 @@ export default function App() {
       pendingConfirmRef.current = null;
       skipPersist = true;
       void pending.run();
-      memoryResult = memReply(`Fatto: ${pending.label}. Personalizzazione e sfondi sono intatti.`, 'calmo');
+      memoryResult = memReply(pending.doneReply ?? `Fatto: ${pending.label}. Personalizzazione e sfondi sono intatti.`, 'calmo');
     } else if (pendingConfirmRef.current && ['no', 'annulla', 'non cancellare'].includes(trimmedNorm)) {
       pendingConfirmRef.current = null;
       memoryResult = memReply('Va bene, non cancello niente.', 'calmo');
     } else {
+
+
+      // --- Fase 12A controllo vocale: registro azioni prima del fallback/IA,
+      // dopo conferme pendenti e senza toccare timer/memoria esistenti.
+      if (!memoryResult && !sensitiveReason(text)) {
+        const currentTopic: HelpTopic = voiceContextRef.current.section
+          ?? (sheetUi === 'personalizzazione' ? 'personalizza'
+            : panel ?? (sheetUi === 'animazioni' ? 'animazioni' : 'generale'));
+        const parsedVoice = parseVoiceControl(text, {
+          currentTopic,
+          lastColorPart: voiceContextRef.current.lastColorPart,
+          lastColorLabel: voiceContextRef.current.lastColorLabel,
+          hasUndo: Boolean(voiceUndoRef.current),
+          hasRepeatable: Boolean(voiceContextRef.current.lastRepeatable?.length),
+        });
+        if (parsedVoice.status !== 'none') {
+          voiceHandled = true;
+          lastTopicRef.current = 'controllo-vocale';
+          if (parsedVoice.status === 'actions') {
+            voicePromise = executeVoiceActions(parsedVoice.actions, parsedVoice.reply);
+            memoryResult = {
+              reply: parsedVoice.reply,
+              actions: [{ type: 'emotion', value: 'comprensione' } as AssistantAction],
+              expression: parsedVoice.toneKind === 'completed' ? 'felice' : 'calmo',
+              needsPersonalisation: false,
+            };
+          } else {
+            memoryResult = {
+              reply: parsedVoice.reply,
+              actions: [{ type: 'emotion', value: 'curiosita' } as AssistantAction],
+              expression: parsedVoice.status === 'clarify' ? 'ascolta' : 'calmo',
+              needsPersonalisation: false,
+            };
+            voiceToneOverride = parsedVoice.status === 'clarify'
+              ? { kind: 'error', outcome: 'failure' }
+              : { kind: 'information', outcome: 'normal' };
+          }
+        }
+      }
 
       // --- Fase 9 dati/privacy: apre solo il pannello; export/import/delete
       // richiedono tocchi e conferme nel pannello.
@@ -2095,9 +2572,11 @@ export default function App() {
     thinkingRef.current = true;
     setThinking(true);
     const shouldSpeak = voiceSettingsRef.current.enabled && !suppressSpeech;
-    if (result.needsPersonalisation || shouldSpeak) {
+    if ((result.needsPersonalisation || shouldSpeak) && !voiceHandled) {
       // Backgrounds/comic/symbols live in Personalizzazione; switch there
       // while keeping sheet controls hidden and the chat panel discreet.
+      // Fase 12A navigation already chose the exact view/section: speaking
+      // hides windows temporarily via CSS, it must not close them for good.
       setView('personalizzazione');
       setSheetUi(null);
     }
@@ -2194,8 +2673,26 @@ export default function App() {
           localAiBusyRef.current = false;
           setLocalAiBusy(false);
         });
+    } else if (voicePromise) {
+      void voicePromise.then((voiceResult) => {
+        const override = voiceResult.toneKind === 'completed'
+          ? { kind: 'completed' as ToneResponseKind, outcome: 'completed' as ToneOutcome }
+          : voiceResult.toneKind === 'confirmation'
+            ? { kind: 'irreversible-confirmation' as ToneResponseKind, outcome: 'confirmation-required' as ToneOutcome }
+            : voiceResult.toneKind === 'error'
+              ? { kind: 'error' as ToneResponseKind, outcome: 'failure' as ToneOutcome }
+              : { kind: 'information' as ToneResponseKind, outcome: 'normal' as ToneOutcome };
+        timers.current.push(window.setTimeout(
+          () => deliverReply({ ...result, reply: voiceResult.reply }, override), 250));
+      }).catch(() => {
+        timers.current.push(window.setTimeout(() => deliverReply({
+          ...result,
+          reply: 'Non sono riuscito a completare il comando. Non ho cambiato dati: riprova o usa i pulsanti.',
+        }, { kind: 'error', outcome: 'failure' }), 250));
+      });
     } else {
-      timers.current.push(window.setTimeout(() => deliverReply(result), 450));
+      timers.current.push(window.setTimeout(
+        () => deliverReply(result, voiceToneOverride ?? undefined), 450));
     }
   };
   sendChatRef.current = sendChat;
