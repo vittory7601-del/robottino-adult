@@ -265,6 +265,7 @@ export default function App() {
   const localAiConnectionRef = useRef<LocalAiConnectionState>('unchecked');
   const connectLocalAiRef = useRef<() => Promise<void>>(async () => {});
   const activeMicroRef = useRef<string | null>(null);
+  const pendingCircumstanceMicroRef = useRef<string | null>(null);
   const microTimerRef = useRef<number | undefined>(undefined);
   const thinkingStartedRef = useRef(0);
 
@@ -656,7 +657,13 @@ export default function App() {
     setDueAlert(alert);
     setView('personalizzazione');
     setSheetUi(null);
-    activateMicroById(alert.kind === 'timer' ? 'assist.timer-done' : 'assist.reminder', true);
+    activateMicroById(
+      alert.kind === 'timer' ? 'assist.timer-done'
+        : alert.text.startsWith(WATER_REMINDER_TEXT) ? 'routine.water-reminder'
+        : alert.text.startsWith(MOVEMENT_REMINDER_TEXT) ? 'routine.movement-break'
+        : 'assist.reminder',
+      true,
+    );
     const dueTone = toneFor('due-alert', 'due');
     const dueText = applyToneToText(
       `${alert.title}. ${alert.text}`,
@@ -1692,6 +1699,16 @@ export default function App() {
   const wellbeingCue = (cue: WellbeingAvatarCue, comic?: string) => {
     setView('personalizzazione');
     setSheetUi(null);
+    if (cue === 'breathing' || cue === 'eye-pause' || cue === 'movement-break') {
+      activateMicroById(
+        cue === 'breathing' ? 'routine.guided-breathing'
+          : cue === 'eye-pause' ? 'routine.eye-break'
+          : 'routine.movement-break',
+        true,
+      );
+    } else if (activeMicroRef.current?.startsWith('routine.')) {
+      clearMicroInteraction(false);
+    }
     if (cue === 'calm') {
       avatarRef.current?.sendExpression('calmo');
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'pensiero' });
@@ -2478,6 +2495,9 @@ export default function App() {
         }
       } else if (orgCommand?.type === 'query-day') {
         lastTopicRef.current = 'organizza';
+        if (orgCommand.dayOffset === 0) {
+          pendingCircumstanceMicroRef.current = 'routine.calendar-today';
+        }
         memoryResult = orgReply(describeDay(organizerItemsRef.current, orgCommand.dayOffset), 'calmo');
       } else if (orgCommand?.type === 'query-list') {
         memoryResult = orgReply(describeList(organizerItemsRef.current, orgCommand.listName), 'calmo');
@@ -2514,7 +2534,15 @@ export default function App() {
               ? { ...item, done: orgCommand.type === 'complete', updatedAt: Date.now() }
               : item));
           if (orgCommand.type === 'complete') {
-            window.setTimeout(() => activateMicroById('assist.goal', true), 700);
+            const sameList = organizerItemsRef.current.filter((item) =>
+              item.id !== target.id
+              && (target.listName
+                ? item.listName === target.listName
+                : item.kind === target.kind));
+            const listCompleted = Boolean(target.listName)
+              && sameList.length > 0 && sameList.every((item) => item.done);
+            pendingCircumstanceMicroRef.current =
+              listCompleted ? 'routine.list-done' : 'routine.activity-done';
           }
           memoryResult = orgCommand.type === 'complete'
             ? orgReply(`Fatto: ${target.text}. Bravo!`, 'felice', [
@@ -2823,19 +2851,25 @@ export default function App() {
       if (voiceHandled && voiceToneOverride?.kind === 'error') {
         activateMicroById('understand.no', true);
       }
-      const circumstance = microForCircumstances({
-        speaking: false,
-        notUnderstood: finalToneKind === 'error' && /non ho capito|quale|intendi|dimmi/i.test(finalResult.reply),
-        aiOffline: /modello locale non|connessione non riuscita|non ha risposto/i.test(finalResult.reply),
-        recoverableError: finalToneKind === 'error',
-        completed: finalToneKind === 'completed',
-        answerReady: !voiceHandled,
-      });
+      const pendingCircumstanceId = pendingCircumstanceMicroRef.current;
+      pendingCircumstanceMicroRef.current = null;
+      const circumstance = pendingCircumstanceId
+        ? MICRO_BY_ID.get(pendingCircumstanceId) ?? null
+        : microForCircumstances({
+          speaking: false,
+          notUnderstood: finalToneKind === 'error' && /non ho capito|quale|intendi|dimmi/i.test(finalResult.reply),
+          aiOffline: /modello locale non|connessione non riuscita|non ha risposto/i.test(finalResult.reply),
+          recoverableError: finalToneKind === 'error',
+          completed: finalToneKind === 'completed',
+          answerReady: !voiceHandled,
+        });
       if (circumstance && !voiceHandled) {
         const immediate = circumstance.id === 'understand.no'
           || circumstance.id === 'ai.offline' || circumstance.id === 'system.error';
-        if (immediate) activateMicroInteraction(circumstance, { force: true });
-        else window.setTimeout(() => activateMicroInteraction(circumstance,
+        if (immediate || pendingCircumstanceId) {
+          window.setTimeout(() => activateMicroInteraction(circumstance,
+            { force: true, allowWhileSpeaking: true }), pendingCircumstanceId ? 80 : 0);
+        } else window.setTimeout(() => activateMicroInteraction(circumstance,
           { allowWhileSpeaking: true }),
           shouldSpeak ? Math.min(6500, 900 + finalReply.length * 45) : 80);
       }
@@ -3084,7 +3118,7 @@ export default function App() {
           </div>
           <input className="micro-search" type="search" value={microSearch}
             onChange={(event) => { setMicroSearch(event.target.value); markActivity(); }}
-            placeholder="Cerca: libro, caffè, cinque, dormi…" aria-label="Cerca micro-interazione" />
+            placeholder="Cerca: occhi, petto, sera, acqua, libro…" aria-label="Cerca micro-interazione" />
           <div className="micro-groups">
             {MICRO_CATEGORIES.map((category) => {
               const query = normalizeMicroText(microSearch);
@@ -3222,6 +3256,13 @@ export default function App() {
               item.id === target.id
                 ? { ...item, done: nextDone, updatedAt: Date.now() } : item));
             if (nextDone) {
+              const sameList = organizerItemsRef.current.filter((item) =>
+                item.id !== target.id && target.listName
+                && item.listName === target.listName);
+              const listCompleted = Boolean(target.listName)
+                && sameList.length > 0 && sameList.every((item) => item.done);
+              activateMicroById(
+                listCompleted ? 'routine.list-done' : 'routine.activity-done', true);
               setView('personalizzazione');
               avatarRef.current?.sendMotion('bravo');
               avatarRef.current?.sendExpression('felice');
