@@ -4,14 +4,15 @@ Data: 18 dicembre 2026
 Base: `fase-11-snello-moderno` v0.17.0, testa pubblicata `0d7bbc8`  
 Branch proposto: `personaggi-prototipo`  
 Stato: prima consegna locale + correzioni collaudo (bootstrap read-only,
-landscape mobile, code/maschere), non pubblicata in questa passata, nessun
-merge. Galaxy A15 **NON TESTATO**.
+landscape mobile, code/maschere) + modifica Betty 18 dic 20:45 (maschere
+animaletti senza bordo e colore abbinato, pancia pulita), non pubblicata in
+questa passata, nessun merge. Galaxy A15 **NON TESTATO**.
 
 ## Obiettivo
 
 Prototipo funzionante con Robottino originale, Gattino, Orsetto e Coniglietto
 come personaggi/costumi modulari sullo stesso rig plush approvato. Maschere,
-orecchie, code, vestiti e accessori sono geometrie Three.js reali agganciate
+orecchie, code e cuscinetto mano sono geometrie Three.js reali agganciate
 ai gruppi animati del rig, non overlay 2D.
 
 Il prototipo è separato dal file già presente su `gh-pages`
@@ -102,7 +103,7 @@ Slot e attach point:
 | `mask` | `rig.head` | pitch/yaw/roll testa, scala testa |
 | `ears` | `rig.head` | pitch/yaw/roll testa, scala testa |
 | `tail` | `rig.torso` | respiro, pitch/roll torso, root |
-| `outfit` | `rig.torso` | respiro, pitch/roll torso, root |
+| `outfit` | `rig.torso` | slot previsto ma `none` per tutti: pancia pulita |
 | `accessory` | `rig.rightElbow` | spalla, gomito, mano destra |
 
 Regole anti-duplicazione:
@@ -116,13 +117,20 @@ Regole anti-duplicazione:
   sovrapposizioni, ripristinati tornando a Robottino;
 - maschera forzata Classica per i personaggi: occhi ciano piccoli e
   ravvicinati, nessuna bocca umana; dettagli animale sotto/sopra gli occhi,
-  senza coprirli; forma distinta per proporzioni della piastra esistente
-  `FacePlate` (Gattino 0,96×0,86 larga/bassa, Orsetto 0,99×0,97 quasi
-  tonda, Coniglietto 0,90×1 stretta/alta, Robottino 1×1 ripristinato):
-  nessuna nuova geometria incastonata, Classica/Con viso/Dolce intatte;
-- vestiti ai fianchi/collo/banda bassa: zona petto `CHEST_SAFE_ZONE` libera
-  per simbolo `>-` e cuoricino esistente; il cuore conserva la visibilità
-  scelta in personalizzazione anche durante i personaggi.
+  senza coprirli. **Niente bordo/montatura per gli animaletti** (Betty
+  18 dic 20:45): geometria `MaskSetting` nascosta solo per
+  Gattino/Orsetto/Coniglietto, palette `border` uguale a `mask`, volto
+  colorato abbinato (Gattino albicocca/corallo `#b85c38`, Orsetto
+  miele/marrone `#6f421f`, Coniglietto lavanda `#6d5aa8`) e `FacePlate`
+  appena allargata a riempire l'apertura testa (Gattino 1,08×1,02 larga,
+  Orsetto 1,05×1,08 quasi tonda, Coniglietto 1,04×1,12 stretta/alta).
+  Robottino ripristina 1×1, montatura, palette e maschera precedenti;
+  Classica/Con viso/Dolce intatte;
+- **pancia/petto puliti**: slot `outfit: 'none'` per i tre animaletti,
+  nessun collare, campanella, gilet, sciarpa, salopette, fiocco o bottoni
+  sul torso. Sul torso resta solo la coda agganciata lateralmente/
+  posteriormente. Simbolo `>-` e cuoricino esistente liberi; il cuore
+  conserva la visibilità scelta in personalizzazione.
 
 ## Personaggi
 
@@ -133,39 +141,40 @@ precedenti ripristinati.
 
 ### Gattino
 
-- base perla, maschera notte con angoli a mandorla albicocca;
-- strisce fronte albicocca, musetto crema, nasino rosa, baffi ciano corti;
+- base perla, maschera albicocca/corallo senza bordo;
+- strisce fronte marrone scuro, musetto crema, nasino rosa, baffi ciano corti;
 - orecchie triangolari albicocca con interno crema;
 - coda curva laterale/posteriore con punta crema e strisce;
-- collare ottanio con campanella oro, gilet corallo laterale aperto;
+- nessun oggetto su collo/pancia/petto;
 - cuscinetto crema sulla mano destra.
 
 ### Orsetto
 
-- base perla, maschera ovale larga miele, sopracciglia miele;
+- base perla, maschera miele/marrone senza bordo, sopracciglia miele;
 - muso crema, naso marrone, guance miele;
 - orecchie grandi tonde miele con interno crema;
 - coda corta sferica crema sul fianco sinistro basso, leggermente
   visibile frontalmente/tre quarti senza attraversare corpo o braccio;
-- sciarpa salvia e salopette/banda miele bassa, petto libero;
+- nessun oggetto su collo/pancia/petto;
 - cuscinetto crema sulla mano destra.
 
 ### Coniglietto
 
-- base perla, maschera ovale alta lavanda, ciuffo lavanda;
+- base perla, maschera lavanda senza bordo, ciuffo lavanda chiaro;
 - musetto bianco, nasino/guance rosa, Classica senza bocca e senza denti;
 - orecchie lunghe lavanda/perla con interno rosa, destra con punta piegata;
 - ponpon bianco sul fianco sinistro basso con ombra rosa, leggermente
   visibile frontalmente/tre quarti senza attraversare corpo o braccio;
-- gilet lavanda laterale, bottoni oro, fiocco menta spostato a lato;
+- nessun oggetto su collo/pancia/petto;
 - cuscinetto rosa sulla mano destra.
 
-Proporzioni conservate: testa grande, maschera blu notte incastonata, occhi
+Proporzioni conservate: testa grande, maschera colorata senza bordo per gli
+animaletti (blu notte originale per Robottino), occhi
 ciano piccoli e ravvicinati, Classica senza bocca, corpo corto a pera,
 simbolo `>-`, braccia corte, gambe piccole, niente proporzioni umanoidi.
 Nota: nella scheda esistente testa e corpo condividono un unico materiale
 peluche. Per rispettare la proposta design, i personaggi mantengono base
-perla e identità da maschera/orecchie/coda/vestito, invece di colorare tutto
+perla e identità da maschera/orecchie/coda, invece di colorare tutto
 il corpo. Separare testa bianco-perla da corpo azzurro/colorato richiederebbe
 modificare materiali nella scheda o nel ponte di integrazione, da fare solo
 dopo approvazione visiva.
@@ -291,12 +300,10 @@ Correzioni in questo sistema:
 - orecchie gatto triangolari, orso tonde grandi, coniglio lunghe con punta
   piegata; code tutte diverse: curva gatto, corta orso, ponpon coniglio;
 - muso orso integrato, baffi gatto corti luminosi ai lati, nasi aderenti;
-- nessun disco pancia: vestiti sui fianchi/bassi, simbolo `>-` e cuore liberi;
-  campanella Gattino piccola a sinistra, lembo sciarpa Orsetto sul fianco,
-  gilet/fiocco Coniglietto spostati e ridotti fuori dalla zona petto;
+- nessun disco pancia e nessun outfit sul torso: pancia pulita, simbolo
+  `>-` e cuore liberi;
 - accessori esistenti nascosti durante i personaggi, niente intersezioni con
   cappello/cuffie/fiocco;
-- sciarpa orso al collo con lembo laterale, non ovale sul petto;
 - UI bassa discreta e inquadratura ridotta per orecchie intere;
 - bootstrap read-only: apertura senza scrittura/normalizzazione storage
   (sentinella verificata), clic senza autosalvataggio;
