@@ -57,6 +57,19 @@ body.app-chat-open #app{bottom:0!important;transform:translateY(-23dvh)}
   body.app-panel-open #app{transform:translateY(-44px)}
   body.app-chat-open #app{transform:translateY(-24dvh)}
 }
+/* Mentre parla: niente finestre della scheda sopra Robottino. Le classi
+   .open restano intatte per il ripristino; fumetto robot ridotto in alto,
+   fumetto utente nascosto, simboli piccoli nell'angolo. */
+body.app-speaking #tabs,body.app-speaking section.panel,body.app-speaking #btns,body.app-speaking #saveToast{display:none!important}
+body.app-speaking #userBubble{display:none!important}
+body.app-speaking.comic-on #app{top:128px!important}
+body.app-speaking #robotBubble{top:calc(10px + env(safe-area-inset-top))!important;max-width:min(62%,300px)!important;max-height:116px;overflow:hidden;font-size:14px!important;padding:9px 12px!important}
+body.app-speaking #emotionSymbols{top:calc(10px + env(safe-area-inset-top))!important;transform:scale(.72);transform-origin:top left}
+body.app-speaking[data-comic-position="sinistra"] #emotionSymbols{transform-origin:top right}
+@media (orientation:landscape) and (max-height:540px){
+  body.app-speaking.comic-on #app{top:82px!important}
+  body.app-speaking #robotBubble{max-height:64px;font-size:14px!important}
+}
 </style><script>
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
@@ -156,6 +169,10 @@ body.app-chat-open #app{bottom:0!important;transform:translateY(-23dvh)}
       document.body.classList.toggle('app-chat-open', data.value === 'chat');
       return;
     }
+    if (data.type === 'speaking') {
+      document.body.classList.toggle('app-speaking', data.value === 'on');
+      return;
+    }
     if (data.type === 'ui') {
       var show = data.value === 'show';
       document.body.classList.toggle('app-ui', show);
@@ -202,10 +219,12 @@ interface Props {
   showSheetControls: boolean;
   /** App Movimenti/Chat panel: raise character without shrinking it. */
   panelOpen: boolean | 'chat';
+  /** While speaking, sheet windows hide temporarily without losing state. */
+  speaking: boolean;
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, onViewChange, showSheetControls, panelOpen },
+  { view, onViewChange, showSheetControls, panelOpen, speaking },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -265,9 +284,13 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       { source: 'robottino-app', type: 'panel', value: panelOpen === 'chat' ? 'chat' : panelOpen ? 'open' : 'closed' },
       '*',
     );
+    iframeRef.current?.contentWindow?.postMessage(
+      { source: 'robottino-app', type: 'speaking', value: speaking ? 'on' : 'off' },
+      '*',
+    );
   };
 
-  useEffect(sendUi, [showSheetControls, panelOpen, srcDoc]);
+  useEffect(sendUi, [showSheetControls, panelOpen, speaking, srcDoc]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {

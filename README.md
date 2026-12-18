@@ -10,26 +10,28 @@ nessun servizio a pagamento o abbonamento, preferenza per funzionamento
 locale/offline, `main` mai modificato direttamente e nessun merge senza
 autorizzazione esplicita di Betty.
 
-## Stato al 17 dicembre 2026
+## Stato al 18 dicembre 2026
 
 | Fase | Stato | Contenuto |
 |---|---|---|
 | 1 — Avatar | In `main` | Robottino grande in primo piano, schede Animazioni/Personalizzazione con libreria 3D incorporata, controlli discreti in basso. |
-| 2 — Animazioni | Branch `fase-2-animazioni`, integrata nel lavoro Fase 4 | Saluta con palmo/pollice corretti, Balla e Salta ritoccati, Abbraccio. |
-| 3 — Personalizzazione | Branch `fase-3-personalizzazione`, PR #2 aperta | Nome/colori/maschere/accessori, configurazioni nominate, 12 sfondi, stanza 3D, grandezza in scena, fumetto e simboli. |
-| Integrazione 2+3 | Branch `integrazione-fase2-3`, PR #3 aperta | Pose Fase 2 anche in Personalizza/stanza, senza perdere Fase 3. |
-| 4 — Assistente | Branch `fase-4-assistente`, PR #4 aperta | Chat locale e comandi, voce italiana del browser, memoria locale controllabile. |
-| 5 — Offline/installabile | Branch `fase-5-offline`, PR #5 aperta | Manifest PWA italiano, icone, service worker versionato, installazione e fallback offline. |
-| 6 — Assistente utile | Branch `fase-6-assistente`, PR #6 aperta | Promemoria, note, liste/compiti/spesa, timer, notifiche con permesso, calcoli/conversioni/date/spiegazioni locali oneste. |
-| 7 — Personalità e benessere | Branch `fase-7-personalita`, PR #7 aperta | Tono/battute regolabili, saluto per ora/nome, routine mattina/sera con serie giorni, promemoria acqua/movimento opt-in, respirazione/pausa occhi/stretching, diario umore facoltativo, giochi locali con punteggi. |
-| 8 — Visione privacy | Branch `fase-8-visione`, PR #8 aperta | Fotocamera solo su tocco esplicito, foto solo in memoria di sessione, analisi locale luce/contrasto/colori, QR/codici con BarcodeDetector se disponibile, strumenti immagine e salvataggio solo esplicito. |
-| 9 — Consolidamento finale | Copia locale da Fase 8, non ancora pubblicata | Pannello Dati e privacy, inventario locale, backup unico validato con anteprima, cancellazioni per categoria, audit privacy/accessibilità e checklist telefono finale. |
+| 2 — Animazioni | In `main` tramite integrazione/PR #9 | Saluta con palmo/pollice corretti, Balla e Salta ritoccati, Abbraccio. |
+| 3 — Personalizzazione | In `main` tramite PR #9 | Nome/colori/maschere/accessori, configurazioni nominate, 12 sfondi, stanza 3D, grandezza in scena, fumetto e simboli. |
+| Integrazione 2+3 | In `main` tramite PR #9 | Pose Fase 2 anche in Personalizza/stanza, senza perdere Fase 3. |
+| 4 — Assistente | In `main` tramite PR #9 | Chat locale e comandi, voce italiana del browser, memoria locale controllabile. |
+| 5 — Offline/installabile | In `main` tramite PR #9 | Manifest PWA italiano, icone, service worker versionato, installazione e fallback offline. |
+| 6 — Assistente utile | In `main` tramite PR #9 | Promemoria, note, liste/compiti/spesa, timer, notifiche con permesso, calcoli/conversioni/date/spiegazioni locali oneste. |
+| 7 — Personalità e benessere | In `main` tramite PR #9 | Tono/battute regolabili, saluto per ora/nome, routine mattina/sera con serie giorni, promemoria acqua/movimento opt-in, respirazione/pausa occhi/stretching, diario umore facoltativo, giochi locali con punteggi. |
+| 8 — Visione privacy | In `main` tramite PR #9 | Fotocamera solo su tocco esplicito, foto solo in memoria di sessione, analisi locale luce/contrasto/colori, QR/codici con BarcodeDetector se disponibile, strumenti immagine e salvataggio solo esplicito. |
+| 9 — Consolidamento finale | In `main` tramite PR #9 | Pannello Dati e privacy, inventario locale, backup unico validato con anteprima, cancellazioni per categoria, audit privacy/accessibilità e checklist telefono finale. |
+| 10 — IA locale opzionale | Branch separato `fase-10-ia-locale`, nessun merge | Client loopback per llama-server in Termux sullo stesso telefono, spento di default, comandi locali prioritari, prova connessione, timeout/stop e fallback onesto. |
 
-`main` resta alla Fase 1 (`732e3ca`). Le PR #2–#8 sono aperte e non
-mergiate: la decisione finale di pubblicazione/merge è esclusivamente di
-Betty. Questa copia locale Fase 9 deriva da Fase 8; eventuale pubblicazione
-su branch/PR va verificata separatamente prima di dichiararla online.
-Installazione, apertura offline e notifiche reali sul telefono sono pending.
+`main` è al merge PR #9 (`c26737efc02d99841e84e5bfdc3b6da458ac0d0a`) e
+contiene le Fasi 1–9, inclusa la scelta fotocamera davanti/dietro. Le PR
+#2–#8 sono chiuse come superate dal merge cumulativo PR #9. Fase 10 è lavoro
+separato su branch/PR e non va mergiata senza autorizzazione esplicita di
+Betty. Installazione, apertura offline, notifiche reali e IA locale
+Termux/Chrome sul telefono restano da provare.
 
 Anteprima di lavoro: <https://vittory7601-del.github.io/robottino-adult/>
 Usare sempre il link fresco con query di versione fornito insieme alla build
@@ -53,7 +55,7 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   deterministici per movimenti, espressioni/simboli, 12 sfondi, stanza,
   grandezza e fumetto. Non è un modello linguistico generale e non finge di
   sapere tutto: per richieste sconosciute dichiara il limite e propone
-  comandi noti. Nessuna chiamata a servizi AI.
+  comandi noti. Senza Fase 10 accesa non chiama servizi AI.
 - **Voce (4.2):** sintesi `it-IT` del browser con on/off, scelta voce
   italiana se disponibile, velocità/tono e stop. Riconoscimento solo dopo il
   tocco esplicito su **Parla**, una frase alla volta, nessun ascolto continuo;
@@ -96,6 +98,13 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   dominanti approssimativi; QR/codici con `BarcodeDetector` se disponibile.
   Nessun riconoscimento di persone, volti o oggetti e nessuna descrizione AI
   inventata. Dettagli in `docs/FASE-8-VISIONE-PRIVACY.md`.
+- **IA locale opzionale (Fase 10):** Chat → **IA locale**, spenta di default.
+  Se Betty la accende e avvia `llama-server` in Termux sullo stesso telefono,
+  solo le domande conversazionali non gestite dai comandi locali vanno a
+  `http://127.0.0.1:8080` (o altro loopback configurato). Prova connessione,
+  timeout, stop e fallback italiano. Al modello vanno solo prompt di sistema
+  breve e messaggio corrente: niente memoria/cronologia/foto/allegati.
+  Dettagli e comandi Termux in `docs/FASE-10-IA-LOCALE.md`.
 - **Dati e backup unico (Fase 9):** pulsante **Dati** con inventario locale
   conteggi/spazio stimato, export/import JSON versionato di memoria,
   Organizza, Benessere/personalità/routine, voce e personalizzazione/
@@ -141,9 +150,10 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   tramite un servizio online: non è garantito locale/offline. L'app non
   salva l'audio; può salvare solo il testo riconosciuto se la cronologia è
   attiva e il messaggio non è sensibile.
-- Nessuna API key, nessun account richiesto dall'app, nessun tracciamento
-  applicativo e nessuna richiesta di rete esterna nel codice dell'app. Le
-  uniche risorse caricate sono i file dell'app e gli sfondi inclusi.
+- Nessuna API key, nessun account richiesto dall'app e nessun tracciamento
+  applicativo. L’unica richiesta opzionale oltre ai file dell’app è verso
+  `127.0.0.1`/`localhost` se Betty accende Fase 10; endpoint remoti sono
+  rifiutati dal client.
 
 ## Limiti noti
 
@@ -200,6 +210,9 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
     leggendo l'anteprima e annullando o confermando; provare una
     cancellazione di categoria con dati di prova. Vedi `docs/FASE-9-FINALE.md`.
 13. Compilare `docs/FASE-9-CHECKLIST-TELEFONO.md` con OK / NO / NON TESTATO.
+14. **IA locale Fase 10:** avviare Termux/llama-server come in
+    `docs/FASE-10-IA-LOCALE.md`, poi Chat → IA locale → accendi →
+    **Prova connessione** e compilare `docs/FASE-10-CHECKLIST-TELEFONO.md`.
 
 ## Sviluppo
 
