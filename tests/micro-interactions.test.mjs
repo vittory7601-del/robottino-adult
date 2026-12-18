@@ -27,14 +27,15 @@ const check = (name, fn) => {
   }
 };
 
-check('registro contiene 62 stati unici: lotto A 30 + lotto B 32', () => {
-  assert.equal(mod.MICRO_INTERACTIONS.length, 62);
-  assert.equal(new Set(mod.MICRO_IDS).size, 62);
+check('registro contiene 94 stati unici: lotti A 30 + B 32 + C 32', () => {
+  assert.equal(mod.MICRO_INTERACTIONS.length, 94);
+  assert.equal(new Set(mod.MICRO_IDS).size, 94);
   const counts = {};
   for (const item of mod.MICRO_INTERACTIONS) counts[item.category] = (counts[item.category] || 0) + 1;
   assert.deepEqual(counts, {
     'ascolto-ia': 8, 'espressioni-petto': 8, 'micro-gesti': 8, 'assistenza-sistema': 6,
     'scrivania-oggetti': 18, 'corpo-cooperazione': 14,
+    'visiera-petto': 12, 'routine-assistenza': 20,
   });
 });
 
@@ -160,6 +161,92 @@ check('lotto B negazioni ambiguità sequenza e annulla', () => {
   assert.match(bad.reply, /non eseguo/);
 });
 
+check('comandi lotto C visiera e petto', () => {
+  const cases = [
+    ['Occhi ammiccanti', 'visor.wink'], ['Occhi socchiusi', 'visor.relaxed-eyes'],
+    ['Occhi scintillanti', 'visor.sparkle-eyes'], ['Occhi sonno', 'visor.sleep-eyes'],
+    ['Occhi preoccupati', 'visor.worried-eyes'], ['Occhi determinati', 'visor.determined-eyes'],
+    ['Petto caricamento', 'chest.loading'], ['Petto allerta dolce', 'chest.gentle-alert'],
+    ['Petto luce calda', 'chest.warm-light'], ['Petto onde', 'chest.waves'],
+    ['Petto cuore', 'chest.heart'], ['Petto pausa', 'chest.pause'],
+  ];
+  for (const [text, id] of cases) {
+    assert.deepEqual(mod.parseVoiceControl(text).actions,
+      [{ id: 'micro.play', microId: id }], text);
+    assert.equal(mod.MICRO_BY_ID.get(id).category, 'visiera-petto', text);
+  }
+  assert.equal(mod.MICRO_BY_ID.get('chest.loading').chest, 'loading');
+  assert.equal(mod.MICRO_BY_ID.get('chest.heart').chest, 'heart');
+});
+
+check('comandi lotto C routine scelta e assistenza', () => {
+  const cases = [
+    ['Mostra risveglio', 'routine.wake-up'], ['Mostra buongiorno', 'routine.good-morning'],
+    ['Standby notturno', 'routine.night-standby'], ['Mostra ricarica', 'routine.recharge'],
+    ['Mostra pausa occhi', 'routine.eye-break'], ['Mostra pausa movimento', 'routine.movement-break'],
+    ['Mostra non disturbare', 'routine.focus'], ['Concentrazione profonda', 'routine.deep-focus'],
+    ['Mostra promemoria acqua', 'routine.water-reminder'],
+    ['Mostra promemoria postura', 'routine.posture-reminder'],
+    ['Mostra inizio attività', 'routine.activity-start'],
+    ['Mostra attività completata', 'routine.activity-done'],
+    ['Mostra lista completata', 'routine.list-done'],
+    ['Anteprima calendario oggi', 'routine.calendar-today'],
+    ['Anteprima appuntamento vicino', 'routine.appointment-soon'],
+    ['Mostra sera calma', 'routine.calm-evening'], ['Mostra buonanotte', 'routine.goodnight'],
+    ['Posa respirazione guidata', 'routine.guided-breathing'],
+    ['Mostra meditazione', 'routine.meditation'], ['Mostra gratitudine', 'routine.gratitude'],
+  ];
+  for (const [text, id] of cases) {
+    assert.deepEqual(mod.parseVoiceControl(text).actions,
+      [{ id: 'micro.play', microId: id }], text);
+    assert.equal(mod.MICRO_BY_ID.get(id).category, 'routine-assistenza', text);
+  }
+  assert.equal(mod.MICRO_BY_ID.get('routine.water-reminder').object, 'water');
+  assert.equal(mod.MICRO_BY_ID.get('routine.calendar-today').object, 'calendar-today');
+  // Saluti nudi non vengono rubati alla conversazione/routine non richiesta.
+  assert.notDeepEqual(mod.parseVoiceControl('Buongiorno').actions,
+    [{ id: 'micro.play', microId: 'routine.good-morning' }]);
+  assert.notDeepEqual(mod.parseVoiceControl('Buonanotte').actions,
+    [{ id: 'micro.play', microId: 'routine.goodnight' }]);
+});
+
+check('lotto C negazioni ambiguità sequenza e annulla', () => {
+  for (const text of ['Non occhi scintillanti', 'Non mostra sera calma', 'Mai petto cuore']) {
+    assert.equal(mod.parseVoiceControl(text).status, 'negated', text);
+  }
+  assert.match(mod.parseVoiceControl('Pausa').reply, /occhi.*movimento.*caffè.*petto/);
+  assert.match(mod.parseVoiceControl('Concentrazione').reply, /scrivania.*non disturbare.*profonda/);
+  assert.match(mod.parseVoiceControl('Occhi').reply, /ammiccanti.*determinati/);
+  assert.match(mod.parseVoiceControl('Petto').reply, /pulsante.*pausa/);
+  const seq = mod.parseVoiceControl('Tuta rossa, occhi scintillanti e mostra sera calma');
+  assert.equal(seq.status, 'actions', JSON.stringify(seq));
+  assert.deepEqual(seq.actions.map((a) => a.id),
+    ['personalization.color', 'micro.play', 'micro.play']);
+  assert.deepEqual(seq.actions.slice(1).map((a) => a.microId),
+    ['visor.sparkle-eyes', 'routine.calm-evening']);
+  assert.deepEqual(mod.parseVoiceControl('Annulla', { hasUndo: true }).actions,
+    [{ id: 'context.undo' }]);
+  const bad = mod.parseVoiceControl('Occhi scintillanti, fai una cosa impossibile');
+  assert.equal(bad.status, 'clarify');
+  assert.match(bad.reply, /non eseguo/);
+});
+
+check('circostanze lotto C solo eventi oggettivi o scelti', () => {
+  assert.equal(mod.microForCircumstances({ listCompleted: true, activityCompleted: true }).id, 'routine.list-done');
+  assert.equal(mod.microForCircumstances({ activityCompleted: true }).id, 'routine.activity-done');
+  assert.equal(mod.microForCircumstances({ waterReminderDue: true }).id, 'routine.water-reminder');
+  assert.equal(mod.microForCircumstances({ movementBreakDue: true }).id, 'routine.movement-break');
+  assert.equal(mod.microForCircumstances({ breathingActive: true }).id, 'routine.guided-breathing');
+  assert.equal(mod.microForCircumstances({ eyePauseActive: true }).id, 'routine.eye-break');
+  assert.equal(mod.microForCircumstances({ postureReminderDue: true }).id, 'routine.posture-reminder');
+  assert.equal(mod.microForCircumstances({ calendarTodayRequested: true }).id, 'routine.calendar-today');
+  assert.equal(mod.microForCircumstances({ appointmentSoon: true }).id, 'routine.appointment-soon');
+  assert.equal(mod.microForCircumstances({ focusChosen: true }).id, 'routine.focus');
+  assert.equal(mod.microForCircumstances({ loading: true }).id, 'chest.loading');
+  assert.equal(mod.microForCircumstances({ speaking: true, waterReminderDue: true }), null);
+});
+
+
 check('negazioni non eseguono', () => {
   for (const text of ['Non dormi sdraiato', 'Non inclina la testa', 'Mai sbadiglia']) {
     assert.equal(mod.parseVoiceControl(text).status, 'negated', text);
@@ -211,7 +298,7 @@ check('interruzione e regressioni Fase 12A', () => {
   assert.equal(mod.canInterruptMicro('assist.timer-done', 'face.happy'), false);
   assert.equal(mod.parseVoiceControl('Cambia il colore della tuta in rosso').status, 'actions');
   assert.equal(mod.parseVoiceControl('Balla').status, 'actions');
-  assert.match(mod.parseVoiceControl('Cosa posso dire qui?', { currentTopic: 'movimenti' }).reply, /Micro-interazioni/);
+  assert.match(mod.parseVoiceControl('Cosa posso dire qui?', { currentTopic: 'movimenti' }).reply, /94 stati/);
 });
 
 const failed = results.filter((item) => !item.ok);
