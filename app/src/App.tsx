@@ -55,7 +55,7 @@ import {
   WATER_REMINDER_TEXT, WellbeingStore, addMood, buildWellbeingExport,
   dateKey, defaultState, describeMood, describeRoutine, describeScores,
   greetingFor, maskWord, parseWellbeingCommand, parseWellbeingImport,
-  pickAvoid, routineProgress,
+  pickAvoid,
   type ActiveGame, type WellbeingState,
 } from './assistant/wellbeing';
 
@@ -228,6 +228,25 @@ export default function App() {
     });
   }
 
+  // Hide every window as soon as speech is requested, not only when the
+  // browser eventually fires utterance.onstart. Panels stay mounted (CSS
+  // only), so drafts, open sections and settings are restored unchanged
+  // when SpeechController reports end/stop/error/timeout.
+  const speakReply = (text: string, settings: VoiceSettings = voiceSettingsRef.current) => {
+    if (!speechRef.current?.supported) {
+      return speechRef.current?.speak(text, settings) ?? false;
+    }
+    speakingRef.current = true;
+    setSpeaking(true);
+    setVoiceStatus('Robottino sta parlando…');
+    const started = speechRef.current.speak(text, settings);
+    if (!started) {
+      speakingRef.current = false;
+      setSpeaking(false);
+    }
+    return started;
+  };
+
   const applyOrganizerItems = async (next: OrganizerItem[]) => {
     const clean = await organizerStoreRef.current!.saveItems(next);
     organizerItemsRef.current = clean;
@@ -268,7 +287,7 @@ export default function App() {
     });
     void showSystemNotification(alert);
     if (voiceSettingsRef.current.enabled) {
-      speechRef.current?.speak(`${alert.title}. ${alert.text}`, voiceSettingsRef.current);
+      speakReply(`${alert.title}. ${alert.text}`);
     }
   };
 
@@ -427,7 +446,7 @@ export default function App() {
       });
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
       avatarRef.current?.sendExpression('parla');
-      speechRef.current.speak('Voce accesa! Ora posso leggerti le risposte.', saved);
+      speakReply('Voce accesa! Ora posso leggerti le risposte.', saved);
     }
   };
 
@@ -1194,15 +1213,12 @@ export default function App() {
       } else if (!memoryResult && greetingOnly) {
         lastTopicRef.current = 'saluto';
         const name = memoriesRef.current.find((r) => r.kind === 'nome')?.text;
-        const progress = routineProgress(wb);
         const openToday = organizerItemsRef.current.filter((i) => !i.done
           && (i.kind === 'compito' || i.kind === 'spesa'
             || (i.dueAt && dateKey(new Date(i.dueAt)) === dateKey())));
-        const extra = progress.total > 0 && progress.done < progress.total
-          ? `Routine di oggi: ${progress.done}/${progress.total} fatte.`
-          : openToday.length
-            ? `In Organizza hai ${openToday.length} element${openToday.length === 1 ? 'o aperto' : 'i aperti'} per oggi.`
-            : wb.streakCount > 1 ? `Serie routine: ${wb.streakCount} giorni, bravo!` : undefined;
+        const extra = openToday.length
+          ? `In Organizza hai ${openToday.length} element${openToday.length === 1 ? 'o aperto' : 'i aperti'} per oggi.`
+          : undefined;
         memoryResult = wbReply(
           greetingFor(wb.settings, new Date().getHours(), name, messageId.current + 1, lastReplyRef.current, extra),
           'felice',
@@ -1266,14 +1282,8 @@ export default function App() {
           }
         }
       } else if (orgCommand?.type === 'query-day') {
-        {
-          const progress = routineProgress(wellbeingRef.current);
-          const routineNote = orgCommand.dayOffset === 0 && progress.total > 0
-            ? ` Routine di oggi: ${progress.done}/${progress.total} fatte (serie ${wellbeingRef.current.streakCount} giorni).`
-            : '';
-          lastTopicRef.current = 'organizza';
-          memoryResult = orgReply(describeDay(organizerItemsRef.current, orgCommand.dayOffset) + routineNote, 'calmo');
-        }
+        lastTopicRef.current = 'organizza';
+        memoryResult = orgReply(describeDay(organizerItemsRef.current, orgCommand.dayOffset), 'calmo');
       } else if (orgCommand?.type === 'query-list') {
         memoryResult = orgReply(describeList(organizerItemsRef.current, orgCommand.listName), 'calmo');
       } else if (orgCommand?.type === 'query-notes') {
@@ -1559,7 +1569,7 @@ export default function App() {
       avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: finalResult.reply, user: text });
       avatarRef.current?.sendExpression('parla');
       const spoken = shouldSpeak
-        ? speechRef.current?.speak(finalResult.reply, voiceSettingsRef.current)
+        ? speakReply(finalResult.reply)
         : false;
       if (!spoken) {
         timers.current.push(window.setTimeout(
@@ -1613,7 +1623,7 @@ export default function App() {
   sendChatRef.current = sendChat;
 
   return (
-    <main className={`app${panel ? ' panel-open' : ''}`}>
+    <main className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}`}>
       {/* Avatar layer: always large in the foreground. In portrait the
           discreet panel overlays only the empty lower area while the
           character rises at the same size; it does not shrink the stage. */}
@@ -1624,11 +1634,23 @@ export default function App() {
           view={view}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
-          panelOpen={panel === 'chat' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' ? 'chat' : panel !== null}
+          speaking={speaking}
+          panelOpen={speaking ? false : panel === 'chat' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' ? 'chat' : panel !== null}
         />
       </section>
 
       <PwaStatus />
+
+      {speaking && (
+        <button
+          type="button"
+          className="speaking-stop"
+          aria-label="Ferma voce"
+          onClick={stopVoice}
+        >
+          Ferma voce
+        </button>
+      )}
 
       {dueAlert && (
         <section className="due-alert" role="alertdialog" aria-label={dueAlert.title}>
@@ -1870,7 +1892,7 @@ export default function App() {
           onSpeak={(text) => {
             if (voiceSettingsRef.current.enabled) {
               finalExpressionRef.current = 'calmo';
-              speechRef.current?.speak(text, voiceSettingsRef.current);
+              speakReply(text);
             }
           }}
           onStopSpeech={() => speechRef.current?.stop()}
