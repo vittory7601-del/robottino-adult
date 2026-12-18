@@ -26,7 +26,8 @@ autorizzazione esplicita di Betty.
 | 9 — Consolidamento finale | In `main` tramite PR #9 | Pannello Dati e privacy, inventario locale, backup unico validato con anteprima, cancellazioni per categoria, audit privacy/accessibilità e checklist telefono finale. |
 | 10 — IA locale opzionale | Branch separato `fase-10-ia-locale`, nessun merge | Client loopback per llama-server in Termux sullo stesso telefono, spento di default, comandi locali prioritari, prova connessione, timeout/stop e fallback onesto. |
 | 11 — Interfaccia snella e moderna | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge | Dock con 4 azioni e menu Altro, finestre a scomparsa, grafica blu notte/grafite matura, pannelli secondari lazy, precache essenziale, preset reversibile Studio moderno, ascolto continuo facoltativo e tono circostanziale 0.11.2. Dettagli in `docs/FASE-11-SNELLO-MODERNO.md`. |
-| 12A — Controllo vocale | Lavoro locale su copia Fase 11, versione 0.12.0, nessuna pubblicazione in questo incremento | Registro azioni tipizzato/validato, navigazione vocale con sezioni e aiuto contestuale, personalizzazione vocale completa tramite bridge allowlist, look, configurazioni nominate, contesto/annulla e sequenze fino a 3 azioni. Dettagli in `docs/FASE-12A-CONTROLLO-VOCALE.md`. Telefono/microfono reale NON TESTATO. |
+| 12A — Controllo vocale | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge, versione pubblicata 0.12.0 | Registro azioni tipizzato/validato, navigazione vocale con sezioni e aiuto contestuale, personalizzazione vocale completa tramite bridge allowlist, look, configurazioni nominate, contesto/annulla e sequenze fino a 3 azioni. Dettagli in `docs/FASE-12A-CONTROLLO-VOCALE.md`. Telefono/microfono reale NON TESTATO. |
+| 13 — Prime 30 micro-interazioni | Lavoro locale su copia Fase 11/12A, versione 0.13.0, nessuna pubblicazione in questo incremento | Motore compositivo leggero con 30 stati ascolto/IA, espressioni/petto, micro-gesti e assistenza/sistema; catalogo Movimenti con ricerca, comandi voce/testo e circostanze reali. Dettagli in `docs/FASE-13-MICRO-INTERAZIONI.md`. Telefono reale NON TESTATO. |
 
 `main` è al merge PR #9 (`c26737efc02d99841e84e5bfdc3b6da458ac0d0a`) e
 contiene le Fasi 1–9, inclusa la scelta fotocamera davanti/dietro. Le PR
@@ -45,7 +46,11 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 - **Avatar:** Robottino resta protagonista a figura intera; pannelli e chat
   sono discreti in basso e non devono coprire volto/corpo.
 - **Animazioni e movimenti:** Saluta, Cammina, Balla, Salta, Sì, No, Inchino,
-  Seduto, Bravo, Abbraccio, più espressioni.
+  Seduto, Bravo, Abbraccio, più espressioni. **Micro-interazioni:** 30 stati
+  compositivi in Movimenti (ascolto, pensiero, ricerca, offline, espressioni,
+  petto, micro-gesti, sonno, timer/promemoria, aggiornamento ed errore),
+  comandabili a voce/testo e collegati a circostanze reali; vedi
+  `docs/FASE-13-MICRO-INTERAZIONI.md`.
 - **Personalizza:** nome, colori, maschere Classica/Con viso/Dolce, aspetto,
   accessori, personalità, configurazioni con nome in IndexedDB
   (salva/richiama/duplica/rinomina/esporta/importa/elimina/ripristina).
@@ -124,7 +129,7 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   `http://127.0.0.1:8080` (o altro loopback configurato). Prova connessione,
   timeout, stop e fallback italiano. Al modello vanno solo prompt di sistema
   breve e messaggio corrente: niente memoria/cronologia/foto/allegati.
-  Dettagli e comandi Termux in `docs/FASE-10-IA-LOCALE.md`.
+  Pulsante **Connetti IA locale** in Chat/accesso rapido e comando voce/testo: accende Usa IA locale e prova solo `/health` loopback. Guida widget Home Termux:Widget in `docs/CONNETTI-IA-LOCALE-WIDGET.md`. Dettagli e comandi Termux in `docs/FASE-10-IA-LOCALE.md`.
 - **Dati e backup unico (Fase 9):** pulsante **Dati** con inventario locale
   conteggi/spazio stimato, export/import JSON versionato di memoria,
   Organizza, Benessere/personalità/routine, voce e personalizzazione/
