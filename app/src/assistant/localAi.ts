@@ -208,6 +208,84 @@ export interface LocalAiConnectionResult {
   healthStatus: string;
 }
 
+/*
+ * Indicatore visibile per Betty: lo stato verde esiste solo dopo un
+ * /health riuscito recente (o una risposta del modello appena ricevuta).
+ * Un controllo vecchio diventa "da verificare", mai verde per abitudine.
+ */
+export type LocalAiConnectionState = 'unchecked' | 'connected' | 'unreachable';
+export type LocalAiIndicatorState =
+  | 'off' | 'unchecked' | 'checking' | 'connected' | 'unreachable' | 'stale';
+
+export const LOCAL_AI_CONNECTED_FRESH_MS = 60_000;
+export const LOCAL_AI_POLL_MS = 25_000;
+
+export interface LocalAiIndicatorInput {
+  enabled: boolean;
+  checking: boolean;
+  busy: boolean;
+  connection: LocalAiConnectionState;
+  lastSuccessAt: number | null;
+  now: number;
+}
+
+export function deriveLocalAiIndicator(input: LocalAiIndicatorInput): {
+  state: LocalAiIndicatorState;
+  icon: string;
+  label: string;
+  ariaLabel: string;
+} {
+  const fresh = input.lastSuccessAt !== null
+    && input.now - input.lastSuccessAt <= LOCAL_AI_CONNECTED_FRESH_MS;
+  if (!input.enabled) {
+    return {
+      state: 'off', icon: '⚪', label: 'IA locale non attiva',
+      ariaLabel: 'IA locale non attiva. Tocca per aprire Chat e collegarla.',
+    };
+  }
+  if (input.checking || (input.busy && !fresh)) {
+    return {
+      state: 'checking', icon: '🟡', label: 'Controllo IA locale…',
+      ariaLabel: 'Controllo IA locale in corso. Tocca per aprire Chat.',
+    };
+  }
+  if (input.connection === 'connected' && fresh) {
+    return {
+      state: 'connected', icon: '🟢', label: 'IA locale connessa',
+      ariaLabel: 'IA locale connessa. Tocca per aprire Chat e ricontrollare.',
+    };
+  }
+  if (input.connection === 'connected') {
+    return {
+      state: 'stale', icon: '⚪', label: 'IA locale da verificare',
+      ariaLabel: 'IA locale da verificare: ultimo controllo non recente. Tocca per ricontrollare.',
+    };
+  }
+  if (input.connection === 'unreachable') {
+    return {
+      state: 'unreachable', icon: '🔴', label: 'IA locale spenta',
+      ariaLabel: 'IA locale spenta o non raggiungibile. Tocca per aprire Chat e riprovare.',
+    };
+  }
+  return {
+    state: 'unchecked', icon: '⚪', label: 'IA locale da verificare',
+    ariaLabel: 'IA locale da verificare. Tocca per controllare la connessione.',
+  };
+}
+
+export function shouldPollLocalAi(input: {
+  enabled: boolean;
+  visible: boolean;
+  checking: boolean;
+  busy: boolean;
+  connection: LocalAiConnectionState;
+}): boolean {
+  // Niente polling a sorpresa prima del primo controllo esplicito di Betty:
+  // evita richieste/permessi inattesi. Dopo, solo GET /health loopback.
+  return input.enabled && input.visible && !input.checking && !input.busy
+    && input.connection !== 'unchecked';
+}
+
 export async function checkLocalAiConnection(
   settings: LocalAiSettings,
   options: LocalAiRequestOptions = {},
