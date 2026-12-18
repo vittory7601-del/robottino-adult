@@ -52,7 +52,13 @@ const bootstrap = String.raw`
     characterStyle.textContent = [
       '#previewName,#hint,#sheetLink,#btns,#sheet{display:none!important}',
       '#app{bottom:148px!important}',
-      '#app canvas{transform:scale(.84);transform-origin:50% 56%}',
+      '#app canvas{transform:scale(.84);transform-origin:50% 56%;transition:none}',
+      // Coniglietto: bounds includono orecchie lunghe. Portrait appena più
+      // piccolo; landscape/desktop scala 0.70 con origine bassa (64%) così
+      // punte orecchie entrano nel viewport senza sollevare troppo i piedi.
+      'body[data-character="coniglietto"] #app canvas{transform:scale(.80);transform-origin:50% 60%}',
+      '@media (min-aspect-ratio:1/1){body[data-character="coniglietto"] #app canvas{transform:scale(.84);transform-origin:50% 56%}}',
+      '@media (orientation:landscape) and (max-height:540px){body[data-character="coniglietto"] #app canvas{transform:scale(.80);transform-origin:50% 56%}}',
       'body.panel-open #app{bottom:148px!important}',
       '#characterPrototype{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(7,18,36,.78);backdrop-filter:blur(10px);border-top:1px solid rgba(148,197,255,.28);color:#eef6ff}',
       '#characterPrototype .row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px 0}',
@@ -92,7 +98,9 @@ const bootstrap = String.raw`
       var isOriginal = definition && definition.id === 'robottino';
       rig.setMaskType(isOriginal ? originalMaskType : 'classica');
       originalAccessories.forEach(function (entry) {
-        entry[0].visible = isOriginal ? entry[1] : false;
+        // Cuoricino petto: conserva la scelta originale anche nei personaggi;
+        // outfit spostati sui fianchi lo lasciano libero insieme al simbolo.
+        entry[0].visible = (isOriginal || entry[0] === heartGroup) ? entry[1] : false;
       });
     }
 
@@ -169,6 +177,31 @@ ${system}
       });
     });
 
+    function applyPrototypeFraming(definition) {
+      var framing = definition.framing || { portraitScale: 0.84, landscapeScale: 0.84, originY: 56 };
+      var landscape = window.innerWidth >= window.innerHeight;
+      var scale = landscape ? framing.landscapeScale : framing.portraitScale;
+      if (landscape && window.innerHeight <= 540 && definition.id === 'coniglietto') scale = 0.80;
+      // Bounds camera reali: in landscape la scheda avvicina la camera
+      // (z 5,2) e le orecchie lunghe uscivano dal frustum prima del CSS.
+      // FOV più largo solo per Coniglietto include punte e piedi nel canvas.
+      camera.fov = landscape
+        ? (window.innerHeight <= 540 && definition.id === 'coniglietto'
+          ? 40 : (framing.cameraFovLandscape || 30))
+        : 30;
+      camera.updateProjectionMatrix();
+      renderer.domElement.style.transform = 'scale(' + scale + ')';
+      renderer.domElement.style.transformOrigin = '50% ' + framing.originY + '%';
+      document.body.dataset.framingScale = String(scale);
+      document.body.dataset.cameraFov = String(camera.fov);
+    }
+    window.addEventListener('resize', function () {
+      var definition = RobottinoCharacterSystem.CHARACTER_DEFINITIONS.find(function (item) {
+        return item.id === document.body.dataset.character;
+      });
+      if (definition) applyPrototypeFraming(definition);
+    });
+
     function setPrototypeCharacter(id) {
       var result = characterManager.setCharacter(id);
       if (!result.ok) return result;
@@ -182,6 +215,7 @@ ${system}
       status.appendChild(small);
       markOn('[data-character]', id);
       document.body.dataset.character = id;
+      applyPrototypeFraming(definition);
       return result;
     }
 
@@ -189,7 +223,9 @@ ${system}
       manager: characterManager,
       definitions: RobottinoCharacterSystem.CHARACTER_DEFINITIONS,
       setCharacter: setPrototypeCharacter,
-      stats: function () { return characterManager.stats(); }
+      stats: function () { return characterManager.stats(); },
+      chestSafeZone: RobottinoCharacterSystem.CHEST_SAFE_ZONE,
+      heartVisible: function () { return heartGroup.visible; }
     };
     setPrototypeCharacter('robottino');
     markOn('[data-prototype-motion]', 'idle');
