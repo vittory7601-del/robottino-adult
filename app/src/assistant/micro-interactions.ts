@@ -1,8 +1,8 @@
-// Motore compositivo delle micro-interazioni Robottino Adult: lotti A (30) + B (32) + C (32).
+// Motore compositivo delle micro-interazioni Robottino Adult: lotti A (30) + B (32) + C (32) + D (32).
 // Registro puro e testabile: nessun DOM, storage, rete o selettore arbitrario.
 // Gli atlanti sono riferimenti di posa/stato; il personaggio approvato non cambia.
 
-export type MicroCategory = 'ascolto-ia' | 'espressioni-petto' | 'micro-gesti' | 'assistenza-sistema' | 'scrivania-oggetti' | 'corpo-cooperazione' | 'visiera-petto' | 'routine-assistenza';
+export type MicroCategory = 'ascolto-ia' | 'espressioni-petto' | 'micro-gesti' | 'assistenza-sistema' | 'scrivania-oggetti' | 'corpo-cooperazione' | 'visiera-petto' | 'routine-assistenza' | 'ia-voce' | 'tocco-cooperazione';
 export type MicroExpression = 'felice' | 'calmo' | 'sorpreso' | 'triste' | 'ascolta' | 'parla';
 export type MicroMotion = 'idle' | 'wave' | 'walking' | 'dance' | 'jump' | 'yes' | 'no' | 'bow' | 'sitting' | 'bravo' | 'hug';
 export type MicroPose =
@@ -25,7 +25,15 @@ export type MicroPose =
   | 'movement-break' | 'focus-mode' | 'deep-focus' | 'water-reminder'
   | 'posture-reminder' | 'activity-start' | 'activity-done' | 'list-done'
   | 'calendar-today' | 'appointment-soon' | 'calm-evening' | 'goodnight'
-  | 'guided-breathing' | 'meditation' | 'gratitude';
+  | 'guided-breathing' | 'meditation' | 'gratitude'
+  | 'audio-waves' | 'data-processing' | 'chart-analysis' | 'waiting-data'
+  | 'sync-preview' | 'translation' | 'summary' | 'checklist-ready'
+  | 'answer-progress' | 'prompt-received' | 'gentle-debug' | 'ai-connected'
+  | 'ai-thinking-symbol' | 'voice-ready' | 'microphone-off' | 'voice-output'
+  | 'touch-head' | 'touch-hand' | 'touch-chest' | 'slow-caress'
+  | 'high-five-high' | 'handshake' | 'side-hug' | 'gentle-lift'
+  | 'sticky-together' | 'point-together' | 'teamwork' | 'pass-object'
+  | 'receive-object' | 'applause-together' | 'encouragement' | 'comfort';
 export type MicroSymbol =
   | 'none' | 'waves' | 'waves-continuous' | 'dots' | 'idea' | 'search' | 'check'
   | 'question' | 'offline' | 'sparkle' | 'focus' | 'surprise' | 'curiosity'
@@ -43,7 +51,13 @@ export type MicroSymbol =
   | 'movement-break' | 'do-not-disturb' | 'deep-focus' | 'water' | 'posture'
   | 'activity-start' | 'activity-done' | 'list-done' | 'calendar-today'
   | 'appointment' | 'calm-evening' | 'goodnight' | 'breathing' | 'meditation'
-  | 'gratitude';
+  | 'gratitude' | 'audio-waves' | 'data-processing' | 'chart' | 'waiting-data'
+  | 'sync' | 'translation' | 'summary' | 'checklist' | 'answer-progress'
+  | 'prompt' | 'debug' | 'ai-connected' | 'ai-thinking' | 'voice-ready'
+  | 'microphone-off' | 'speaker' | 'touch-head' | 'touch-hand' | 'touch-chest'
+  | 'slow-caress' | 'high-five-high' | 'handshake' | 'side-hug' | 'gentle-lift'
+  | 'sticky-together' | 'point-together' | 'teamwork' | 'pass-object'
+  | 'receive-object' | 'applause' | 'encouragement' | 'comfort';
 export type MicroObject =
   | 'none' | 'bulb' | 'message' | 'music' | 'calendar' | 'book' | 'notebook'
   | 'pen' | 'coffee' | 'laptop' | 'keyboard' | 'mouse' | 'sticky' | 'plant'
@@ -52,7 +66,13 @@ export type MicroObject =
   | 'movement-break' | 'do-not-disturb' | 'deep-focus' | 'water' | 'posture'
   | 'activity-start' | 'activity-done' | 'list-done' | 'calendar-today'
   | 'appointment' | 'calm-evening' | 'goodnight' | 'breathing' | 'meditation'
-  | 'gratitude';
+  | 'gratitude' | 'audio-waves' | 'data-processing' | 'chart' | 'waiting-data'
+  | 'sync' | 'translation' | 'summary' | 'checklist' | 'answer-progress'
+  | 'prompt' | 'debug' | 'ai-connected' | 'ai-thinking' | 'voice-ready'
+  | 'microphone-off' | 'speaker' | 'touch-head' | 'touch-hand' | 'touch-chest'
+  | 'slow-caress' | 'high-five-high' | 'handshake' | 'side-hug' | 'gentle-lift'
+  | 'sticky-together' | 'point-together' | 'teamwork' | 'pass-object'
+  | 'receive-object' | 'applause' | 'encouragement' | 'comfort';
 export type MicroChest = 'normal' | 'pulse' | 'success' | 'dim' | 'warm' | 'alert' | 'loading' | 'gentle-alert' | 'warm-light' | 'waves' | 'heart' | 'pause';
 export type MicroTone = 'neutro' | 'allegro' | 'calmo' | 'incoraggiante' | 'serio';
 export type MicroCircumstance =
@@ -63,7 +83,13 @@ export type MicroCircumstance =
   | 'attivita-completata' | 'lista-completata' | 'respirazione-attiva'
   | 'pausa-occhi-attiva' | 'pausa-movimento-scaduta' | 'acqua-scaduta'
   | 'postura-scelta' | 'calendario-oggi-richiesto' | 'appuntamento-vicino'
-  | 'focus-scelto' | 'caricamento-reale';
+  | 'focus-scelto' | 'caricamento-reale'
+  | 'onde-audio-reali' | 'elaborazione-reale' | 'analisi-grafico-richiesta'
+  | 'attesa-dati-reale' | 'sincronizzazione-anteprima' | 'traduzione-richiesta'
+  | 'riassunto-richiesto' | 'checklist-pronta' | 'risposta-in-corso'
+  | 'prompt-ricevuto' | 'debug-anteprima' | 'ia-connessa'
+  | 'ia-pensa-simbolo' | 'voce-pronta' | 'microfono-spento'
+  | 'voce-in-corso' | 'tocco-cooperazione-scelto';
 
 export interface MicroInteraction {
   id: string;
@@ -102,7 +128,12 @@ const OBJECT_SYMBOLS: readonly string[] = [
   'sunrise','morning','night-standby','battery','eye-break','movement-break',
   'do-not-disturb','deep-focus','water','posture','activity-start','activity-done',
   'list-done','calendar-today','appointment','calm-evening','goodnight','breathing',
-  'meditation','gratitude',
+  'meditation','gratitude','audio-waves','data-processing','chart','waiting-data',
+  'sync','translation','summary','checklist','answer-progress','prompt','debug',
+  'ai-connected','ai-thinking','voice-ready','microphone-off','speaker',
+  'touch-head','touch-hand','touch-chest','slow-caress','high-five-high',
+  'handshake','side-hug','gentle-lift','sticky-together','point-together',
+  'teamwork','pass-object','receive-object','applause','encouragement','comfort',
 ];
 const seed = (value: Seed): MicroInteraction => ({
   id: value[0], category: value[1], atlasRef: value[2], name: value[3],
@@ -223,6 +254,45 @@ export const MICRO_INTERACTIONS: readonly MicroInteraction[] = [
   seed(['routine.meditation','routine-assistenza','551-700','Meditazione','Seduto raccolto con fiore di loto a lato, solo su scelta esplicita.','calmo','sitting','meditation','warm-light','meditation','sonno',10000,'pulse','calmo',['mostra meditazione','posa meditazione','medita robottino','anteprima meditazione'],'comando',44]),
   seed(['routine.gratitude','routine-assistenza','551-700','Gratitudine','Inchino piccolo, cuore a lato e luce calda per ringraziare su richiesta.','felice','bow','gratitude','heart','gratitude','affetto',7000,'once','calmo',['mostra gratitudine','posa gratitudine','fai gratitudine','gratitudine robottino'],'comando',45]),
 
+  // Lotto D — interazione IA e voce (16). Stati reali o anteprime esplicite:
+  // sincronizzazione/debug non fingono attività; traduzione/riassunto/grafico
+  // compaiono solo per richiesta reale al modello locale o anteprima scelta.
+  seed(['ai.audio-waves','ia-voce','101-250','Onde audio ascolto','Onde audio a lato mentre arriva una trascrizione intermedia reale, o come anteprima scelta.','ascolta','idle','audio-waves','waves','audio-waves','ascolto',6000,'while-active','neutro',['mostra onde audio','onde audio ascolto','fai onde audio','anteprima onde audio'],'onde-audio-reali',71]),
+  seed(['ai.data-processing','ia-voce','101-250','Elaborazione dati','Simbolo dati a lato durante una richiesta reale al modello locale, o anteprima esplicita.','ascolta','idle','data-processing','loading','data-processing','pensiero',7000,'pulse','neutro',['mostra elaborazione dati','elaborazione dati','anteprima elaborazione dati','fai elaborazione dati'],'elaborazione-reale',63]),
+  seed(['ai.chart-analysis','ia-voce','101-250','Analisi grafico','Grafico a lato per una richiesta reale di analisi al modello locale o anteprima scelta; non dichiara dati analizzati.','ascolta','idle','chart-analysis','pulse','chart','curiosita',7000,'pulse','neutro',['mostra analisi grafico','anteprima analisi grafico','fai analisi grafico','simbolo grafico robottino'],'analisi-grafico-richiesta',58]),
+  seed(['ai.waiting-data','ia-voce','101-250','Attesa dati','Clessidra a lato mentre Robottino aspetta davvero una risposta di health o del modello locale.','calmo','idle','waiting-data','loading','waiting-data','pensiero',7000,'pulse','neutro',['mostra attesa dati','attesa dati','anteprima attesa dati','fai attesa dati'],'attesa-dati-reale',64]),
+  seed(['ai.sync-preview','ia-voce','101-250','Sincronizzazione anteprima','Frecce circolari a lato solo come anteprima: non sincronizza dati e non finge una sincronizzazione in corso.','calmo','idle','sync-preview','pulse','sync','pensiero',6000,'pulse','neutro',['anteprima sincronizzazione','mostra sincronizzazione anteprima','fai sincronizzazione anteprima','simbolo sincronizzazione'],'sincronizzazione-anteprima',42]),
+  seed(['ai.translation','ia-voce','101-250','Traduzione','Simbolo lingue a lato per una traduzione realmente chiesta al modello locale o anteprima scelta.','ascolta','idle','translation','pulse','translation','curiosita',7000,'pulse','neutro',['mostra traduzione','anteprima traduzione','fai traduzione robottino','simbolo traduzione'],'traduzione-richiesta',58]),
+  seed(['ai.summary','ia-voce','101-250','Riassunto','Documento riassunto a lato per un riassunto realmente chiesto al modello locale o anteprima scelta.','calmo','idle','summary','pulse','summary','pensiero',7000,'pulse','neutro',['mostra riassunto','anteprima riassunto','fai riassunto robottino','simbolo riassunto'],'riassunto-richiesto',58]),
+  seed(['ai.checklist-ready','ia-voce','101-250','Checklist pronta','Checklist a lato quando Betty chiede davvero routine/checklist o come anteprima scelta.','felice','bravo','checklist-ready','success','checklist','comprensione',7000,'once','neutro',['mostra checklist pronta','checklist pronta','anteprima checklist','fai checklist pronta'],'checklist-pronta',57]),
+  seed(['ai.answer-progress','ia-voce','101-250','Risposta in corso','Simbolo risposta a lato quando una risposta del modello locale è arrivata e sta per essere mostrata o letta.','felice','idle','answer-progress','success','answer-progress','comprensione',6000,'pulse','neutro',['mostra risposta in corso','risposta in corso','anteprima risposta in corso','fai risposta in corso'],'risposta-in-corso',66]),
+  seed(['ai.prompt-received','ia-voce','101-250','Prompt ricevuto','Busta prompt a lato quando una domanda viene davvero inviata al modello locale, o anteprima scelta.','ascolta','idle','prompt-received','pulse','prompt','comprensione',6000,'once','neutro',['mostra prompt ricevuto','prompt ricevuto','anteprima prompt ricevuto','fai prompt ricevuto'],'prompt-ricevuto',65]),
+  seed(['ai.gentle-debug','ia-voce','101-250','Debug dolce anteprima','Simbolo debug morbido solo come anteprima: non esegue diagnosi e non inventa errori.','calmo','idle','gentle-debug','warm','debug','pensiero',6000,'pulse','incoraggiante',['anteprima debug dolce','mostra debug dolce','debug dolce','fai debug dolce'],'debug-anteprima',42]),
+  seed(['ai.connected','ia-voce','101-250','Connessione IA riuscita','Segno IA a lato dopo un controllo /health riuscito o una risposta reale del modello locale.','felice','bravo','ai-connected','success','ai-connected','comprensione',7000,'once','allegro',['mostra connessione ia riuscita','connessione ia riuscita','anteprima ia connessa','fai ia connessa'],'ia-connessa',74]),
+  seed(['ai.thinking-symbol','ia-voce','101-250','IA pensa con simbolo','Simbolo IA pensante a lato durante un’attesa reale più lunga del modello locale, o anteprima scelta.','calmo','idle','ai-thinking-symbol','loading','ai-thinking','pensiero',7000,'pulse','calmo',['mostra ia pensa','ia pensa con simbolo','anteprima ia pensa','fai ia pensa'],'ia-pensa-simbolo',63]),
+  seed(['ai.voice-ready','ia-voce','101-250','Voce pronta','Simbolo voce pronta quando la sintesi vocale viene accesa davvero, o anteprima scelta.','felice','wave','voice-ready','success','voice-ready','comprensione',6000,'once','allegro',['mostra voce pronta','voce pronta','anteprima voce pronta','fai voce pronta'],'voce-pronta',56]),
+  seed(['ai.microphone-off','ia-voce','101-250','Microfono spento posa','Microfono barrato a lato dopo uno stop esplicito dell’ascolto, o anteprima scelta; non cambia permessi.','calmo','idle','microphone-off','dim','microphone-off','calmo',6000,'once','calmo',['mostra microfono spento','microfono spento posa','anteprima microfono spento','fai microfono spento'],'microfono-spento',56]),
+  seed(['ai.voice-output','ia-voce','101-250','Altoparlante e voce','Altoparlante a lato mentre Robottino parla davvero, se non sostituisce una posa scelta; anche anteprima esplicita.','felice','idle','voice-output','waves','speaker','comprensione',6000,'while-active','neutro',['mostra altoparlante','altoparlante e voce','anteprima altoparlante','fai altoparlante'],'voce-in-corso',59]),
+
+  // Lotto D — tocco e cooperazione (16). Anteprima/comando e pulsanti del
+  // catalogo: nessuna zona tap sul corpo e nessuna mano umana realistica.
+  seed(['coop.touch-head','tocco-cooperazione','701-850','Tocco testa anteprima','Anelli discreti a lato e inclinazione dolce: anteprima scelta, nessuna mano sopra la testa.','felice','bow','touch-head','warm','touch-head','affetto',6000,'once','calmo',['tocco testa','mostra tocco testa','anteprima tocco testa','tocca la testa robottino'],'tocco-cooperazione-scelto',47]),
+  seed(['coop.touch-hand','tocco-cooperazione','701-850','Tocco mano anteprima','Anelli a lato e gesto Bravo: anteprima scelta, nessuna mano umana sopra la sua mano.','felice','bravo','touch-hand','warm','touch-hand','affetto',6000,'once','allegro',['tocco mano','mostra tocco mano','anteprima tocco mano','tocca la mano robottino'],'tocco-cooperazione-scelto',47]),
+  seed(['coop.touch-chest','tocco-cooperazione','701-850','Tocco petto anteprima','Cuore/anelli a lato e bagliore petto: anteprima scelta, nulla sopra faccia o corpo.','calmo','idle','touch-chest','heart','touch-chest','affetto',7000,'pulse','calmo',['tocco petto','mostra tocco petto','anteprima tocco petto','tocca il petto robottino'],'tocco-cooperazione-scelto',47]),
+  seed(['coop.slow-caress','tocco-cooperazione','701-850','Carezza lenta','Cuore morbido e dondolio lento, distinta dalla carezza breve; nessuna mano sul corpo.','calmo','bow','slow-caress','heart','slow-caress','affetto',9000,'pulse','calmo',['carezza lenta','fai carezza lenta','mostra carezza lenta','carezza piano'],'tocco-cooperazione-scelto',47]),
+  seed(['coop.high-five-high','tocco-cooperazione','701-850','Cinque alto','Stella/raggi in alto a lato e gesto Bravo, distinto dal cinque normale; nessuna mano umana.','felice','jump','high-five-high','success','high-five-high','felicita',6000,'once','allegro',['cinque alto','dammi un cinque alto','fai cinque alto','batti cinque alto'],'tocco-cooperazione-scelto',48]),
+  seed(['coop.handshake','tocco-cooperazione','701-850','Stretta di mano simbolica','Due anelli collegati a lato e gesto Bravo: stretta simbolica, nessuna mano realistica.','felice','bravo','handshake','warm','handshake','comprensione',7000,'once','allegro',['stretta di mano simbolica','fai stretta di mano','mostra stretta di mano','stringimi la mano robottino'],'tocco-cooperazione-scelto',47]),
+  seed(['coop.side-hug','tocco-cooperazione','701-850','Abbraccio laterale','Abbraccio spostato di lato con cuore discreto, distinto da affetto frontale.','felice','hug','side-hug','heart','side-hug','affetto',7000,'once','calmo',['abbraccio laterale','fai abbraccio laterale','mostra abbraccio laterale','abbraccio di lato'],'tocco-cooperazione-scelto',48]),
+  seed(['coop.gentle-lift','tocco-cooperazione','701-850','Sollevamento delicato posa','Posa sollevata con frecce morbide a lato; anteprima scelta, nessuna mano che lo solleva.','sorpreso','jump','gentle-lift','warm','gentle-lift','sorpresa',7000,'once','calmo',['sollevamento delicato','mostra sollevamento delicato','posa sollevamento delicato','sollevati piano'],'tocco-cooperazione-scelto',46]),
+  seed(['coop.sticky-together','tocco-cooperazione','701-850','Post-it insieme','Due post-it collegati a lato per scrivere un’idea insieme, senza salvare dati da solo.','felice','idle','sticky-together','warm','sticky-together','comprensione',7000,'pulse','incoraggiante',['post it insieme','mostra post it insieme','nota insieme','facciamo un post it insieme'],'tocco-cooperazione-scelto',47]),
+  seed(['coop.point-together','tocco-cooperazione','701-850','Indica insieme','Due frecce convergenti a lato e gesto Bravo, distinto dall’indicare da solo.','ascolta','bravo','point-together','pulse','point-together','curiosita',6000,'once','neutro',['indica insieme','mostra indica insieme','indichiamo insieme','fai indica insieme'],'tocco-cooperazione-scelto',47]),
+  seed(['coop.teamwork','tocco-cooperazione','701-850','Lavoro di squadra','Simbolo squadra a lato e postura attenta, distinto dal lavoro insieme generico.','felice','idle','teamwork','pulse','teamwork','affetto',7000,'pulse','incoraggiante',['lavoro di squadra','mostra lavoro di squadra','fai lavoro di squadra','squadra robottino'],'tocco-cooperazione-scelto',47]),
+  seed(['coop.pass-object','tocco-cooperazione','701-850','Passa oggetto','Oggetto con freccia in uscita a lato e gesto Bravo; anteprima scelta, nessun oggetto reale passato.','felice','bravo','pass-object','warm','pass-object','comprensione',6000,'once','neutro',['passa oggetto','mostra passa oggetto','passami un oggetto','fai passa oggetto'],'tocco-cooperazione-scelto',46]),
+  seed(['coop.receive-object','tocco-cooperazione','701-850','Riceve oggetto','Oggetto con freccia in entrata a lato e postura accogliente; anteprima scelta.','felice','hug','receive-object','warm','receive-object','comprensione',6000,'once','calmo',['riceve oggetto','mostra riceve oggetto','ricevi un oggetto','fai riceve oggetto'],'tocco-cooperazione-scelto',46]),
+  seed(['coop.applause-together','tocco-cooperazione','701-850','Applauso insieme','Raggi e stelle a lato con gesto Bravo; nessuna mano umana realistica.','felice','bravo','applause-together','success','applause','felicita',7000,'pulse','allegro',['applauso insieme','applaudiamo insieme','mostra applauso insieme','fai applauso insieme'],'tocco-cooperazione-scelto',48]),
+  seed(['coop.encouragement','tocco-cooperazione','701-850','Incoraggiamento','Stella e freccia in salita a lato, tono incoraggiante e gesto Bravo.','felice','bravo','encouragement','success','encouragement','comprensione',7000,'once','incoraggiante',['mostra incoraggiamento','incoraggiamento robottino','fai incoraggiamento','incoraggiami robottino'],'tocco-cooperazione-scelto',48]),
+  seed(['coop.comfort','tocco-cooperazione','701-850','Conforto','Cuore caldo e postura raccolta ma accogliente; conforto scelto, nessun umore rilevato.','calmo','hug','comfort','heart','comfort','affetto',9000,'pulse','calmo',['mostra conforto','conforto robottino','fai conforto','confortami robottino'],'tocco-cooperazione-scelto',48]),
+
 ];
 
 export const MICRO_IDS = MICRO_INTERACTIONS.map((item) => item.id);
@@ -236,6 +306,8 @@ export const MICRO_CATEGORIES: Array<{ id: MicroCategory; label: string }> = [
   { id: 'corpo-cooperazione', label: 'Corpo e cooperazione' },
   { id: 'visiera-petto', label: 'Visiera e petto' },
   { id: 'routine-assistenza', label: 'Routine scelta e assistenza' },
+  { id: 'ia-voce', label: 'Interazione IA e voce' },
+  { id: 'tocco-cooperazione', label: 'Tocco e cooperazione' },
 ];
 
 export function validateMicroInteraction(value: unknown):
@@ -279,6 +351,17 @@ const AMBIGUOUS: Array<[RegExp, string]> = [
   [/^(?:occhi|mostra occhi|fai occhi)$/, 'Quali occhi vuoi: ammiccanti, socchiusi, scintillanti, sonno, preoccupati o determinati?'],
   [/^(?:petto|mostra petto|fai petto)$/, 'Quale petto vuoi: pulsante, caricamento, allerta dolce, luce calda, onde, cuore o pausa?'],
   [/^(?:mostra routine|routine robottino)$/, 'Quale routine scelta vuoi: risveglio, pausa occhi, focus, sera calma o buonanotte?'],
+  [/^(?:tocco|toccami|tocca robottino)$/, 'Quale tocco in anteprima vuoi: testa, mano o petto?'],
+  [/^(?:cinque|il cinque)$/, 'Vuoi il cinque normale o il cinque alto?'],
+  [/^(?:carezza|una carezza)$/, 'Vuoi la carezza normale o la carezza lenta?'],
+  [/^(?:traduci|traduzione)$/, 'Vuoi tradurre un testo con IA locale accesa, oppure vedere l’anteprima traduzione?'],
+  [/^(?:riassumi|riassunto)$/, 'Vuoi riassumere un testo con IA locale accesa, oppure vedere l’anteprima riassunto?'],
+  [/^(?:sincronizza|sincronizzazione)$/, 'Non sincronizzo dati da solo: vuoi solo l’anteprima sincronizzazione?'],
+  [/^(?:debug|diagnostica)$/, 'Non faccio diagnosi inventate: vuoi solo l’anteprima debug dolce?'],
+  [/^(?:voce|mostra voce)$/, 'Vuoi voce pronta o altoparlante e voce?'],
+  [/^(?:microfono|mostra microfono)$/, 'Vuoi la posa microfono spento o aprire Chat per controllare l’ascolto?'],
+  [/^(?:oggetto|mostra oggetto insieme)$/, 'Vuoi mostra oggetto, passa oggetto o riceve oggetto?'],
+  [/^(?:insieme|facciamo insieme)$/, 'Vuoi lavoro insieme, lavoro di squadra, post-it insieme, indica insieme o applauso insieme?'],
 ];
 
 export function parseMicroInteraction(original: string): MicroParseResult {
@@ -339,11 +422,27 @@ export interface MicroCircumstances {
   appointmentSoon?: boolean;
   focusChosen?: boolean;
   loading?: boolean;
+  audioWaves?: boolean;
+  dataProcessing?: boolean;
+  chartAnalysisRequested?: boolean;
+  waitingData?: boolean;
+  syncPreview?: boolean;
+  translationRequested?: boolean;
+  summaryRequested?: boolean;
+  checklistReady?: boolean;
+  answerInProgress?: boolean;
+  promptReceived?: boolean;
+  gentleDebugPreview?: boolean;
+  aiConnected?: boolean;
+  aiThinkingSymbol?: boolean;
+  voiceReady?: boolean;
+  microphoneOff?: boolean;
+  voiceSpeaking?: boolean;
 }
 
 /** Sceglie solo stati collegati a eventi oggettivi; la voce in corso vince. */
 export function microForCircumstances(input: MicroCircumstances): MicroInteraction | null {
-  if (input.speaking) return null;
+  if (input.speaking && !input.voiceSpeaking && !input.answerInProgress) return null;
   const candidates: string[] = [];
   if (input.timerDone) candidates.push('assist.timer-done');
   if (input.reminderDue) candidates.push('assist.reminder');
@@ -370,6 +469,22 @@ export function microForCircumstances(input: MicroCircumstances): MicroInteracti
   else if ((input.thinkingMs ?? 0) > 0) candidates.push('think.brief');
   if (input.answerReady) candidates.push('answer.ready');
   if (input.timerRunning) candidates.push('assist.timer-running');
+  if (input.aiConnected) candidates.push('ai.connected');
+  if (input.answerInProgress) candidates.push('ai.answer-progress');
+  if (input.voiceSpeaking) candidates.push('ai.voice-output');
+  if (input.audioWaves) candidates.push('ai.audio-waves');
+  if (input.waitingData) candidates.push('ai.waiting-data');
+  if (input.promptReceived) candidates.push('ai.prompt-received');
+  if (input.dataProcessing) candidates.push('ai.data-processing');
+  if (input.aiThinkingSymbol) candidates.push('ai.thinking-symbol');
+  if (input.translationRequested) candidates.push('ai.translation');
+  if (input.summaryRequested) candidates.push('ai.summary');
+  if (input.chartAnalysisRequested) candidates.push('ai.chart-analysis');
+  if (input.checklistReady) candidates.push('ai.checklist-ready');
+  if (input.voiceReady) candidates.push('ai.voice-ready');
+  if (input.microphoneOff) candidates.push('ai.microphone-off');
+  if (input.syncPreview) candidates.push('ai.sync-preview');
+  if (input.gentleDebugPreview) candidates.push('ai.gentle-debug');
   return candidates
     .map((id) => MICRO_BY_ID.get(id)!)
     .sort((a, b) => b.priority - a.priority)[0] ?? null;

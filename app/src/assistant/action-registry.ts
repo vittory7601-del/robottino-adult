@@ -113,7 +113,7 @@ export const ACTION_REGISTRY: readonly ActionDefinition[] = [
   def('context.adjust-color', 'Regola ultimo colore', { adjustment: 'lighter|darker|saturated|desaturated' }, 'safe', true, ['Più scuro']),
   def('context.again', 'Ripeti ultima azione sensata', {}, 'safe', true, ['Ancora']),
   def('motion.play', 'Movimento Robottino', { motion: 'id movimento consentito' }, 'safe', true, ['Balla']),
-  def('micro.play', 'Una delle 94 micro-interazioni compositive', { microId: 'id micro-interazione consentita' }, 'safe', true, ['Pensa profondamente', 'Leggi un libro', 'Occhi scintillanti', 'Mostra sera calma']),
+  def('micro.play', 'Una delle 126 micro-interazioni compositive', { microId: 'id micro-interazione consentita' }, 'safe', true, ['Pensa profondamente', 'Leggi un libro', 'Occhi scintillanti', 'Mostra onde audio', 'Tocco testa']),
   def('local-ai.connect', 'Accendi Usa IA locale e prova solo /health sul loopback salvato', {}, 'safe', true, ['Connetti IA locale']),
   def('camera.activate', 'Attivazione fotocamera: solo tocco di Betty', {}, 'touch', true, []),
   def('file.import', 'Scelta/importazione file: solo tocco di Betty', {}, 'touch', false, []),
@@ -393,7 +393,7 @@ export const LOOKS: Record<LookId, { label: string; patch: PersonalizationPatch 
 export const HELP_TEXTS: Record<HelpTopic, string> = {
   generale: 'Puoi dire: “apri Personalizza”, “tuta rossa e balla”, “inclina la testa”, “dormi sdraiato”, “annulla”, oppure “timer pasta otto minuti”.',
   chat: 'In Chat puoi chiedere, dettare comandi e dire “apri Organizza”, “tuta blu” o “cosa posso dire in Personalizza?”.',
-  movimenti: 'Puoi dire: “balla”, “inclina la testa”, “occhi scintillanti”, “petto luce calda”, “mostra sera calma” o “apri Animazioni”. Nelle Micro-interazioni trovi 94 stati, anche visiera/petto e routine scelta.',
+  movimenti: 'Puoi dire: “balla”, “inclina la testa”, “occhi scintillanti”, “mostra onde audio”, “tocco testa”, “carezza lenta” o “apri Animazioni”. Nelle Micro-interazioni trovi 126 stati, anche IA/voce e tocco/cooperazione in anteprima.',
   animazioni: 'Puoi dire: “balla”, “pensa profondamente”, “occhi determinati”, “mostra risveglio”, “posa meditazione” o “mostra solo Robottino”.',
   personalizza: 'Puoi dire: “tuta rosso corallo”, “maschera blu notte e occhi ciano”, “cappellino nero”, “look elegante”, “più scuro” o “annulla”.',
   personalizzazione: 'Puoi dire: “tuta rosso corallo”, “maschera blu notte e occhi ciano”, “cappellino nero”, “look elegante”, “più scuro” o “annulla”.',
