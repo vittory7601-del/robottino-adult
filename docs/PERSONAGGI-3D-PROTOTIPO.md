@@ -109,7 +109,9 @@ Regole anti-duplicazione:
 - maschera forzata Classica per i personaggi: occhi ciano piccoli e
   ravvicinati, nessuna bocca umana; dettagli animale sotto/sopra gli occhi,
   senza coprirli;
-- vestiti ai lati/collo/banda bassa: simbolo petto centrale libero.
+- vestiti ai fianchi/collo/banda bassa: zona petto `CHEST_SAFE_ZONE` libera
+  per simbolo `>-` e cuoricino esistente; il cuore conserva la visibilità
+  scelta in personalizzazione anche durante i personaggi.
 
 ## Personaggi
 
@@ -162,6 +164,10 @@ dopo approvazione visiva.
 - movimenti: Fermo, Saluta, Balla, Salta, Sì, No, Abbraccio;
 - espressioni: Felice, Calmo, Sorpreso, Triste, Ascolta, Parla;
 - portrait mobile e desktop;
+- framing per personaggio: Coniglietto portrait scala 0,80; landscape/
+  desktop FOV camera 38° (40° in landscape basso) invece di 30°, così le
+  punte delle orecchie lunghe entrano nei bounds WebGL senza rimpicciolire
+  troppo il personaggio o gli altri personaggi (scala 0,84);
 - `prefers-reduced-motion`: movimenti diversi da Fermo disabilitati nel
   prototipo e stato dichiarato in UI. Il respiro/idle interno della scheda
   resta quello esistente.
@@ -268,7 +274,9 @@ Correzioni in questo sistema:
 - orecchie gatto triangolari, orso tonde grandi, coniglio lunghe con punta
   piegata; code tutte diverse: curva gatto, corta orso, ponpon coniglio;
 - muso orso integrato, baffi gatto corti luminosi ai lati, nasi aderenti;
-- nessun disco pancia: vestiti laterali/bassi, simbolo `>-` libero;
+- nessun disco pancia: vestiti sui fianchi/bassi, simbolo `>-` e cuore liberi;
+  campanella Gattino piccola a sinistra, lembo sciarpa Orsetto sul fianco,
+  gilet/fiocco Coniglietto spostati e ridotti fuori dalla zona petto;
 - accessori esistenti nascosti durante i personaggi, niente intersezioni con
   cappello/cuffie/fiocco;
 - sciarpa orso al collo con lembo laterale, non ovale sul petto;
