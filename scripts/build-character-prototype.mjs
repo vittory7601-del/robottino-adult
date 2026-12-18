@@ -104,27 +104,29 @@ const bootstrap = String.raw`
     var characterStyle = document.createElement('style');
     characterStyle.textContent = [
       '#previewName,#hint,#sheetLink,#btns,#sheet{display:none!important}',
-      '#app{bottom:148px!important}',
+      '#app{bottom:200px!important}',
       '#app canvas{transform:scale(.84);transform-origin:50% 56%;transition:none}',
       // Coniglietto: bounds includono orecchie lunghe. Portrait appena più
       // piccolo; landscape/desktop scala 0.70 con origine bassa (64%) così
       // punte orecchie entrano nel viewport senza sollevare troppo i piedi.
       'body[data-character="coniglietto"] #app canvas{transform:scale(.80);transform-origin:50% 60%}',
       '@media (min-aspect-ratio:1/1){body[data-character="coniglietto"] #app canvas{transform:scale(.84);transform-origin:50% 56%}}',
-      'body.panel-open #app{bottom:148px!important}',
+      'body.panel-open #app{bottom:200px!important}',
       '#characterPrototype{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(7,18,36,.78);backdrop-filter:blur(10px);border-top:1px solid rgba(148,197,255,.28);color:#eef6ff}',
       '#characterPrototype .row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px 0}',
+      '#characterPrototype .row:first-child{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}',
+      '#characterPrototype .row:first-child button{min-width:0;padding:8px 4px;font-size:12.5px;white-space:nowrap}',
       '#characterPrototype .row::-webkit-scrollbar{display:none}',
       '#characterPrototype button{flex:1 0 auto;min-height:38px;padding:8px 11px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16)}',
       '#characterPrototype button.on{background:#7dd3fc;color:#082f49;font-weight:800}',
       '#characterPrototype button:disabled{opacity:.42}',
       '#characterStatus{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;z-index:20;text-align:center;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.55);pointer-events:none}',
       '#characterStatus small{display:block;margin-top:3px;font-size:12px;font-weight:600;opacity:.9}',
-      '@media (max-width:520px){#app{bottom:154px!important}#characterPrototype button{font-size:13px;padding:8px 9px}}',
+      '@media (max-width:520px){#app{bottom:200px!important}#characterPrototype button{font-size:12.5px;padding:8px 6px}#characterPrototype .row:first-child button{font-size:11.5px;padding:8px 2px}}',
       // Landscape mobile (es. 844x390): pannello compatto su due righe
       // (personaggi+movimenti, poi espressioni), personaggio grande e
       // intero sopra, stato a sinistra senza coprire orecchie/testa.
-      '@media (orientation:landscape) and (max-height:540px){#app{bottom:80px!important}body.panel-open #app{bottom:80px!important}#characterPrototype{display:flex;flex-wrap:wrap;gap:4px;padding:5px 8px calc(5px + env(safe-area-inset-bottom))}#characterPrototype .row{flex:1 1 auto;padding:0;gap:4px}#characterPrototype .row:nth-child(1){flex-basis:33%}#characterPrototype .row:nth-child(2){flex-basis:64%}#characterPrototype .row:nth-child(3){flex-basis:100%}#characterPrototype button{min-height:30px;padding:4px 7px;font-size:12.5px}#characterStatus{left:12px;right:auto;max-width:34%;text-align:left;font-size:14px}#characterStatus small{display:none}}',
+      '@media (orientation:landscape) and (max-height:540px){#app{bottom:80px!important}body.panel-open #app{bottom:80px!important}#characterPrototype{display:flex;flex-wrap:wrap;gap:4px;padding:5px 8px calc(5px + env(safe-area-inset-bottom))}#characterPrototype .row{flex:1 1 auto;padding:0;gap:4px}#characterPrototype .row:nth-child(1){flex-basis:100%;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}#characterPrototype .row:nth-child(2){flex-basis:53%}#characterPrototype .row:nth-child(3){flex-basis:45%}#characterPrototype button{min-height:30px;padding:4px 3px;font-size:11px;min-width:0;white-space:nowrap}#characterStatus{left:12px;right:auto;max-width:34%;text-align:left;font-size:14px}#characterStatus small{display:none}}',
       '@media (prefers-reduced-motion:reduce){#characterPrototype button{transition:none}}'
     ].join('\n');
     document.head.appendChild(characterStyle);
@@ -152,9 +154,9 @@ const bootstrap = String.raw`
       rig.eyeGlow.needsUpdate = true;
       var isOriginal = definition && definition.id === 'robottino';
       rig.setMaskType(isOriginal ? originalMaskType : 'classica');
-      // Betty 18 dic 20:45: animaletti senza bordo/montatura maschera.
-      // MaskSetting (labbro/cornice) nascosto solo per Gattino/Orsetto/
-      // Coniglietto e ripristinato per Robottino; palette border = mask
+      // Betty 18 dic 20:45 + 21:05: personaggi senza bordo/montatura maschera.
+      // MaskSetting (labbro/cornice) nascosto per tutti i personaggi,
+      // ripristinato per Robottino; palette border = mask
       // come ulteriore garanzia anti-anello. FacePlate colorata abbinata
       // al personaggio e appena allargata a riempire l'apertura testa,
       // così non resta una cornice chiara intorno al volto. Proporzioni
