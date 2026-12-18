@@ -318,7 +318,7 @@ export default function App() {
     // Ascolto/pensiero finiscono quando Robottino parla (anti-eco), ma una
     // posa richiesta o un avviso devono restare visibili durante la voce:
     // spariscono le finestre, non Robottino né il suo stato.
-    if (id && (id.startsWith('listen.') || id.startsWith('think.') || id === 'search.analysis')) {
+    if (id && (id.startsWith('listen.') || id.startsWith('think.') || id === 'search.analysis' || id === 'ai.audio-waves')) {
       clearMicroInteraction(false);
     }
   };
@@ -364,6 +364,7 @@ export default function App() {
       },
       onInterim: (text) => {
         setDraft(text);
+        if (text.trim()) activateMicroById('ai.audio-waves', true);
         setVoiceStatus(recognitionModeRef.current === 'continuous'
           ? 'Ascolto continuo attivo. Puoi parlare.'
           : 'Sto ascoltando…');
@@ -389,7 +390,13 @@ export default function App() {
     speakingRef.current = true;
     setSpeaking(true);
     setVoiceStatus('Robottino sta parlando…');
+    const activeBeforeSpeech = activeMicroRef.current;
     const started = speechRef.current.speak(text, settings, toneSelection);
+    if (started && (!activeBeforeSpeech
+      || ['ai.answer-progress', 'listen.active', 'listen.continuous', 'think.brief', 'think.deep', 'search.analysis', 'ai.audio-waves'].includes(activeBeforeSpeech))) {
+      activateMicroInteraction(MICRO_BY_ID.get('ai.voice-output')!,
+        { force: true, allowWhileSpeaking: true });
+    }
     if (!started) {
       speakingRef.current = false;
       setSpeaking(false);
@@ -478,6 +485,7 @@ export default function App() {
     }
     setVoiceStatus(message);
     if (!speakingRef.current) avatarRef.current?.sendExpression('calmo');
+    if (savePreference && !speakingRef.current) activateMicroById('ai.microphone-off', true);
   };
 
   const startContinuousListening = () => {
@@ -910,7 +918,7 @@ export default function App() {
   useEffect(() => {
     if (!thinking && !localAiBusy) return undefined;
     const timer = window.setTimeout(() => {
-      activateMicroById('think.deep', true);
+      activateMicroById(localAiBusyRef.current ? 'ai.thinking-symbol' : 'think.deep', true);
     }, 3500);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1549,6 +1557,7 @@ export default function App() {
       });
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
       avatarRef.current?.sendExpression('parla');
+      activateMicroById('ai.voice-ready', true);
       speakReply(announceText, saved, announceTone);
     }
   };
@@ -1563,6 +1572,7 @@ export default function App() {
       recognitionRef.current?.cancel();
       setVoiceStatus('Ascolto annullato.');
       avatarRef.current?.sendExpression('calmo');
+      activateMicroById('ai.microphone-off', true);
       return;
     }
     if (speakingRef.current) {
@@ -2110,7 +2120,7 @@ export default function App() {
     setLocalAiChecking(true);
     if (!options.background) {
       setLocalAiStatus('Connessione IA locale in corso… provo /health su questo telefono. Chrome potrebbe chiedere il permesso.');
-      activateMicroById('search.analysis', true);
+      activateMicroById('ai.waiting-data', true);
     }
     try {
       const result = await checkLocalAiConnection(enabledSettings, {
@@ -2122,7 +2132,7 @@ export default function App() {
       setLocalAiLastSuccessAt(now);
       setLocalAiNow(now);
       setLocalAiStatus(`🟢 IA locale connessa: pronta su ${enabledSettings.baseUrl} (${result.healthStatus}).`);
-      if (!options.background) activateMicroById('answer.ready', true);
+      if (!options.background) activateMicroById('ai.connected', true);
     } catch (error) {
       const cancelled = error instanceof LocalAiError && error.code === 'cancelled';
       if (cancelled) {
@@ -2347,6 +2357,7 @@ export default function App() {
           [{ type: 'emotion', value: 'pensiero' }]);
       } else if (wbCommand?.type === 'routine-query') {
         lastTopicRef.current = 'routine';
+        pendingCircumstanceMicroRef.current = 'ai.checklist-ready';
         memoryResult = wbReply(describeRoutine(wb, wbCommand.when), 'calmo');
       } else if (wbCommand?.type === 'routine-add') {
         lastTopicRef.current = 'routine';
@@ -2869,9 +2880,12 @@ export default function App() {
         if (immediate || pendingCircumstanceId) {
           window.setTimeout(() => activateMicroInteraction(circumstance,
             { force: true, allowWhileSpeaking: true }), pendingCircumstanceId ? 80 : 0);
-        } else window.setTimeout(() => activateMicroInteraction(circumstance,
-          { allowWhileSpeaking: true }),
-          shouldSpeak ? Math.min(6500, 900 + finalReply.length * 45) : 80);
+        } else window.setTimeout(() => {
+          // La stima della durata voce non deve sostituire altoparlante/voce
+          // mentre Robottino sta ancora parlando davvero.
+          if (circumstance.id === 'answer.ready' && speakingRef.current) return;
+          activateMicroInteraction(circumstance, { allowWhileSpeaking: true });
+        }, shouldSpeak ? Math.min(6500, 900 + finalReply.length * 45) : 80);
       }
       finalResult.actions.forEach(runAction);
       if (!finalResult.actions.some((action) => action.type === 'emotion')) {
@@ -2899,7 +2913,20 @@ export default function App() {
       localAiBusyRef.current = true;
       setLocalAiBusy(true);
       setLocalAiStatus('Chiedo al modello locale sul telefono…');
-      activateMicroById('search.analysis', true);
+      const normalizedRequest = normalize(text);
+      const requestMicroId = /\b(traduci|traduzione|translate)\b/.test(normalizedRequest)
+        ? 'ai.translation'
+        : /\b(riassumi|riassunto|sintesi)\b/.test(normalizedRequest)
+          ? 'ai.summary'
+          : /\b(grafico|grafici|chart)\b/.test(normalizedRequest)
+            ? 'ai.chart-analysis'
+            : 'ai.prompt-received';
+      activateMicroById(requestMicroId, true);
+      window.setTimeout(() => {
+        if (localAiBusyRef.current && activeMicroRef.current === requestMicroId) {
+          activateMicroById('ai.data-processing', true);
+        }
+      }, 900);
       void askLocalAi(localAiSettingsRef.current, text, { signal: controller.signal })
         .then((reply) => {
           lastReplyRef.current = reply;
@@ -2908,6 +2935,7 @@ export default function App() {
           setLocalAiLastSuccessAt(now);
           setLocalAiNow(now);
           setLocalAiStatus('🟢 IA locale connessa: risposta ricevuta dal modello locale.');
+          activateMicroById('ai.answer-progress', true);
           deliverReply({
             reply,
             actions: [{ type: 'emotion', value: 'comprensione' }],
@@ -3118,7 +3146,7 @@ export default function App() {
           </div>
           <input className="micro-search" type="search" value={microSearch}
             onChange={(event) => { setMicroSearch(event.target.value); markActivity(); }}
-            placeholder="Cerca: occhi, petto, sera, acqua, libro…" aria-label="Cerca micro-interazione" />
+            placeholder="Cerca: IA, voce, tocco, occhi, sera, libro…" aria-label="Cerca micro-interazione" />
           <div className="micro-groups">
             {MICRO_CATEGORIES.map((category) => {
               const query = normalizeMicroText(microSearch);
