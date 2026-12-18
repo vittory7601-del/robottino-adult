@@ -142,3 +142,6 @@ Termux + Chrome + telefono resta **NON TESTATO** finché Betty non la esegue.
 ## Connessione veloce (18 dicembre 2026)
 
 Betty ha scelto entrambi: pulsante **Connetti IA locale** dentro Robottino (Chat, accesso rapido e comando voce/testo) e widget Home Termux:Widget. Il pulsante accende Usa IA locale e prova solo `GET /health` sul loopback; dal browser non può avviare Termux. Guida e script: `CONNETTI-IA-LOCALE-WIDGET.md` e `termux-widget/robottino-ia.sh`. Telefono NON TESTATO.
+
+
+Indicatore 0.13.1: badge sempre visibile 🟢 connessa solo con controllo recente, 🔴 spenta, 🟡 controllo, ⚪ non attiva/da verificare; tocco apre Chat e ricontrolla; polling `/health` ogni 25 s solo dopo primo controllo esplicito, IA attiva e pagina visibile. Telefono NON TESTATO.

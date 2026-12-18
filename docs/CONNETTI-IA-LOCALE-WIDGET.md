@@ -2,7 +2,7 @@
 
 Data: 18 dicembre 2026  
 Stato: implementato localmente con le prime 30 micro-interazioni, versione
-0.13.0. Nessuna pubblicazione GitHub, nessun merge. Telefono reale
+0.13.1. Nessuna pubblicazione GitHub, nessun merge. Telefono reale
 **NON TESTATO** finché Betty non prova pulsante e widget.
 
 Betty ha scelto **entrambi** i pulsanti di connessione veloce:
@@ -13,6 +13,21 @@ Betty ha scelto **entrambi** i pulsanti di connessione veloce:
    avvia il modello se serve e apre Robottino.
 
 ## 1. Pulsante dentro Robottino
+
+## Indicatore sempre visibile (0.13.1)
+
+In basso a sinistra, sopra la dock e senza coprire faccia/corpo, una pillola
+testuale mostra sempre lo stato: 🟢 **IA locale connessa** solo dopo
+`/health` o risposta del modello riusciti negli ultimi 60 secondi;
+🔴 **IA locale spenta** se non raggiungibile; 🟡 **Controllo IA locale…**
+durante la verifica; ⚪ **IA locale non attiva** se l'interruttore è spento
+oppure ⚪ **IA locale da verificare** se non è ancora stata controllata o
+l'ultimo controllo è vecchio. Toccare la pillola apre Chat e avvia un nuovo
+controllo. Dopo il primo controllo esplicito, con IA attiva e pagina visibile,
+Robottino ripete solo `GET /health` loopback ogni 25 secondi, senza dati;
+il polling si ferma con pagina nascosta, controllo in corso o risposta in corso.
+Con pannello aperto la pillola sale in alto a sinistra; mentre Robottino parla
+resta piccola in basso a sinistra, con **Ferma voce** a destra.
 
 Con un tocco **Connetti IA locale**:
 
@@ -82,7 +97,7 @@ Comportamento:
    scorciatoie / aprire Termux.
 6. Tocca il widget: deve aprirsi Termux, partire il modello se spento e poi
    aprirsi Robottino. In Robottino tocca **Chat → Connetti IA locale**:
-   deve dire **Connesso**.
+   il badge deve diventare 🟢 **IA locale connessa**.
 7. Per fermare: torna in Termux e premi **CTRL + C**. Il pulsante dentro
    Robottino da solo non può spegnere né accendere Termux.
 
@@ -101,8 +116,8 @@ il widget. Nessun pagamento, nessun account nuovo, nessuna API key.
 
 Checklist Betty, **OK / NO / NON TESTATO**:
 
-1. Chat → Connetti IA locale con Termux acceso: dice Connesso.
-2. Con Termux spento: dice Non raggiungibile e spiega widget/Termux.
+1. Badge/Chat → Connetti IA locale con Termux acceso: badge 🟢 IA locale connessa.
+2. Con Termux spento: badge 🔴 IA locale spenta e istruzioni widget/Termux.
 3. Comando voce “Connetti IA locale”.
 4. Widget Home Robottino IA avvia/apre.
 5. CTRL + C in Termux ferma il modello.

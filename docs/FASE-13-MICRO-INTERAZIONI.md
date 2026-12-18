@@ -1,7 +1,7 @@
 # Fase 13 — Prime 30 micro-interazioni
 
 Data: 18 dicembre 2026  
-Versione locale: 0.13.0  
+Versione locale: 0.13.1  
 Stato: lavoro locale sulla copia Fase 11/12A. Nessuna pubblicazione GitHub,
 nessun merge, `main` non toccato. Telefono reale **NON TESTATO**.
 
@@ -186,3 +186,6 @@ Rispondere **OK / NO / NON TESTATO** per ciascun punto:
 ## Connessione veloce IA locale nello stesso incremento
 
 Pulsante **Connetti IA locale** in Chat/accesso rapido, comando voce/testo sicuro e guida/script Termux:Widget Home sono documentati in `CONNETTI-IA-LOCALE-WIDGET.md`. Il controllo usa solo `GET /health` loopback; widget/telefono NON TESTATO.
+
+
+Indicatore 0.13.1: badge sempre visibile 🟢 connessa solo con controllo recente, 🔴 spenta, 🟡 controllo, ⚪ non attiva/da verificare; tocco apre Chat e ricontrolla; polling `/health` ogni 25 s solo dopo primo controllo esplicito, IA attiva e pagina visibile. Telefono NON TESTATO.
