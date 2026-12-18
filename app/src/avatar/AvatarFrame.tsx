@@ -22,7 +22,9 @@ export type AssistantCommand =
   | { type: 'room' | 'original-background' }
   | { type: 'comic-text'; robot: string; user: string }
   | { type: 'personalization-patch'; patch: Record<string, string | number | boolean> }
-  | { type: 'personalization-section'; section: PersonalizationSection };
+  | { type: 'personalization-section'; section: PersonalizationSection }
+  | { type: 'micro-interaction'; microId: string; pose: string; symbol: string; chest: string }
+  | { type: 'micro-clear' };
 
 export interface AvatarHandle {
   sendMotion: (motion: Motion) => void;
@@ -79,6 +81,47 @@ body.app-speaking[data-comic-position="sinistra"] #emotionSymbols{transform-orig
 @media (orientation:landscape) and (max-height:540px){
   body.app-speaking.comic-on #app{top:82px!important}
   body.app-speaking #robotBubble{max-height:64px;font-size:14px!important}
+}
+
+/* Micro-interazioni: trasformazioni leggere solo sul canvas personaggio.
+   Sfondo, proporzioni e modello restano invariati; simbolo fuori da volto/corpo. */
+#app canvas{transform-origin:50% 72%;transition:transform .45s ease,filter .35s ease}
+#microSymbol{position:absolute;z-index:5;top:calc(74px + env(safe-area-inset-top));right:max(18px,7vw);width:54px;height:54px;display:grid;place-items:center;border:1px solid rgba(125,249,255,.55);border-radius:50%;background:rgba(7,24,46,.72);color:#a5f3fc;font:700 25px/1 system-ui,sans-serif;letter-spacing:-2px;box-shadow:0 0 22px rgba(34,211,238,.28);opacity:0;transform:translateY(-6px) scale(.92);transition:opacity .25s ease,transform .25s ease;pointer-events:none}
+#microSymbol.show{opacity:1;transform:none;animation:microFloat 2.4s ease-in-out infinite}
+#microSymbol svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+body.app-speaking #microSymbol{top:calc(10px + env(safe-area-inset-top));right:12px;width:42px;height:42px;font-size:20px}
+@keyframes microFloat{0%,100%{margin-top:0}50%{margin-top:-5px}}
+@keyframes microListen{0%,100%{transform:rotate(-1deg) translateY(0)}50%{transform:rotate(1deg) translateY(-5px)}}
+@keyframes microThink{0%,100%{transform:rotate(-2deg) translateY(0)}50%{transform:rotate(2deg) translateY(4px)}}
+@keyframes microPulse{0%,100%{filter:brightness(1) drop-shadow(0 0 0 rgba(34,211,238,0))}50%{filter:brightness(1.08) drop-shadow(0 0 18px rgba(34,211,238,.55))}}
+@keyframes microSuccess{0%{filter:brightness(1)}45%{filter:brightness(1.16) drop-shadow(0 0 26px rgba(34,211,238,.75))}100%{filter:brightness(1.05) drop-shadow(0 0 10px rgba(34,211,238,.35))}}
+@keyframes microBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.012,.992) translateY(2px)}}
+body.micro-chest-pulse #app canvas{animation:microPulse 1.8s ease-in-out infinite}
+body.micro-chest-success #app canvas{animation:microSuccess 1.5s ease-in-out 2}
+body.micro-chest-dim #app canvas{filter:saturate(.72) brightness(.9)}
+body.micro-chest-warm #app canvas{filter:sepia(.12) saturate(1.05) brightness(1.02)}
+body.micro-chest-alert #app canvas{animation:microPulse 1.1s ease-in-out infinite}
+body.micro-pose-listen #app canvas,body.micro-pose-listen-continuous #app canvas{animation:microListen 2.2s ease-in-out infinite}
+body.micro-pose-think #app canvas,body.micro-pose-think-deep #app canvas,body.micro-pose-search #app canvas{animation:microThink 2.6s ease-in-out infinite}
+body.micro-pose-ready #app canvas,body.micro-pose-happy #app canvas,body.micro-pose-goal #app canvas{transform:translateY(-8px) scale(1.015)}
+body.micro-pose-confused #app canvas,body.micro-pose-curious #app canvas,body.micro-pose-head-tilt #app canvas{transform:rotate(-5deg)}
+body.micro-pose-offline #app canvas,body.micro-pose-error #app canvas{transform:translateY(7px) rotate(1.5deg)}
+body.micro-pose-focused #app canvas{transform:translateY(3px) scale(.995)}
+body.micro-pose-surprised #app canvas{transform:translateY(-12px) scale(1.02)}
+body.micro-pose-shy #app canvas{transform:translateY(9px) rotate(-2deg) scale(.985)}
+body.micro-pose-sleepy #app canvas,body.micro-pose-yawn #app canvas{animation:microBreathe 3.4s ease-in-out infinite}
+body.micro-pose-look-side #app canvas{transform:translateX(22px) rotate(2deg)}
+body.micro-pose-stretch #app canvas{transform:translateY(-10px) scale(.985,1.055)}
+body.micro-pose-curl #app canvas{transform:translateY(48px) scale(.9,.8) rotate(-3deg)}
+body.micro-pose-sleep-sitting #app canvas{animation:microBreathe 3.8s ease-in-out infinite}
+body.micro-pose-sleep-lying #app canvas{transform-origin:50% 50%;transform:translateY(14%) rotate(-72deg) scale(.62)}
+body.micro-pose-thumb-up #app canvas{transform:translateY(-6px) rotate(1.5deg)}
+body.micro-pose-timer #app canvas,body.micro-pose-update #app canvas{animation:microThink 3s ease-in-out infinite}
+body.micro-pose-timer-done #app canvas,body.micro-pose-reminder #app canvas{transform:translateY(-10px) rotate(-1.5deg)}
+@media (prefers-reduced-motion:reduce){
+  #app canvas,#microSymbol{transition:none!important;animation:none!important}
+  body[class*="micro-pose-"] #app canvas{transform:none!important;filter:none!important}
+  #microSymbol.show{transform:none}
 }
 </style><script>
 (function () {
@@ -233,6 +276,57 @@ body.app-speaking[data-comic-position="sinistra"] #emotionSymbols{transform-orig
     if (!panel.classList.contains('open')) tab.click();
     return true;
   }
+
+  var MICRO_POSES = ['none','listen','listen-continuous','think','think-deep','search','ready','confused','offline','happy','focused','surprised','curious','shy','sleepy','chest-pulse','chest-success','head-tilt','look-side','stretch','yawn','curl','sleep-sitting','sleep-lying','thumb-up','timer','timer-done','reminder','goal','update','error'];
+  var MICRO_SYMBOLS = ['none','waves','waves-continuous','dots','idea','search','check','question','offline','sparkle','focus','surprise','curiosity','heart','sleep','chest','success','tilt','look','stretch','yawn','curl','thumb','timer','bell','goal','update','error'];
+  var MICRO_CHEST = ['normal','pulse','success','dim','warm','alert'];
+  var MICRO_GLYPHS = {
+    waves:')))', 'waves-continuous':'((()))', dots:'...', idea:'!', search:'Q',
+    check:'✓', question:'?', offline:'—', sparkle:'✦', focus:'◎', surprise:'!',
+    curiosity:'?', heart:'♥', sleep:'Z', chest:'>-', success:'✓', tilt:'?',
+    look:'→', stretch:'↕', yawn:'Z', curl:'◡', timer:'◷', bell:'♪',
+    goal:'✓', update:'↻', error:'!'
+  };
+  function clearMicro() {
+    Array.prototype.slice.call(document.body.classList).forEach(function(name) {
+      if (name.indexOf('micro-pose-') === 0 || name.indexOf('micro-chest-') === 0) {
+        document.body.classList.remove(name);
+      }
+    });
+    delete document.body.dataset.microInteraction;
+    var symbol = document.getElementById('microSymbol');
+    if (symbol) { symbol.className = ''; symbol.textContent = ''; }
+    return true;
+  }
+  function applyMicro(command) {
+    if (MICRO_POSES.indexOf(command.pose) < 0 ||
+        MICRO_SYMBOLS.indexOf(command.symbol) < 0 ||
+        MICRO_CHEST.indexOf(command.chest) < 0 ||
+        !/^[a-z0-9.-]{3,48}$/.test(String(command.microId || ''))) return true;
+    clearMicro();
+    document.body.classList.add('micro-pose-' + command.pose);
+    document.body.classList.add('micro-chest-' + command.chest);
+    document.body.dataset.microInteraction = command.microId;
+    var preview = document.getElementById('preview') || document.body;
+    var symbol = document.getElementById('microSymbol');
+    if (!symbol) {
+      symbol = document.createElement('div');
+      symbol.id = 'microSymbol';
+      symbol.setAttribute('aria-hidden', 'true');
+      preview.appendChild(symbol);
+    }
+    if (command.symbol === 'thumb') {
+      symbol.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="#a5f3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 21V10M7 10h3l2.2-6.2c1.8.2 2.8 1.5 2.5 3.2L14 10h5.2c.9 0 1.5.8 1.3 1.7l-1 6.8c-.2 1.4-1.4 2.5-2.8 2.5H7"/></svg>';
+    } else if (command.symbol === 'search') {
+      symbol.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle fill="none" stroke="#a5f3fc" stroke-width="2" cx="10.5" cy="10.5" r="6.5"/><path fill="none" stroke="#a5f3fc" stroke-width="2.4" stroke-linecap="round" d="M15.5 15.5 21 21"/></svg>';
+    } else if (command.symbol === 'bell') {
+      symbol.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="#a5f3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15L6 16zm4 5a2.2 2.2 0 0 0 4 0"/></svg>';
+    } else {
+      symbol.textContent = MICRO_GLYPHS[command.symbol] || '';
+    }
+    symbol.className = command.symbol === 'none' ? '' : 'show';
+    return true;
+  }
   function runCommand(command) {
     if (command.kind === 'motion') {
       // Direct allowlisted setter in Personalizzazione: hidden quick-motion
@@ -256,6 +350,8 @@ body.app-speaking[data-comic-position="sinistra"] #emotionSymbols{transform-orig
     }
     if (command.kind === 'personalization-patch') return applyPatch(command.patch);
     if (command.kind === 'personalization-section') return openSection(command.section);
+    if (command.kind === 'micro-interaction') return applyMicro(command);
+    if (command.kind === 'micro-clear') return clearMicro();
     return true;
   }
   function tryPending() {
@@ -312,6 +408,12 @@ body.app-speaking[data-comic-position="sinistra"] #emotionSymbols{transform-orig
       return;
     } else if (data.type === 'personalization-section') {
       queue({ kind: 'personalization-section', section: data.section });
+      return;
+    } else if (data.type === 'micro-interaction') {
+      queue({ kind: 'micro-interaction', microId: data.microId, pose: data.pose, symbol: data.symbol, chest: data.chest });
+      return;
+    } else if (data.type === 'micro-clear') {
+      queue({ kind: 'micro-clear' });
       return;
     }
     if (data.type === 'panel') {
