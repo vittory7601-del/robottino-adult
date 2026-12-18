@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 await import('../app/src/avatar/character-system.js');
 const system = globalThis.RobottinoCharacterSystem;
@@ -194,4 +195,55 @@ check('outfit fuori da simbolo e cuore petto', () => {
   }
 });
 
-console.log(`Character system: ${passed}/9 PASS`);
+check('framing landscape mobile grande per tutti', () => {
+  // 844x390: scala canvas 1 (niente riduzione CSS), FOV per altezza reale
+  // personaggio incluse orecchie; portrait/desktop invariati.
+  const expectedFov = { robottino: 32, gattino: 36, orsetto: 35, coniglietto: 39 };
+  for (const definition of system.CHARACTER_DEFINITIONS) {
+    assert.equal(definition.framing.landscapeSmallScale, 1.06, definition.id);
+    assert.equal(definition.framing.landscapeSmallOriginY, 63, definition.id);
+    assert.equal(definition.framing.landscapeSmallFov, expectedFov[definition.id], definition.id);
+    assert.equal(definition.framing.landscapeScale, 0.84, definition.id);
+  }
+  const rabbit = system.CHARACTER_DEFINITIONS.find((item) => item.id === 'coniglietto');
+  assert.equal(rabbit.framing.portraitScale, 0.80);
+});
+
+check('forma maschera distinta per proporzioni, originale 1x1', () => {
+  const aspect = (id) => {
+    const shape = system.CHARACTER_DEFINITIONS.find((item) => item.id === id).maskShape;
+    return shape.x / shape.y;
+  };
+  assert.equal(aspect('robottino'), 1);
+  assert.ok(aspect('gattino') > 1.1, 'gattino larga/bassa');
+  assert.ok(aspect('orsetto') > 1 && aspect('orsetto') < aspect('gattino'), 'orsetto quasi tonda');
+  assert.ok(aspect('coniglietto') < 0.95, 'coniglietto stretta/alta');
+});
+
+check('code orsetto/coniglietto sporgono lateralmente dal torso', () => {
+  for (const [id, name] of [['orsetto', 'BearTail'], ['coniglietto', 'RabbitPonpon']]) {
+    const rig = fakeRig();
+    const manager = system.createCharacterManager({ THREE, rig });
+    manager.setCharacter(id);
+    const tail = rig.torso.children.find((child) => child.userData.characterSlot === 'tail');
+    let mesh = null;
+    tail.traverse((child) => { if (child.name === name) mesh = child; });
+    assert.ok(mesh, name);
+    // Silhouette torso circa x 0,50: la coda deve sporgere oltre, restando
+    // agganciata (centro entro raggio torso + raggio coda) e non troppo avanti.
+    assert.ok(Math.abs(mesh.position.x) + mesh.scale.x > 0.70, `${name} sporgenza`);
+    assert.ok(Math.abs(mesh.position.x) < 0.58, `${name} aggancio`);
+    assert.ok(mesh.position.z <= 0.0, `${name} posteriore/laterale`);
+  }
+});
+
+const generator = await readFile(new URL('../scripts/build-character-prototype.mjs', import.meta.url), 'utf8');
+check('bootstrap prototipo read-only nel generatore', () => {
+  assert.ok(generator.includes("localStorage.getItem(storageKey); // prototipo read-only"));
+  assert.ok(generator.includes('var suppressAutosave = true'));
+  assert.ok(generator.includes('if (suppressAutosave) return false; // prototipo read-only'));
+  assert.ok(generator.includes('return false; // prototipo read-only: nessuna scrittura storage'));
+  assert.ok(generator.includes('// prototipo read-only: nessuna cancellazione storage'));
+});
+
+console.log(`Character system: ${passed}/${passed} PASS`);
