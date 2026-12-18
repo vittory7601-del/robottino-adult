@@ -201,6 +201,19 @@ body.micro-pose-side-hug #app canvas{transform:translateX(-20px) rotate(-3deg) s
 body.micro-pose-gentle-lift #app canvas{animation:microLift 3s ease-in-out infinite}
 body.micro-pose-sticky-together #app canvas,body.micro-pose-teamwork #app canvas{animation:microDesk 2.9s ease-in-out infinite}
 body.micro-pose-point-together #app canvas{transform:translateX(20px) rotate(3deg)}
+
+/* Lotto E: diagnostica/sistema. Simboli astratti a lato; nessuna diagnosi,
+   percentuale o mano umana, maschera/proporzioni invariate. */
+body.micro-pose-system-online #app canvas,body.micro-pose-connection-returned #app canvas,body.micro-pose-update-complete #app canvas,body.micro-pose-backup-ready #app canvas,body.micro-pose-system-ready #app canvas{transform:translateY(-10px) rotate(1.5deg) scale(1.014)}
+body.micro-pose-system-offline #app canvas,body.micro-pose-microphone-denied #app canvas,body.micro-pose-network-error #app canvas,body.micro-pose-voice-error #app canvas,body.micro-pose-access-denied #app canvas{transform:translateY(8px) rotate(1.5deg) scale(.99)}
+body.micro-pose-wifi-weak #app canvas,body.micro-pose-sensors-preview #app canvas,body.micro-pose-camera-ready #app canvas{animation:microDesk 3s ease-in-out infinite}
+body.micro-pose-update-progress #app canvas,body.micro-pose-system-check #app canvas,body.micro-pose-importing #app canvas,body.micro-pose-local-sync #app canvas,body.micro-pose-long-loading #app canvas{animation:microThink 3s ease-in-out infinite}
+body.micro-pose-restart-pose #app canvas{animation:microSway 2.6s ease-in-out infinite}
+body.micro-pose-maintenance-preview #app canvas,body.micro-pose-battery-preview #app canvas,body.micro-pose-energy-saving #app canvas,body.micro-pose-patient-wait #app canvas{animation:microBreathe 4s ease-in-out infinite}
+body.micro-pose-local-memory #app canvas,body.micro-pose-storage-space #app canvas,body.micro-pose-privacy-shield #app canvas,body.micro-pose-secure-key #app canvas{transform:translateY(4px) rotate(-1deg)}
+body.micro-pose-exporting #app canvas,body.micro-pose-app-install #app canvas,body.micro-pose-recovery-complete #app canvas{transform:translateX(14px) rotate(2deg)}
+body.micro-pose-retry #app canvas{animation:microDesk 2.4s ease-in-out infinite}
+body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translateY(-8px) rotate(3deg)}
 @media (prefers-reduced-motion:reduce){
   #app canvas,#microSymbol{transition:none!important;animation:none!important}
   body[class*="micro-pose-"] #app canvas{transform:none!important;filter:none!important}
@@ -361,8 +374,8 @@ body.micro-pose-point-together #app canvas{transform:translateX(20px) rotate(3de
     return true;
   }
 
-  var MICRO_POSES = ['none','listen','listen-continuous','think','think-deep','search','ready','confused','offline','happy','focused','surprised','curious','shy','sleepy','chest-pulse','chest-success','head-tilt','look-side','stretch','yawn','curl','sleep-sitting','sleep-lying','thumb-up','timer','timer-done','reminder','goal','update','error','idea','messages','music','calendar','reading','writing','pen','coffee-cup','laptop','keyboard','mouse','sticky-note','plant','lamp','coffee-break','desk-focus','show-object','work-together','tiny-steps','pointing','bending','three-quarter','look-back','sit-edge','head-hands','rolling','getting-up','high-five','caress','hug-affection','slow-nod','apology','wink','relaxed-eyes','sparkle-eyes','sleep-eyes','worried-eyes','determined-eyes','chest-loading','chest-gentle-alert','chest-warm-light','chest-waves','chest-heart','chest-pause','wake-up','good-morning','night-standby','recharge','eye-break','movement-break','focus-mode','deep-focus','water-reminder','posture-reminder','activity-start','activity-done','list-done','calendar-today','appointment-soon','calm-evening','goodnight','guided-breathing','meditation','gratitude','audio-waves','data-processing','chart-analysis','waiting-data','sync-preview','translation','summary','checklist-ready','answer-progress','prompt-received','gentle-debug','ai-connected','ai-thinking-symbol','voice-ready','microphone-off','voice-output','touch-head','touch-hand','touch-chest','slow-caress','high-five-high','handshake','side-hug','gentle-lift','sticky-together','point-together','teamwork','pass-object','receive-object','applause-together','encouragement','comfort'];
-  var MICRO_SYMBOLS = ['none','waves','waves-continuous','dots','idea','search','check','question','offline','sparkle','focus','surprise','curiosity','heart','sleep','chest','success','tilt','look','stretch','yawn','curl','thumb','timer','bell','goal','update','error','bulb','message','music','calendar','book','notebook','pen','coffee','laptop','keyboard','mouse','sticky','plant','lamp','coffee-break','desk','object','together','steps','point','bend','turn','look-back','edge','head-hands','roll','rise','high-five','caress','affection','nod','apology','wink','relaxed-eyes','sparkle-eyes','sleep-eyes','worried-eyes','determined-eyes','chest-loading','chest-gentle-alert','chest-warm-light','chest-waves','chest-heart','chest-pause','sunrise','morning','night-standby','battery','eye-break','movement-break','do-not-disturb','deep-focus','water','posture','activity-start','activity-done','list-done','calendar-today','appointment','calm-evening','goodnight','breathing','meditation','gratitude','audio-waves','data-processing','chart','waiting-data','sync','translation','summary','checklist','answer-progress','prompt','debug','ai-connected','ai-thinking','voice-ready','microphone-off','speaker','touch-head','touch-hand','touch-chest','slow-caress','high-five-high','handshake','side-hug','gentle-lift','sticky-together','point-together','teamwork','pass-object','receive-object','applause','encouragement','comfort'];
+  var MICRO_POSES = ['none','listen','listen-continuous','think','think-deep','search','ready','confused','offline','happy','focused','surprised','curious','shy','sleepy','chest-pulse','chest-success','head-tilt','look-side','stretch','yawn','curl','sleep-sitting','sleep-lying','thumb-up','timer','timer-done','reminder','goal','update','error','idea','messages','music','calendar','reading','writing','pen','coffee-cup','laptop','keyboard','mouse','sticky-note','plant','lamp','coffee-break','desk-focus','show-object','work-together','tiny-steps','pointing','bending','three-quarter','look-back','sit-edge','head-hands','rolling','getting-up','high-five','caress','hug-affection','slow-nod','apology','wink','relaxed-eyes','sparkle-eyes','sleep-eyes','worried-eyes','determined-eyes','chest-loading','chest-gentle-alert','chest-warm-light','chest-waves','chest-heart','chest-pause','wake-up','good-morning','night-standby','recharge','eye-break','movement-break','focus-mode','deep-focus','water-reminder','posture-reminder','activity-start','activity-done','list-done','calendar-today','appointment-soon','calm-evening','goodnight','guided-breathing','meditation','gratitude','audio-waves','data-processing','chart-analysis','waiting-data','sync-preview','translation','summary','checklist-ready','answer-progress','prompt-received','gentle-debug','ai-connected','ai-thinking-symbol','voice-ready','microphone-off','voice-output','touch-head','touch-hand','touch-chest','slow-caress','high-five-high','handshake','side-hug','gentle-lift','sticky-together','point-together','teamwork','pass-object','receive-object','applause-together','encouragement','comfort','system-online','system-offline','wifi-weak','connection-returned','update-progress','update-complete','restart-pose','maintenance-preview','system-check','sensors-preview','camera-ready','microphone-denied','battery-preview','energy-saving','local-memory','backup-ready','importing','exporting','storage-space','network-error','voice-error','retry','recovery-complete','airplane-preview','app-install','local-sync','privacy-shield','secure-key','access-denied','long-loading','patient-wait','system-ready'];
+  var MICRO_SYMBOLS = ['none','waves','waves-continuous','dots','idea','search','check','question','offline','sparkle','focus','surprise','curiosity','heart','sleep','chest','success','tilt','look','stretch','yawn','curl','thumb','timer','bell','goal','update','error','bulb','message','music','calendar','book','notebook','pen','coffee','laptop','keyboard','mouse','sticky','plant','lamp','coffee-break','desk','object','together','steps','point','bend','turn','look-back','edge','head-hands','roll','rise','high-five','caress','affection','nod','apology','wink','relaxed-eyes','sparkle-eyes','sleep-eyes','worried-eyes','determined-eyes','chest-loading','chest-gentle-alert','chest-warm-light','chest-waves','chest-heart','chest-pause','sunrise','morning','night-standby','battery','eye-break','movement-break','do-not-disturb','deep-focus','water','posture','activity-start','activity-done','list-done','calendar-today','appointment','calm-evening','goodnight','breathing','meditation','gratitude','audio-waves','data-processing','chart','waiting-data','sync','translation','summary','checklist','answer-progress','prompt','debug','ai-connected','ai-thinking','voice-ready','microphone-off','speaker','touch-head','touch-hand','touch-chest','slow-caress','high-five-high','handshake','side-hug','gentle-lift','sticky-together','point-together','teamwork','pass-object','receive-object','applause','encouragement','comfort','system-online','system-offline','wifi-weak','connection-returned','update-progress','update-complete','restart-pose','maintenance-preview','system-check','sensors-preview','camera-ready','microphone-denied','battery-preview','energy-saving','local-memory','backup-ready','importing','exporting','storage-space','network-error','voice-error','retry','recovery-complete','airplane-preview','app-install','local-sync','privacy-shield','secure-key','access-denied','long-loading','patient-wait','system-ready'];
   var MICRO_CHEST = ['normal','pulse','success','dim','warm','alert','loading','gentle-alert','warm-light','waves','heart','pause'];
   var MICRO_GLYPHS = {
     waves:')))', 'waves-continuous':'((()))', dots:'...', idea:'!', search:'Q',
@@ -388,7 +401,15 @@ body.micro-pose-point-together #app canvas{transform:translateX(20px) rotate(3de
     'high-five-high':'✦', handshake:'◎◎', 'side-hug':'♥', 'gentle-lift':'↑',
     'sticky-together':'▣', 'point-together':'→', teamwork:'♥',
     'pass-object':'→', 'receive-object':'←', applause:'✦',
-    encouragement:'↗', comfort:'♥'
+    encouragement:'↗', comfort:'♥',
+    'system-online':'✓','system-offline':'—','wifi-weak':'≈','connection-returned':'✓',
+    'update-progress':'↻','update-complete':'✓','restart-pose':'↻','maintenance-preview':'⚙',
+    'system-check':'◎','sensors-preview':'◎','camera-ready':'▣','microphone-denied':'—',
+    'battery-preview':'▭','energy-saving':'♧','local-memory':'▤','backup-ready':'✓',
+    importing:'↓',exporting:'↑','storage-space':'▦','network-error':'!',
+    'voice-error':'!','retry':'↻','recovery-complete':'✓','airplane-preview':'✈',
+    'app-install':'↓','local-sync':'↻','privacy-shield':'♡','secure-key':'⚿',
+    'access-denied':'—','long-loading':'◷','patient-wait':'◷','system-ready':'✓'
   };
 
     var MICRO_SVG = {
@@ -461,6 +482,39 @@ body.micro-pose-point-together #app canvas{transform:translateX(20px) rotate(3de
       applause:'<path d="m12 4 1.5 4L17 9.5l-3.5 1.5L12 15l-1.5-4L7 9.5 10.5 8 12 4zM4 18c2-1 4-1 6 0M14 18c2-1 4-1 6 0M5 21h14"/>',
       encouragement:'<path d="M4 19l6-6 4 3 6-8M15 8h5v5M5 21h14"/>',
       comfort:'<path d="M12 20s-7-4.3-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.7-9 9-9 9zM5 21c2.5-1.2 4.5.8 7 0s4.5 1.2 7 0"/>',
+
+      'system-online':'<path d="M5 12a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1.4"/><path d="m16 4 2 2 4-4"/>',
+      'system-offline':'<path d="M5 12a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1.4"/><path d="M4 4l16 16"/>',
+      'wifi-weak':'<path d="M5 12a10 10 0 0 1 6-3.7M15.5 9.2A10 10 0 0 1 19 12M8 15.5a5.5 5.5 0 0 1 4-1.7"/><circle cx="12" cy="19" r="1.4"/><path d="M18 17h.01M21 17h.01"/>',
+      'connection-returned':'<path d="M5 12a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1.4"/><path d="M19 3v5h-5"/>',
+      'update-progress':'<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5M12 8v5l3 2"/>',
+      'update-complete':'<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/><path d="m8.5 12.5 2.3 2.3 4.7-5"/>',
+      'restart-pose':'<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/><circle cx="12" cy="12" r="2"/>',
+      'maintenance-preview':'<path d="M14.5 6.5a4 4 0 0 1 5-4l-2.7 2.7 1.2 2.3 2.7-.7a4 4 0 0 1-5.2 4.7L7 19.7a2 2 0 0 1-2.8-2.8l8.5-8.5a4 4 0 0 1 1.8-1.9z"/>',
+      'system-check':'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5l1.8 1.8 3.4-3.8"/>',
+      'sensors-preview':'<circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.8 4.8a10.2 10.2 0 0 0 0 14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4"/>',
+      'camera-ready':'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l1.5-3h5L16 7"/><circle cx="12" cy="13.5" r="3.5"/><path d="M18.5 10h.01"/>',
+      'microphone-denied':'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/>',
+      'battery-preview':'<rect x="3" y="8" width="16" height="9" rx="2"/><path d="M21 11v3M6.5 11v3M10 11v3"/><path d="M15 10.5h3M16.5 9.5v4" opacity=".45"/>',
+      'energy-saving':'<path d="M5 19C5 10 11 4 20 4c0 9-5 15-14 15M5 19c3-6 7-9 11-11M5 21v-2"/>',
+      'local-memory':'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+      'backup-ready':'<path d="M4 8h16v11H4zM4 8l2-4h12l2 4M9 13h6"/><path d="m10 16 1.5 1.5L15 14"/>',
+      importing:'<path d="M12 3v12M7 10l5 5 5-5M4 19h16M6 21h12"/>',
+      exporting:'<path d="M12 15V3M7 8l5-5 5 5M4 19h16M6 21h12"/>',
+      'storage-space':'<rect x="4" y="5" width="16" height="6" rx="1.5"/><rect x="4" y="13" width="16" height="6" rx="1.5"/><path d="M8 8h4M8 16h7"/>',
+      'network-error':'<path d="M5 12a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1.4"/><path d="M12 3v5M12 10.5h.01"/>',
+      'voice-error':'<path d="M5 10v4h4l5 5V5l-5 5H5zM18 9l4 6M22 9l-4 6"/>',
+      retry:'<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/><path d="M9 12h6M13 9l3 3-3 3"/>',
+      'recovery-complete':'<path d="M12 21s-7-4.3-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.7-9 9-9 9z"/><path d="m8.5 12 2.3 2.3 4.7-5"/>',
+      'airplane-preview':'<path d="M3 12 21 4l-5 17-4.5-6L6 18l1.5-4L3 12zM11.5 15 21 4"/>',
+      'app-install':'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18h3"/>',
+      'local-sync':'<rect x="3" y="6" width="7" height="12" rx="1.5"/><rect x="14" y="6" width="7" height="12" rx="1.5"/><path d="M10 10h4M12.5 7.5 14 10l-1.5 2.5M14 15h-4M11.5 12.5 10 15l1.5 2.5"/>',
+      'privacy-shield':'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="m9 12 2 2 4-4"/>',
+      'secure-key':'<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16 7l3 3M13.5 9.5l2 2"/>',
+      'access-denied':'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',
+      'long-loading':'<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9M9.5 17.5h5"/>',
+      'patient-wait':'<circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M9 3h6M12 3v3M5 21c2-1 4.5 1 7 0s5 1 7 0"/>',
+      'system-ready':'<circle cx="12" cy="12" r="8"/><path d="m8.5 12.5 2.3 2.3 4.7-5M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     };
     var MICRO_OBJECTS = Object.keys(MICRO_SVG);
   function clearMicro() {
