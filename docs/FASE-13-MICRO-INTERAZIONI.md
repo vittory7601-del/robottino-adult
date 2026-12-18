@@ -1,7 +1,7 @@
-# Fase 13 — Micro-interazioni lotti A+B+C (94 stati)
+# Fase 13 — Micro-interazioni lotti A+B+C+D (126 stati)
 
 Data: 18 dicembre 2026  
-Versione locale: 0.15.0  
+Versione locale: 0.16.0  
 Stato: lavoro locale sulla copia Fase 11/12A. Nessuna pubblicazione GitHub,
 nessun merge, `main` non toccato. Telefono reale **NON TESTATO**.
 
@@ -77,7 +77,7 @@ e stato `IMPLEMENTATO`.
 
 ## Interfaccia e comandi
 
-- **Movimenti → Micro-interazioni**: catalogo con 94 pulsanti raggruppati,
+- **Movimenti → Micro-interazioni**: catalogo con 126 pulsanti raggruppati,
   ricerca leggera e anteprima immediata. Il pannello è discreto, scorrevole
   internamente e a scomparsa come gli altri.
 - Chat: esempi rapidi aggiornati con “Inclina la testa”, “Pensa
@@ -148,7 +148,7 @@ telefono.
 
 ## TESTATO
 
-- `npm test`: tono 12/12, controllo vocale 16/16, micro-interazioni 21/21, IA locale/indicatore 7/7.
+- `npm test`: tono 12/12, controllo vocale 16/16, micro-interazioni 25/25, IA locale/indicatore 7/7.
 - `npm run typecheck`: PASS.
 - `npm run build`: PASS; service worker e precache riportati nel report.
 - Headless mobile/desktop con mock voce/sintesi: vedi
@@ -159,8 +159,8 @@ telefono.
 
 - Telefono Samsung Galaxy A15 reale: **NON TESTATO** — fluidità, pose,
   simbolo, microfono/eco, silenzio lungo, batteria/calore e tastiera.
-- Lotti successivi atlante D–F: tocco/cooperazione avanzata, diagnostica
-  completa con dati reali e archivio consultabile esteso.
+- Lotti successivi atlante E–F: diagnostica completa con dati reali e
+  archivio consultabile esteso.
 - Fasi 12B–12E del controllo vocale totale restano separate.
 - Gemini/OpenAI e cloud privato Mac M4 non sono parte di questo incremento.
 - Nessuna pubblicazione GitHub e nessun merge in questo incremento.
@@ -289,14 +289,77 @@ calendario oggi”, “Mostra sera calma”, “Posa respirazione guidata”, �
 meditazione”, “Mostra gratitudine”. Ambiguità sicure per “Pausa”,
 “Concentrazione”, “Occhi” e “Petto”.
 
-### Lotti restanti D–F
+Telefono Galaxy A15 reale: **NON TESTATO** per pose, simboli, fluidità,
+leggibilità, comandi vocali e circostanze reali del lotto C.
 
-- **D — Tocco e cooperazione avanzata:** tocco mano/testa/petto solo se
-  sicuro, disattivabile e senza conflitti con dock/pannelli/voce.
+## Lotto D — Interazione IA/voce e tocco/cooperazione (32 nuovi, totale 126)
+
+Il lotto D usa gli atlanti 101–250 e 701–850 senza duplicare gli stati già
+presenti: onde audio sono legate alla trascrizione intermedia reale, cinque
+alto/carezza lenta/post-it insieme/indica insieme/lavoro di squadra sono
+varianti distinte da cinque/carezza/post-it/indica/lavoro insieme dei lotti
+precedenti. Simboli SVG astratti stanno a lato; nessuna mano umana realistica
+sopra faccia o corpo, maschera Classica e proporzioni invariate.
+
+### Interazione IA e voce — 16
+
+Onde audio ascolto, Elaborazione dati, Analisi grafico, Attesa dati,
+Sincronizzazione anteprima, Traduzione, Riassunto, Checklist pronta,
+Risposta in corso, Prompt ricevuto, Debug dolce anteprima, Connessione IA
+riuscita, IA pensa con simbolo, Voce pronta, Microfono spento posa,
+Altoparlante e voce.
+
+Circostanze reali collegate:
+
+- trascrizione intermedia reale → onde audio;
+- controllo esplicito IA locale → attesa dati, poi connessione IA riuscita
+  solo dopo `/health` ok, oppure stato offline onesto se fallisce;
+- domanda davvero inviata al modello locale → prompt ricevuto, poi
+  elaborazione dati e IA pensa con simbolo se l’attesa si allunga;
+- richiesta reale al modello locale con “traduci”, “riassumi” o “grafico” →
+  stato traduzione/riassunto/analisi grafico durante la richiesta;
+- risposta del modello locale arrivata → risposta in corso; altoparlante e
+  voce solo mentre parla davvero e senza sostituire una posa scelta;
+- voce accesa da Betty → voce pronta; stop esplicito ascolto → microfono
+  spento posa;
+- routine/checklist chiesta esplicitamente → checklist pronta.
+- sincronizzazione e debug sono **solo anteprime esplicite**: non sincronizzano
+  dati, non eseguono diagnosi e non inventano errori o attività.
+
+### Tocco e cooperazione — 16
+
+Tocco testa anteprima, Tocco mano anteprima, Tocco petto anteprima, Carezza
+lenta, Cinque alto, Stretta di mano simbolica, Abbraccio laterale,
+Sollevamento delicato posa, Post-it insieme, Indica insieme, Lavoro di
+squadra, Passa oggetto, Riceve oggetto, Applauso insieme, Incoraggiamento,
+Conforto.
+
+Interazione tap valutata e **non aggiunta sul corpo**: la posizione reale di
+testa/mano/petto cambia con scena, pannelli, Studio moderno e voce; zone
+trasparenti sopra l’iframe rischierebbero conflitti con dock, pannelli,
+personalizzazione, chiusura toccando fuori e Ferma voce. Gli stati si provano
+con pulsanti del catalogo (anteprima a pannello chiuso) o comandi voce/testo.
+Nessuna mano umana realistica: anelli, cuori, stelle, frecce e simboli
+astratti a lato.
+
+Comandi esempi: “Mostra onde audio”, “Mostra elaborazione dati”, “Anteprima
+sincronizzazione”, “Mostra traduzione”, “Mostra checklist pronta”, “Mostra
+connessione IA riuscita”, “Mostra microfono spento”, “Tocco testa”, “Carezza
+lenta”, “Cinque alto”, “Stretta di mano simbolica”, “Abbraccio laterale”,
+“Post-it insieme”, “Lavoro di squadra”, “Passa oggetto”, “Applauso insieme”,
+“Mostra conforto”. Ambiguità sicure per “Tocco”, “Cinque”, “Carezza”,
+“Sincronizzazione”, “Debug”, “Voce”, “Microfono” e “Insieme”. Sequenze fino
+a 3 azioni, negazioni e annulla restano quelli Fase 12A. Indicatore IA
+locale, finestre a scomparsa, Robottino intero/primo piano e
+`prefers-reduced-motion` sono conservati.
+
+### Lotti restanti E–F
+
 - **E — Diagnostica:** batteria/sensori/connessione solo se il browser
   fornisce dati reali e autorizzati; mai valori inventati.
 - **F — Archivio completo:** catalogo esteso per famiglie atlante, ricerca,
   anteprima, comando vocale e stato di implementazione.
 
 Telefono Galaxy A15 reale: **NON TESTATO** per pose, simboli, fluidità,
-leggibilità, comandi vocali e circostanze reali del lotto C.
+leggibilità, comandi vocali, microfono/eco, IA locale/Termux e circostanze
+reali del lotto D.
