@@ -14,10 +14,15 @@ export type Motion =
   | 'bow' | 'sitting' | 'bravo' | 'hug';
 export type Expression = 'felice' | 'calmo' | 'sorpreso' | 'triste' | 'ascolta' | 'parla';
 
+export type PersonalizationSection =
+  | 'nome' | 'colori' | 'maschera' | 'aspetto' | 'accessori'
+  | 'personalita' | 'sfondo' | 'fumetto' | 'salva';
 export type AssistantCommand =
   | { type: 'background' | 'preset' | 'room-light' | 'room-variant' | 'scene-size' | 'emotion' | 'comic'; value: string }
   | { type: 'room' | 'original-background' }
-  | { type: 'comic-text'; robot: string; user: string };
+  | { type: 'comic-text'; robot: string; user: string }
+  | { type: 'personalization-patch'; patch: Record<string, string | number | boolean> }
+  | { type: 'personalization-section'; section: PersonalizationSection };
 
 export interface AvatarHandle {
   sendMotion: (motion: Motion) => void;
@@ -96,6 +101,138 @@ body.app-speaking[data-comic-position="sinistra"] #emotionSymbols{transform-orig
     el.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
   }
+
+  var SECTIONS = ['nome','colori','maschera','aspetto','accessori','personalita','sfondo','fumetto','salva'];
+  function fire(el, type) { el.dispatchEvent(new Event(type, { bubbles: true })); }
+  function setColorInput(id, value) {
+    var el = document.getElementById(id);
+    if (!el || !/^#[0-9a-f]{6}$/i.test(String(value))) return false;
+    el.value = String(value).toLowerCase();
+    fire(el, 'input'); fire(el, 'change');
+    return true;
+  }
+  function setCheckbox(id, value) {
+    var el = document.getElementById(id);
+    if (!el || typeof value !== 'boolean') return false;
+    if (el.checked !== value) { el.checked = value; fire(el, 'change'); fire(el, 'click'); }
+    return true;
+  }
+  function applyPatch(patch) {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return true;
+    var ok = true;
+    var colorInputs = {
+      bodyColor: 'colorPicker', maskColor: 'maskColorPicker',
+      borderColor: 'borderColorPicker', eyeColor: 'eyeColorPicker',
+      bowColor: 'accBowColor', capColor: 'accCapColor',
+      glassesColor: 'accGlassesColor', starColor: 'accStarColor',
+      heartColor: 'accHeartColor', headphonesColor: 'accHeadphonesColor',
+      scarfColor: 'accScarfColor', hairColor: 'hairColorPicker'
+    };
+    var checkboxes = {
+      bow: 'accBow', cap: 'accCap', glasses: 'accGlasses', star: 'accStar',
+      heart: 'accHeart', headphones: 'accHeadphones', scarf: 'accScarf',
+      comicEnabled: 'comicEnabled', comicUserEnabled: 'comicUserEnabled'
+    };
+    var ranges = {
+      headScale: [0.85, 1.15], bodyScale: [0.85, 1.15], armLength: [0.8, 1.25],
+      legLength: [0.8, 1.25], legWidth: [0.8, 1.2], footSize: [0.8, 1.25]
+    };
+    // Tipo maschera prima di iride/capelli: i pulsanti Dolce non devono
+    // ribaltare una scelta Classica/Con viso dello stesso patch.
+    if (patch.maskType !== undefined) {
+      if (['classica','viso','dolce'].indexOf(patch.maskType) < 0) ok = false;
+      else {
+        var radio = document.querySelector('input[name="maskType"][value="' + patch.maskType + '"]');
+        if (!radio) ok = false;
+        else if (!radio.checked) radio.click();
+      }
+    }
+    Object.keys(patch).forEach(function(key) {
+      var value = patch[key];
+      if (key === 'maskType' || key === 'maskFace') return;
+      if (colorInputs[key]) { if (!setColorInput(colorInputs[key], value)) ok = false; return; }
+      if (checkboxes[key]) { if (!setCheckbox(checkboxes[key], value)) ok = false; return; }
+      if (ranges[key]) {
+        var range = document.getElementById(key);
+        if (!range || typeof value !== 'number' || value < ranges[key][0] || value > ranges[key][1]) ok = false;
+        else { range.value = String(value); fire(range, 'input'); fire(range, 'change'); }
+        return;
+      }
+      if (key === 'irisColor') {
+        var iris = document.querySelector('#irisBtns button[data-iris="' + String(value).toLowerCase() + '"]');
+        if (iris) iris.click();
+        else if (!setColorInput('eyeColorPicker', value)) ok = false;
+        return;
+      }
+      if (key === 'mouthType') {
+        if (['cuoricino','sorrisetto','gattino'].indexOf(value) < 0 ||
+            !clickSelector('#mouthBtns button[data-mouth="' + value + '"]')) ok = false;
+        return;
+      }
+      if (key === 'expression') {
+        if (EXPRESSIONS.indexOf(value) < 0 ||
+            !clickSelector('[data-expression="' + value + '"]')) ok = false;
+        return;
+      }
+      if (key === 'roundEyes') {
+        var eyeBtn = null;
+        document.querySelectorAll('#btns button').forEach(function(btn) {
+          if (/^Occhi (tondi|felici)$/.test(btn.textContent.trim())) eyeBtn = btn;
+        });
+        if (!eyeBtn || typeof value !== 'boolean') ok = false;
+        else {
+          var currentRound = eyeBtn.textContent.trim() === 'Occhi felici';
+          if (currentRound !== value) eyeBtn.click();
+        }
+        return;
+      }
+      if (key === 'backgroundGallery') {
+        if (BACKGROUNDS.indexOf(value) < 0 ||
+            !clickSelector('[data-background-gallery="' + value + '"]')) ok = false;
+        return;
+      }
+      if (key === 'backgroundPreset' && patch.backgroundMode === 'preset') {
+        if (PRESETS.indexOf(value) < 0 ||
+            !clickSelector('[data-background="' + value + '"]')) ok = false;
+        return;
+      }
+      if (key === 'sceneSize') {
+        if (['automatica','grande','media','piccola'].indexOf(value) < 0 ||
+            !clickSelector('[data-scene-size="' + value + '"]')) ok = false;
+        return;
+      }
+      if (key === 'roomLight') {
+        if (['giorno','notte'].indexOf(value) < 0 ||
+            !clickSelector('[data-room-light="' + value + '"]')) ok = false;
+        return;
+      }
+      if (key === 'roomVariant') {
+        if (['azzurra','rosa'].indexOf(value) < 0 ||
+            !clickSelector('[data-room-variant="' + value + '"]')) ok = false;
+        return;
+      }
+      if (key === 'emotionSymbol') {
+        if (EMOTIONS.indexOf(value) < 0 ||
+            !clickSelector('[data-emotion-symbol="' + value + '"]')) ok = false;
+        return;
+      }
+      if (key === 'backgroundMode') {
+        if (value === 'stanza' && !clickSelector('#roomChoice')) ok = false;
+        return;
+      }
+      if (key === 'backgroundFit') return; // cover default for gallery/preset
+      ok = false; // chiave non in allowlist: mai selettori arbitrari
+    });
+    return ok;
+  }
+  function openSection(section) {
+    if (SECTIONS.indexOf(section) < 0) return true;
+    var panel = document.getElementById('panel-' + section);
+    var tab = document.querySelector('#tabs button[data-panel="panel-' + section + '"]');
+    if (!panel || !tab) return false;
+    if (!panel.classList.contains('open')) tab.click();
+    return true;
+  }
   function runCommand(command) {
     if (command.kind === 'motion') {
       // Direct allowlisted setter in Personalizzazione: hidden quick-motion
@@ -117,6 +254,8 @@ body.app-speaking[data-comic-position="sinistra"] #emotionSymbols{transform-orig
       var b = setComicText('userComicText', command.user);
       return a && b;
     }
+    if (command.kind === 'personalization-patch') return applyPatch(command.patch);
+    if (command.kind === 'personalization-section') return openSection(command.section);
     return true;
   }
   function tryPending() {
@@ -167,6 +306,12 @@ body.app-speaking[data-comic-position="sinistra"] #emotionSymbols{transform-orig
       return;
     } else if (data.type === 'comic-text') {
       queue({ kind: 'comic-text', robot: data.robot, user: data.user });
+      return;
+    } else if (data.type === 'personalization-patch') {
+      queue({ kind: 'personalization-patch', patch: data.patch });
+      return;
+    } else if (data.type === 'personalization-section') {
+      queue({ kind: 'personalization-section', section: data.section });
       return;
     }
     if (data.type === 'panel') {
@@ -271,11 +416,13 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
   const [srcDocView, setSrcDocView] = useState<AvatarView | null>(null);
   const [loadedView, setLoadedView] = useState<AvatarView | null>(null);
   const pendingRef = useRef<Record<string, unknown>[]>([]);
+  const loadedViewRef = useRef<AvatarView | null>(null);
   const readyRef = useRef(false);
   readyRef.current = Boolean(srcDoc && srcDocView === view && loadedView === view);
 
   useEffect(() => {
     let cancelled = false;
+    loadedViewRef.current = null;
     setLoadedView(null);
     loadSheet(view).then((html) => {
       if (!cancelled) {
@@ -290,7 +437,9 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
 
   const postCommand = (command: Record<string, unknown>) => {
     const message = { source: 'robottino-app', ...command };
-    if (!readyRef.current) {
+    const needsPersonalization =
+      command.type === 'personalization-patch' || command.type === 'personalization-section';
+    if (!readyRef.current || (needsPersonalization && loadedViewRef.current !== 'personalizzazione')) {
       // Chat/voice can switch Animazioni -> Personalizzazione and issue a
       // motion/background/comic command before the new sheet has loaded.
       // Queue in the parent instead of posting to the previous iframe,
@@ -357,6 +506,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       srcDoc={srcDoc}
       onLoad={() => {
         if (srcDoc && srcDocView === view) {
+          loadedViewRef.current = view;
           setLoadedView(view);
           readyRef.current = true;
           sendUi();
