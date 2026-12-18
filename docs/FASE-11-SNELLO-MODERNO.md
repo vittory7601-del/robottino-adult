@@ -3,7 +3,9 @@
 Stato: branch separato `fase-11-snello-moderno` derivato da Fase 10
 (`fase-10-ia-locale`, testa `93cc8fd`), PR #11 aperta e **nessun merge**;
 `main` (`c26737e`) intoccato. Versione pacchetto `0.11.2` con ascolto
-continuo facoltativo e tono circostanziale in preparazione locale.
+continuo facoltativo e tono circostanziale. La Fase 12A locale successiva
+(versione `0.12.0`, controllo vocale) è documentata in
+`docs/FASE-12A-CONTROLLO-VOCALE.md` e non è stata pubblicata in quell'incremento.
 
 ## Interfaccia
 
