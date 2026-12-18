@@ -2,8 +2,8 @@
 
 Stato: branch separato `fase-11-snello-moderno` derivato da Fase 10
 (`fase-10-ia-locale`, testa `93cc8fd`), PR #11 aperta e **nessun merge**;
-`main` (`c26737e`) intoccato. Versione pacchetto `0.11.1` con ascolto
-continuo facoltativo in preparazione locale.
+`main` (`c26737e`) intoccato. Versione pacchetto `0.11.2` con ascolto
+continuo facoltativo e tono circostanziale in preparazione locale.
 
 ## Interfaccia
 
@@ -118,3 +118,55 @@ mostra lo sfondo galleria.
 - Test mock/headless verificano logica e UI; permesso, eco, silenzio lungo,
   batteria/calore e fluidità sul Samsung Galaxy A15 reale sono **NON
   TESTATI**.
+
+
+## Tono di voce circostanziale (0.11.2)
+
+Piano/file:
+
+- `app/src/assistant/tone.ts` — modulo puro, senza React/DOM/storage/rete/log.
+- `app/src/assistant/tone-phrases.ts` — 2–3 varianti italiane brevi per tono/tipo.
+- `app/src/assistant/speech.ts` — preferenza `adaptiveTone` e parametri utterance.
+- `app/src/App.tsx` — classificazione dai flussi reali e integrazione testo/fumetto/voce.
+- `app/src/assistant/AssistantPanel.tsx` — interruttore in Chat → Voce.
+- `app/src/assistant/backup.ts` — compatibilità backup vecchi senza la preferenza.
+- `tests/tone.test.mjs` — test rieseguibili con `npm test`, nessuna nuova dipendenza.
+
+IMPLEMENTATO:
+
+- Toni `neutro`, `allegro`, `calmo`, `incoraggiante`, `serio`, con priorità:
+  conferma irreversibile e promemoria/timer scaduto = serio; errore/comando
+  non riconosciuto = incoraggiante; respirazione/benessere = calmo; attività
+  completata = allegro; saluti/conversazione = allegro 06:00–17:59 e calmo
+  18:00–05:59; altro = neutro.
+- Parametri velocità/pitch/volume esatti del brief, combinati con velocità e
+  pitch scelti da Betty e clampati ai limiti esistenti. Se utterance/voce non
+  supporta una proprietà, fallback senza errore e testo comunque parlato.
+- Interruttore **Adatta il tono alle circostanze**, attivo di default. Se
+  disattivato: sempre neutro e testo non trasformato.
+- Testo/fumetto e sintesi coerenti; liste, note, citazioni, dati utente e
+  risposte IA lunghe non ricevono prefissi inappropriati.
+- Integrazione con ascolto continuo e pausa anti-eco esistenti, senza rimuoverli.
+
+Privacy: il tono usa solo ora, tipo di risposta ed esito oggettivi. Non usa
+stato d'animo, fotocamera o microfono per scegliere il tono, non invia dati
+online e non salva il tono calcolato in memoria, backup o log. Nel backup può
+essere inclusa solo la preferenza on/off, come le altre impostazioni voce.
+Non è un'emozione reale: è variazione di parole e parametri.
+
+TESTATO localmente: `npm test` 12/12, typecheck/build e headless
+mobile/desktop 28/28 con mock sintesi/riconoscimento; risultati ed evidenze
+nel report di verifica dell'incremento. DA SVILUPPARE / NON TESTATO: suono reale delle voci italiane,
+permesso/eco/silenzio lungo/batteria e fluidità sul Samsung Galaxy A15.
+
+### Checklist telefono tono circostanziale
+
+| Caso | Frase di prova | Risultato udito | Nota su come suona |
+|---|---|---|---|
+| Saluto di giorno | Alle 10:00, Voce accesa, scrivere/dire “Ciao” | NON TESTATO |  |
+| Saluto di sera | Alle 20:00, Voce accesa, scrivere/dire “Ciao” | NON TESTATO |  |
+| Promemoria scaduto | Creare “Timer 10 secondi” e aspettare l'avviso | NON TESTATO |  |
+| Errore di comando | Dire/scrivere una frase non riconosciuta | NON TESTATO |  |
+| Conferma cancellazione | Creare un elemento di prova e chiedere di cancellarlo; non confermare se non si vuole eliminare | NON TESTATO |  |
+| Respirazione | “Respira con me”, poi avviare la respirazione guidata | NON TESTATO |  |
+| Impostazione disattivata | Chat → Voce → spegnere “Adatta il tono alle circostanze”, poi “Ciao” | NON TESTATO |  |
