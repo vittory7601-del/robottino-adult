@@ -1,9 +1,9 @@
 # Fase 11 — Interfaccia snella, veloce, moderna e matura
 
-Stato: copia locale di lavoro derivata da Fase 10
-(`fase-10-ia-locale`, testa pubblicata `93cc8fd`). **Non pubblicata su
-GitHub, nessun merge, `main` (`c26737e`) intoccato.** Versione pacchetto
-`0.11.0`.
+Stato: branch separato `fase-11-snello-moderno` derivato da Fase 10
+(`fase-10-ia-locale`, testa `93cc8fd`), PR #11 aperta e **nessun merge**;
+`main` (`c26737e`) intoccato. Versione pacchetto `0.11.1` con ascolto
+continuo facoltativo in preparazione locale.
 
 ## Interfaccia
 
@@ -87,3 +87,34 @@ mostra lo sfondo galleria.
   Samsung Galaxy A15 reale: **NON TESTATI** in questo incremento.
 - Nessuna chiave Gemini/OpenAI in questa fase. IA locale Fase 10, comandi
   locali prioritari, privacy e routine fuori dal saluto invariati.
+
+
+## Ascolto continuo facoltativo (0.11.1)
+
+- In Chat/Voce, interruttore **Ascolto continuo** spento di default. La
+  preferenza può essere ricordata, ma il microfono non parte mai da solo
+  all'apertura o al reload: serve sempre il tocco esplicito di Betty e il
+  permesso del browser.
+- Quando attivo restano visibili indicatore discreto e **Ferma ascolto**,
+  anche con pannelli e dock ritirati. Chiudere/auto-chiudere le finestre non
+  lo spegne. Durante la voce resta **Ferma voce**.
+- Ogni frase finale chiara viene inviata una sola volta; interim solo
+  mostrato. Frasi incerte, brevissime o rumore non vengono inviate.
+- Pausa automatica mentre Robottino pensa, chiama l'IA locale o parla, per
+  evitare eco/auto-ascolto; ripresa automatica dopo risposta, stop voce o
+  errore recuperabile. Pausa anche con pagina nascosta, fotocamera attiva e
+  conferme importanti in corso.
+- Se Chrome Android chiude la sessione per silenzio/timeout, riavvio con
+  backoff e limite anti-loop. Permesso negato o servizio non disponibile:
+  stop con spiegazione in italiano. `no-speech`/`aborted`/network transitori:
+  ripresa controllata senza messaggi ripetuti.
+- Comandi “ferma ascolto”, “smetti di ascoltare” e “ascolto continuo off”
+  fermano senza risposta parlata inutile; “zitto” ferma la voce. **Parla**
+  una-frase resta disponibile quando il continuo è spento.
+- Privacy/batteria: microfono acceso finché Betty non lo ferma; il
+  riconoscimento del browser può usare internet, può consumare batteria e
+  sentire voci/TV vicine. L'app non salva l'audio e non cambia le regole di
+  memoria esistenti.
+- Test mock/headless verificano logica e UI; permesso, eco, silenzio lungo,
+  batteria/calore e fluidità sul Samsung Galaxy A15 reale sono **NON
+  TESTATI**.
