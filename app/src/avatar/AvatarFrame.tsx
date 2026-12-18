@@ -27,7 +27,7 @@ export interface AvatarHandle {
 
 const MOTIONS: Motion[] = ['idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no', 'bow', 'sitting', 'bravo', 'hug'];
 const EXPRESSIONS: Expression[] = ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'];
-const BACKGROUNDS = ['salotto-moderno','studio-domestico','camera-letto','giardino-parco','spiaggia-tropicale','montagna-natura','paesaggio-invernale','ambiente-spaziale','aula-scolastica','castello-fantasy','caffetteria','biblioteca-elegante'];
+const BACKGROUNDS = ['studio-moderno','salotto-moderno','studio-domestico','camera-letto','giardino-parco','spiaggia-tropicale','montagna-natura','paesaggio-invernale','ambiente-spaziale','aula-scolastica','castello-fantasy','caffetteria','biblioteca-elegante'];
 const PRESETS = ['azzurro','rosa','notte','verde','tramonto'];
 const EMOTIONS = ['nessuno','felicita','curiosita','sorpresa','pensiero','affetto','sonno','ascolto','comprensione','tristezza'];
 
@@ -62,6 +62,11 @@ body.app-chat-open #app{bottom:0!important;transform:translateY(-23dvh)}
    fumetto utente nascosto, simboli piccoli nell'angolo. */
 body.app-speaking #tabs,body.app-speaking section.panel,body.app-speaking #btns,body.app-speaking #saveToast{display:none!important}
 body.app-speaking #userBubble{display:none!important}
+.studio-preset{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid rgba(148,197,255,.35);border-radius:16px;background:rgba(10,20,38,.72);color:#eef2f7}
+.studio-preset strong{font-size:15px}.studio-preset p{margin:0;font-size:12.5px;line-height:1.4;opacity:.86}
+.studio-preset .row{display:flex;gap:8px;flex-wrap:wrap}
+.studio-preset button{min-height:44px;border-radius:12px;border:1px solid rgba(226,235,245,.25);background:rgba(255,255,255,.08);color:#fff;padding:9px 14px;font:inherit}
+.studio-preset button.primary{background:#7cc4ff;color:#0a1626;font-weight:700;border-color:transparent}
 body.app-speaking.comic-on #app{top:128px!important}
 body.app-speaking #robotBubble{top:calc(10px + env(safe-area-inset-top))!important;max-width:min(62%,300px)!important;max-height:116px;overflow:hidden;font-size:14px!important;padding:9px 12px!important}
 body.app-speaking #emotionSymbols{top:calc(10px + env(safe-area-inset-top))!important;transform:scale(.72);transform-origin:top left}
@@ -194,6 +199,36 @@ body.app-speaking[data-comic-position="sinistra"] #emotionSymbols{transform-orig
     }
     if (selector) queue({ kind: 'click', selector: selector });
   });
+  // Fase 11 preset: evident in Personalizza > Sfondo, applied by the app
+  // with an exact snapshot so Betty's previous choices can be restored.
+  var gallery = document.getElementById('backgroundGalleryChoices');
+  if (gallery && !document.querySelector('.studio-preset')) {
+    var box = document.createElement('div');
+    box.className = 'studio-preset';
+    box.innerHTML = '<strong>Studio moderno</strong>'
+      + '<p>Combinazione matura: loft al crepuscolo, Robottino più piccolo sul tappeto, maschera blu notte e nessun accessorio. Le tue scelte precedenti vengono conservate.</p>'
+      + '<div class="row"><button type="button" class="primary" data-studio-preset>Prova Studio moderno</button>'
+      + '<button type="button" data-studio-restore>Ripristina precedente</button></div>';
+    gallery.parentNode.insertBefore(box, gallery);
+    box.querySelector('[data-studio-preset]').addEventListener('click', function () {
+      window.parent.postMessage({ source: 'robottino-avatar', type: 'preset-studio' }, '*');
+    });
+    box.querySelector('[data-studio-restore]').addEventListener('click', function () {
+      window.parent.postMessage({ source: 'robottino-avatar', type: 'preset-restore' }, '*');
+    });
+  }
+  document.addEventListener('pointerdown', function (event) {
+    var interactive = event.target.closest
+      ? event.target.closest('#tabs,section.panel,#btns,button,input,select,textarea,a,summary,label')
+      : null;
+    window.parent.postMessage(
+      { source: 'robottino-avatar', type: interactive ? 'activity' : 'outside' },
+      '*'
+    );
+  });
+  document.addEventListener('keydown', function () {
+    window.parent.postMessage({ source: 'robottino-avatar', type: 'activity' }, '*');
+  });
   document.addEventListener('click', function (event) {
     var link = event.target.closest ? event.target.closest('a[href*="scheda-"]') : null;
     if (!link) return;
@@ -221,10 +256,14 @@ interface Props {
   panelOpen: boolean | 'chat';
   /** While speaking, sheet windows hide temporarily without losing state. */
   speaking: boolean;
+  onOutsideTap?: () => void;
+  onActivity?: () => void;
+  onStudioPreset?: () => void;
+  onRestorePreset?: () => void;
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, onViewChange, showSheetControls, panelOpen, speaking },
+  { view, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -301,10 +340,14 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
           onViewChange(data.value);
         }
       }
+      if (data?.source === 'robottino-avatar' && data.type === 'outside') onOutsideTap?.();
+      if (data?.source === 'robottino-avatar' && data.type === 'activity') onActivity?.();
+      if (data?.source === 'robottino-avatar' && data.type === 'preset-studio') onStudioPreset?.();
+      if (data?.source === 'robottino-avatar' && data.type === 'preset-restore') onRestorePreset?.();
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onViewChange]);
+  }, [onViewChange, onOutsideTap, onActivity, onStudioPreset, onRestorePreset]);
 
   return (
     <iframe
