@@ -154,4 +154,44 @@ check('validazione rifiuta duplicati e slot mancanti', () => {
   assert.ok(errors.includes('missing-slot:orsetto:tail'));
 });
 
-console.log(`Character system: ${passed}/7 PASS`);
+
+check('framing coniglietto include orecchie lunghe', () => {
+  const rabbit = system.CHARACTER_DEFINITIONS.find((item) => item.id === 'coniglietto');
+  assert.ok(rabbit.framing.cameraFovLandscape >= 38);
+  assert.ok(rabbit.framing.portraitScale >= 0.78 && rabbit.framing.portraitScale < 0.84);
+  assert.equal(rabbit.framing.landscapeScale, 0.84);
+  for (const id of ['robottino', 'gattino', 'orsetto']) {
+    const definition = system.CHARACTER_DEFINITIONS.find((item) => item.id === id);
+    assert.equal(definition.framing.landscapeScale, 0.84, id);
+  }
+});
+
+check('outfit fuori da simbolo e cuore petto', () => {
+  const zone = system.CHEST_SAFE_ZONE;
+  for (const id of ['gattino', 'orsetto', 'coniglietto']) {
+    const rig = fakeRig();
+    const manager = system.createCharacterManager({ THREE, rig });
+    manager.setCharacter(id);
+    const outfit = rig.torso.children.find((child) => child.userData.characterSlot === 'outfit');
+    assert.ok(outfit, id);
+    outfit.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      const isTorus = /Collar|Scarf$|SweaterBand|SweaterStripe/.test(mesh.name);
+      const isCapsule = /Slot$/.test(mesh.name);
+      const halfX = isTorus ? 0.44 : isCapsule ? 0.04 : Math.abs(mesh.scale.x);
+      const halfY = isTorus ? 0.09 : isCapsule ? 0.03 : Math.abs(mesh.scale.y);
+      const frontZ = mesh.position.z + (isTorus ? 0.44 : isCapsule ? 0.02 : Math.abs(mesh.scale.z));
+      const overlapsXY =
+        mesh.position.x + halfX > zone.minX && mesh.position.x - halfX < zone.maxX &&
+        mesh.position.y + halfY > zone.minY && mesh.position.y - halfY < zone.maxY;
+      // Collari/sciarpa al collo e bande basse possono circondare il torso,
+      // ma nessun pannello frontale deve stare davanti a simbolo/cuore
+      // (z simbolo circa 0,375-0,415; cuore z circa 0,40-0,45).
+      if (overlapsXY) {
+        assert.ok(frontZ < 0.34, `${id}:${mesh.name} frontZ=${frontZ}`);
+      }
+    });
+  }
+});
+
+console.log(`Character system: ${passed}/9 PASS`);
