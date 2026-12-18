@@ -17,8 +17,9 @@
     "dev": "vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "icons": "python3 scripts/generate-icons.py"
+    "icons": "python3 scripts/generate-icons.py",
+    "test": "node tests/tone.test.mjs"
   },
   "type": "module",
-  "version": "0.11.1"
+  "version": "0.11.2"
 }

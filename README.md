@@ -25,7 +25,7 @@ autorizzazione esplicita di Betty.
 | 8 — Visione privacy | In `main` tramite PR #9 | Fotocamera solo su tocco esplicito, foto solo in memoria di sessione, analisi locale luce/contrasto/colori, QR/codici con BarcodeDetector se disponibile, strumenti immagine e salvataggio solo esplicito. |
 | 9 — Consolidamento finale | In `main` tramite PR #9 | Pannello Dati e privacy, inventario locale, backup unico validato con anteprima, cancellazioni per categoria, audit privacy/accessibilità e checklist telefono finale. |
 | 10 — IA locale opzionale | Branch separato `fase-10-ia-locale`, nessun merge | Client loopback per llama-server in Termux sullo stesso telefono, spento di default, comandi locali prioritari, prova connessione, timeout/stop e fallback onesto. |
-| 11 — Interfaccia snella e moderna | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge | Dock con 4 azioni e menu Altro, finestre a scomparsa, grafica blu notte/grafite matura, pannelli secondari lazy, precache essenziale, preset reversibile Studio moderno e ascolto continuo facoltativo. Dettagli in `docs/FASE-11-SNELLO-MODERNO.md`. |
+| 11 — Interfaccia snella e moderna | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge | Dock con 4 azioni e menu Altro, finestre a scomparsa, grafica blu notte/grafite matura, pannelli secondari lazy, precache essenziale, preset reversibile Studio moderno, ascolto continuo facoltativo e tono circostanziale 0.11.2. Dettagli in `docs/FASE-11-SNELLO-MODERNO.md`. |
 
 `main` è al merge PR #9 (`c26737efc02d99841e84e5bfdc3b6da458ac0d0a`) e
 contiene le Fasi 1–9, inclusa la scelta fotocamera davanti/dietro. Le PR
@@ -66,6 +66,13 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   pensa o parla per evitare eco e riprende dopo la risposta. Il
   riconoscimento del browser può usare internet, può consumare batteria e
   sentire voci/TV vicine; l'app non salva l'audio. Telefono reale NON TESTATO.
+  **Adatta il tono alle circostanze** è attivo di default e disattivabile in
+  Chat → Voce: cambia solo parole, velocità, altezza e volume in base a ora,
+  tipo di risposta ed esito (serio per conferme/avvisi, incoraggiante per
+  errori, calmo per benessere, allegro per completamenti/saluti diurni,
+  neutro altrimenti). Non è un'emozione reale, non rileva lo stato d'animo
+  e il tono calcolato non viene salvato; nel backup può stare solo la
+  preferenza on/off.
 - **Memoria (4.3):** cronologia spenta di default e attivabile; ricordi solo
   dopo conferma esplicita; elenco/modifica/cancella/export/import JSON;
   rifiuti per password, codici e altri dati sensibili evidenti.
