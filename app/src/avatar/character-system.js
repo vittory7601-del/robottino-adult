@@ -22,12 +22,20 @@
     accessory: 'rightElbow'
   };
 
+  // Zona petto da lasciare libera in coordinate locali torso: simbolo >-
+  // (x -0,165..0,185, y -0,49..-0,23) e cuoricino esistente
+  // (centro x 0,27 y -0,28, circa x 0,11..0,43, y -0,39..-0,14).
+  // Gli outfit possono stare al collo, ai fianchi o sotto y -0,62, ma i
+  // pannelli frontali non devono entrare in questo rettangolo.
+  var CHEST_SAFE_ZONE = { minX: -0.20, maxX: 0.46, minY: -0.54, maxY: -0.10 };
+
   var CHARACTER_DEFINITIONS = [
     {
       id: 'robottino',
       label: 'Robottino',
       description: 'Originale invariato, senza elementi aggiunti.',
       palette: null,
+      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30 },
       slots: { mask: 'none', ears: 'none', tail: 'none', outfit: 'none', accessory: 'none' }
     },
     {
@@ -35,6 +43,7 @@
       label: 'Gattino',
       description: 'Orecchie triangolari, strisce albicocca, baffi luminosi, coda curva, collare ottanio e gilet corallo.',
       palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
+      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30 },
       colors: {
         fur: '#e9a45b', furDark: '#c46a2d', inner: '#fff0d6', cream: '#fff0d6',
         accent: '#17879a', accentDark: '#f08a68', gold: '#e8b84b', line: '#65e8ff'
@@ -46,6 +55,7 @@
       label: 'Orsetto',
       description: 'Orecchie tonde, muso crema, sopracciglia miele, coda corta, sciarpa salvia e salopette.',
       palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
+      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30 },
       colors: {
         fur: '#c98a45', furDark: '#8a5a33', inner: '#fff0d6', cream: '#fff0d6',
         accent: '#9dba96', accentDark: '#c98a45', gold: '#e8b84b', line: '#8a5a33'
@@ -57,6 +67,7 @@
       label: 'Coniglietto',
       description: 'Orecchie lunghe con punta piegata, ciuffo lavanda, ponpon, fiocco menta e gilet.',
       palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
+      framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 38 },
       colors: {
         fur: '#b9a7e6', furDark: '#9d8bd0', inner: '#f4a9c0', cream: '#ffffff',
         accent: '#b9a7e6', accentDark: '#a8ddd0', gold: '#e8b84b', line: '#f4a9c0'
@@ -330,14 +341,16 @@
       var c = definition.colors;
       torus(group, material(c.accent), 'CatCollar', [0, 0.13, 0.02], 0.34, 0.055,
         [Math.PI / 2, 0, 0], [1, 0.82, 1]);
+      // Campanella piccola e spostata a sinistra: simbolo e cuore liberi.
       ellipsoid(group, material(c.gold, { metalness: 0.45, roughness: 0.35 }), 'CatBell',
-        [0, -0.035, 0.40], [0.085, 0.085, 0.07]);
-      capsule(group, material(c.accentDark), 'CatBellSlot', [0, -0.055, 0.475],
-        0.010, 0.055, [0, 0, Math.PI / 2]);
-      // Bordi tutina ai lati: simbolo petto centrale libero.
+        [-0.29, -0.015, 0.36], [0.068, 0.068, 0.058]);
+      capsule(group, material(c.accentDark), 'CatBellSlot', [-0.29, -0.032, 0.425],
+        0.008, 0.042, [0, 0, Math.PI / 2]);
+      // Bordi tutina sui fianchi, stretti e più indietro: fuori dalla
+      // CHEST_SAFE_ZONE frontale (simbolo >- e cuoricino).
       [-1, 1].forEach(function (side) {
         ellipsoid(group, material(c.accentDark), side < 0 ? 'CatSuitLeft' : 'CatSuitRight',
-          [side * 0.38, -0.48, 0.24], [0.13, 0.34, 0.10], [0, side * 0.25, side * -0.08]);
+          [side * 0.45, -0.54, 0.15], [0.085, 0.29, 0.09], [0, side * 0.38, side * -0.08]);
       });
       return group;
     }
@@ -347,8 +360,9 @@
       var c = definition.colors;
       torus(group, material(c.accent), 'BearScarf', [0, 0.14, 0.02], 0.35, 0.085,
         [Math.PI / 2, 0, 0], [1, 0.82, 1]);
-      ellipsoid(group, material(c.accent), 'BearScarfTail', [0.30, -0.08, 0.34],
-        [0.11, 0.25, 0.055], [0.12, 0, -0.12]);
+      // Lembo sciarpa sul fianco destro, stretto: non copre cuore/simbolo.
+      ellipsoid(group, material(c.accent), 'BearScarfTail', [0.45, -0.18, 0.20],
+        [0.075, 0.20, 0.05], [0.12, 0.35, -0.12]);
       torus(group, material(c.accentDark), 'BearSweaterBand', [0, -0.70, 0.01], 0.43, 0.075,
         [Math.PI / 2, 0, 0], [1, 0.78, 1]);
       torus(group, material(c.cream), 'BearSweaterStripe', [0, -0.79, 0.01], 0.44, 0.028,
@@ -361,18 +375,18 @@
       var c = definition.colors;
       [-1, 1].forEach(function (side) {
         ellipsoid(group, material(c.accent), side < 0 ? 'RabbitVestLeft' : 'RabbitVestRight',
-          [side * 0.35, -0.42, 0.27], [0.15, 0.36, 0.09], [0, side * 0.28, side * -0.06]);
+          [side * 0.44, -0.52, 0.16], [0.09, 0.31, 0.085], [0, side * 0.40, side * -0.06]);
         ellipsoid(group, material(c.gold, { metalness: 0.35, roughness: 0.4 }),
           side < 0 ? 'RabbitButtonLeft' : 'RabbitButtonRight',
-          [side * 0.25, -0.58, 0.39], [0.035, 0.035, 0.025]);
+          [side * 0.40, -0.66, 0.30], [0.030, 0.030, 0.022]);
       });
       // Fiocco al collo, spostato a lato per non coprire il simbolo.
-      ellipsoid(group, material(c.accentDark), 'RabbitBowLeft', [-0.30, 0.08, 0.38],
-        [0.13, 0.075, 0.045], [0, 0, 0.45]);
-      ellipsoid(group, material(c.accentDark), 'RabbitBowRight', [-0.08, 0.08, 0.39],
-        [0.13, 0.075, 0.045], [0, 0, -0.45]);
-      ellipsoid(group, material(c.accent), 'RabbitBowKnot', [-0.19, 0.08, 0.42],
-        [0.055, 0.055, 0.045]);
+      ellipsoid(group, material(c.accentDark), 'RabbitBowLeft', [-0.38, 0.12, 0.34],
+        [0.105, 0.062, 0.04], [0, 0, 0.45]);
+      ellipsoid(group, material(c.accentDark), 'RabbitBowRight', [-0.19, 0.12, 0.35],
+        [0.105, 0.062, 0.04], [0, 0, -0.45]);
+      ellipsoid(group, material(c.accent), 'RabbitBowKnot', [-0.285, 0.12, 0.38],
+        [0.046, 0.046, 0.04]);
       return group;
     }
 
@@ -512,6 +526,7 @@
     CHARACTER_SLOTS: CHARACTER_SLOTS,
     ATTACH_POINTS: ATTACH_POINTS,
     CHARACTER_DEFINITIONS: CHARACTER_DEFINITIONS,
+    CHEST_SAFE_ZONE: CHEST_SAFE_ZONE,
     validateCharacterDefinitions: validateCharacterDefinitions,
     createCharacterManager: createCharacterManager
   };
