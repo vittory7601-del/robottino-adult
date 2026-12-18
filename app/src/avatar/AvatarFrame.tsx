@@ -118,9 +118,39 @@ body.micro-pose-sleep-lying #app canvas{transform-origin:50% 50%;transform:trans
 body.micro-pose-thumb-up #app canvas{transform:translateY(-6px) rotate(1.5deg)}
 body.micro-pose-timer #app canvas,body.micro-pose-update #app canvas{animation:microThink 3s ease-in-out infinite}
 body.micro-pose-timer-done #app canvas,body.micro-pose-reminder #app canvas{transform:translateY(-10px) rotate(-1.5deg)}
+
+/* Lotto B: oggetti 2D leggeri a lato, mai sopra faccia/corpo. */
+#microSymbol.object{top:calc(54px + env(safe-area-inset-top));right:12px;width:68px;height:68px;border-radius:22px;background:rgba(7,24,46,.78)}
+#microSymbol.object svg{width:46px;height:46px}
+body.app-speaking #microSymbol.object{top:calc(10px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:16px}
+body.app-speaking #microSymbol.object svg{width:34px;height:34px}
+@keyframes microDesk{0%,100%{transform:translateY(2px) rotate(-.6deg)}50%{transform:translateY(-3px) rotate(.6deg)}}
+@keyframes microSteps{0%,100%{transform:translateX(-18px) translateY(0)}50%{transform:translateX(18px) translateY(-5px)}}
+@keyframes microRoll{0%{transform:rotate(0) translateX(-10px) scale(.80)}55%{transform:rotate(-52deg) translateY(5%) scale(.66)}100%{transform:rotate(-8deg) translateX(6px) scale(.82)}}
+@keyframes microRise{0%{transform:translateY(34px) scale(.94,.88)}55%{transform:translateY(-14px) scale(1.01)}100%{transform:translateY(-4px)}}
+@keyframes microSway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg) translateY(-3px)}}
+body.micro-pose-idea #app canvas,body.micro-pose-show-object #app canvas,body.micro-pose-high-five #app canvas{transform:translateY(-8px) rotate(2deg) scale(1.01)}
+body.micro-pose-messages #app canvas,body.micro-pose-calendar #app canvas,body.micro-pose-sticky-note #app canvas{animation:microDesk 2.8s ease-in-out infinite}
+body.micro-pose-music #app canvas{animation:microSway 1.8s ease-in-out infinite}
+body.micro-pose-reading #app canvas,body.micro-pose-writing #app canvas,body.micro-pose-laptop #app canvas,body.micro-pose-keyboard #app canvas,body.micro-pose-desk-focus #app canvas{transform:translateY(8px) rotate(-1deg) scale(.995)}
+body.micro-pose-pen #app canvas,body.micro-pose-mouse #app canvas,body.micro-pose-pointing #app canvas{transform:translateX(16px) rotate(2.5deg)}
+body.micro-pose-coffee-cup #app canvas,body.micro-pose-plant #app canvas,body.micro-pose-lamp #app canvas{animation:microBreathe 3.6s ease-in-out infinite}
+body.micro-pose-coffee-break #app canvas{transform:translateY(18px) rotate(-1deg) scale(.99)}
+body.micro-pose-work-together #app canvas{transform:translateX(-12px) rotate(-1.5deg)}
+body.micro-pose-tiny-steps #app canvas{animation:microSteps 1.6s ease-in-out infinite}
+body.micro-pose-bending #app canvas,body.micro-pose-apology #app canvas{transform:translateY(22px) rotate(3deg) scale(.985)}
+body.micro-pose-three-quarter #app canvas{transform:translateX(18px) rotate(4deg) scale(.985,1)}
+body.micro-pose-look-back #app canvas{transform:translateX(-20px) rotate(-5deg) scale(.985,1)}
+body.micro-pose-sit-edge #app canvas{transform:translateY(42px) scale(.97,.94)}
+body.micro-pose-head-hands #app canvas{transform:translateY(30px) rotate(-3deg) scale(.94,.9)}
+body.micro-pose-rolling #app canvas{transform-origin:50% 58%;animation:microRoll 2.8s ease-in-out infinite}
+body.micro-pose-getting-up #app canvas{animation:microRise 2.4s ease-in-out infinite}
+body.micro-pose-caress #app canvas,body.micro-pose-hug-affection #app canvas{transform:translateY(6px) rotate(-2deg) scale(.99)}
+body.micro-pose-slow-nod #app canvas{animation:microDesk 3.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){
   #app canvas,#microSymbol{transition:none!important;animation:none!important}
   body[class*="micro-pose-"] #app canvas{transform:none!important;filter:none!important}
+  #microSymbol.object{width:58px;height:58px}
   #microSymbol.show{transform:none}
 }
 </style><script>
@@ -277,16 +307,43 @@ body.micro-pose-timer-done #app canvas,body.micro-pose-reminder #app canvas{tran
     return true;
   }
 
-  var MICRO_POSES = ['none','listen','listen-continuous','think','think-deep','search','ready','confused','offline','happy','focused','surprised','curious','shy','sleepy','chest-pulse','chest-success','head-tilt','look-side','stretch','yawn','curl','sleep-sitting','sleep-lying','thumb-up','timer','timer-done','reminder','goal','update','error'];
-  var MICRO_SYMBOLS = ['none','waves','waves-continuous','dots','idea','search','check','question','offline','sparkle','focus','surprise','curiosity','heart','sleep','chest','success','tilt','look','stretch','yawn','curl','thumb','timer','bell','goal','update','error'];
+  var MICRO_POSES = ['none','listen','listen-continuous','think','think-deep','search','ready','confused','offline','happy','focused','surprised','curious','shy','sleepy','chest-pulse','chest-success','head-tilt','look-side','stretch','yawn','curl','sleep-sitting','sleep-lying','thumb-up','timer','timer-done','reminder','goal','update','error','idea','messages','music','calendar','reading','writing','pen','coffee-cup','laptop','keyboard','mouse','sticky-note','plant','lamp','coffee-break','desk-focus','show-object','work-together','tiny-steps','pointing','bending','three-quarter','look-back','sit-edge','head-hands','rolling','getting-up','high-five','caress','hug-affection','slow-nod','apology'];
+  var MICRO_SYMBOLS = ['none','waves','waves-continuous','dots','idea','search','check','question','offline','sparkle','focus','surprise','curiosity','heart','sleep','chest','success','tilt','look','stretch','yawn','curl','thumb','timer','bell','goal','update','error','bulb','message','music','calendar','book','notebook','pen','coffee','laptop','keyboard','mouse','sticky','plant','lamp','coffee-break','desk','object','together','steps','point','bend','turn','look-back','edge','head-hands','roll','rise','high-five','caress','affection','nod','apology'];
   var MICRO_CHEST = ['normal','pulse','success','dim','warm','alert'];
   var MICRO_GLYPHS = {
     waves:')))', 'waves-continuous':'((()))', dots:'...', idea:'!', search:'Q',
     check:'✓', question:'?', offline:'—', sparkle:'✦', focus:'◎', surprise:'!',
     curiosity:'?', heart:'♥', sleep:'Z', chest:'>-', success:'✓', tilt:'?',
     look:'→', stretch:'↕', yawn:'Z', curl:'◡', timer:'◷', bell:'♪',
-    goal:'✓', update:'↻', error:'!'
+    goal:'✓', update:'↻', error:'!', bulb:'💡', message:'✉', music:'♪',
+    calendar:'▦', book:'▤', notebook:'▥', pen:'✎', coffee:'☕', laptop:'▭',
+    keyboard:'⌨', mouse:'◯', sticky:'▣', plant:'♧', lamp:'◐',
+    'coffee-break':'☕', desk:'▭', object:'✦', together:'♥', steps:'••',
+    point:'→', bend:'◡', turn:'↷', 'look-back':'↶', edge:'—',
+    'head-hands':'◡', roll:'↻', rise:'↑', 'high-five':'✋', caress:'♥',
+    affection:'♥', nod:'✓', apology:'◡'
   };
+
+    var MICRO_SVG = {
+      bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1-1.1 2.1h-4.8c-.1-1.1-.4-1.6-1.1-2.1A6 6 0 0 1 12 3z"/>',
+      message:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m4 7 8 6 8-6"/>',
+      music:'<path d="M9 18V6l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
+      calendar:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3"/>',
+      book:'<path d="M12 6c-2-1.5-5-2-8-1v14c3-1 6-.5 8 1 2-1.5 5-2 8-1V5c-3-1-6-.5-8 1zM12 6v14"/>',
+      notebook:'<rect x="6" y="3" width="13" height="18" rx="2"/><path d="M9 8h7M9 12h7M9 16h5M6 7H4M6 12H4M6 17H4"/>',
+      pen:'<path d="m4 20 4.5-1L20 7.5a2.1 2.1 0 0 0-3-3L5.5 16 4 20zM14.5 6.5l3 3"/>',
+      coffee:'<path d="M5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V9zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/>',
+      laptop:'<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 19h18l-1.5-4h-15L3 19zM10 17h4"/>',
+      keyboard:'<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M7 14h10"/>',
+      mouse:'<rect x="8" y="3" width="8" height="18" rx="4"/><path d="M12 7v3"/>',
+      sticky:'<path d="M6 3h12v12l-6 6H6V3zM18 15h-6v6"/>',
+      plant:'<path d="M12 21v-8M12 13c-4 0-6-2.5-6-6 3.5 0 6 2 6 6zm0-2c0-4 2.5-6 6-6 0 3.5-2 6-6 6zM7 21h10"/>',
+      lamp:'<path d="M9 3h6l3 8H6L9 3zM12 11v7M8 21h8M12 18v3"/>',
+      desk:'<path d="M3 10h18M5 10v9M19 10v9M5 14h6M14 14h5M8 6h8"/>',
+      'coffee-break':'<path d="M5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V9zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/>',
+      object:'<path d="m12 3 2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/>'
+    };
+    var MICRO_OBJECTS = Object.keys(MICRO_SVG);
   function clearMicro() {
     Array.prototype.slice.call(document.body.classList).forEach(function(name) {
       if (name.indexOf('micro-pose-') === 0 || name.indexOf('micro-chest-') === 0) {
@@ -315,7 +372,9 @@ body.micro-pose-timer-done #app canvas,body.micro-pose-reminder #app canvas{tran
       symbol.setAttribute('aria-hidden', 'true');
       preview.appendChild(symbol);
     }
-    if (command.symbol === 'thumb') {
+    if (MICRO_SVG[command.symbol]) {
+      symbol.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + MICRO_SVG[command.symbol] + '</svg>';
+    } else if (command.symbol === 'thumb') {
       symbol.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="#a5f3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 21V10M7 10h3l2.2-6.2c1.8.2 2.8 1.5 2.5 3.2L14 10h5.2c.9 0 1.5.8 1.3 1.7l-1 6.8c-.2 1.4-1.4 2.5-2.8 2.5H7"/></svg>';
     } else if (command.symbol === 'search') {
       symbol.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle fill="none" stroke="#a5f3fc" stroke-width="2" cx="10.5" cy="10.5" r="6.5"/><path fill="none" stroke="#a5f3fc" stroke-width="2.4" stroke-linecap="round" d="M15.5 15.5 21 21"/></svg>';
@@ -324,7 +383,7 @@ body.micro-pose-timer-done #app canvas,body.micro-pose-reminder #app canvas{tran
     } else {
       symbol.textContent = MICRO_GLYPHS[command.symbol] || '';
     }
-    symbol.className = command.symbol === 'none' ? '' : 'show';
+    symbol.className = command.symbol === 'none' ? '' : ('show' + (MICRO_OBJECTS.indexOf(command.symbol) >= 0 ? ' object' : ''));
     return true;
   }
   function runCommand(command) {
