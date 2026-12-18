@@ -3654,7 +3654,20 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       p.closePath();
       return p;
     }
-    function catFaceShape(w,h){ var shape=new THREE.Shape(); shape.curves=catFacePath(w,h,0).curves; shape.currentPoint.copy(catFacePath(w,h,0).currentPoint); return shape; }
+    function catFaceShape(w,h){
+      var x=w/2, y=h/2, shape=new THREE.Shape();
+      shape.moveTo(-x,-.34*y);
+      shape.quadraticCurveTo(-1.08*x,-.05*y,-.88*x,.30*y);
+      shape.lineTo(-.80*x,y);
+      shape.quadraticCurveTo(-.48*x,.78*y,-.18*x,.48*y);
+      shape.quadraticCurveTo(0,.58*y,.18*x,.48*y);
+      shape.quadraticCurveTo(.48*x,.78*y,.80*x,y);
+      shape.lineTo(.88*x,.30*y);
+      shape.quadraticCurveTo(1.08*x,-.05*y,x,-.34*y);
+      shape.quadraticCurveTo(0,-1.08*y,-x,-.34*y);
+      shape.closePath();
+      return shape;
+    }
     var headShape = roundedRectShape(1.41, 1.01, 0.325);
     headShape.holes.push(catFacePath(1.38, 0.96, -0.20));
     // v34: parte anteriore della testa estrusa in avanti del 20%
