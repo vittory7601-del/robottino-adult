@@ -619,21 +619,18 @@ input[type=range]{width:100%;height:32px}
     // Salvataggio robusto: prova localStorage, altrimenti memoria + codice.
     var storageOK = false, memoryStore = {};
     try {
-      localStorage.setItem(storageKey + '-test', '1');
-      localStorage.removeItem(storageKey + '-test');
+      localStorage.getItem(storageKey); // prototipo read-only: sonda senza scrittura
       storageOK = true;
     } catch (e) { storageOK = false; }
     function storeSet(k, v){
-      if (storageOK) { try { localStorage.setItem(k, v); return true; } catch (e) { storageOK = false; } }
-      memoryStore[k] = v; return false;
+      return false; // prototipo read-only: nessuna scrittura storage
     }
     function storeGet(k){
       if (storageOK) { try { return localStorage.getItem(k); } catch (e) { storageOK = false; } }
       return memoryStore[k] || null;
     }
     function storeRemove(k){
-      if (storageOK) { try { localStorage.removeItem(k); } catch (e) {} }
-      delete memoryStore[k];
+      // prototipo read-only: nessuna cancellazione storage
     }
     function encodeCode(obj){
       return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
@@ -641,8 +638,9 @@ input[type=range]{width:100%;height:32px}
     function decodeCode(txt){
       return JSON.parse(decodeURIComponent(escape(atob(String(txt).trim()))));
     }
-    var suppressAutosave = false, autosaveTimer = null;
+    var suppressAutosave = true, autosaveTimer = null; // prototipo read-only: attivo prima del load
     function saveNow(showMsg){
+      if (suppressAutosave) return false; // prototipo read-only
       custom.roundEyes = roundEyes;
       var ok = storeSet(storageKey, JSON.stringify(custom));
       var box = document.getElementById('codeBox');
@@ -1357,7 +1355,6 @@ input[type=range]{width:100%;height:32px}
       // punte orecchie entrano nel viewport senza sollevare troppo i piedi.
       'body[data-character="coniglietto"] #app canvas{transform:scale(.80);transform-origin:50% 60%}',
       '@media (min-aspect-ratio:1/1){body[data-character="coniglietto"] #app canvas{transform:scale(.84);transform-origin:50% 56%}}',
-      '@media (orientation:landscape) and (max-height:540px){body[data-character="coniglietto"] #app canvas{transform:scale(.80);transform-origin:50% 56%}}',
       'body.panel-open #app{bottom:148px!important}',
       '#characterPrototype{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(7,18,36,.78);backdrop-filter:blur(10px);border-top:1px solid rgba(148,197,255,.28);color:#eef6ff}',
       '#characterPrototype .row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px 0}',
@@ -1368,7 +1365,10 @@ input[type=range]{width:100%;height:32px}
       '#characterStatus{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;z-index:20;text-align:center;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.55);pointer-events:none}',
       '#characterStatus small{display:block;margin-top:3px;font-size:12px;font-weight:600;opacity:.9}',
       '@media (max-width:520px){#app{bottom:154px!important}#characterPrototype button{font-size:13px;padding:8px 9px}}',
-      '@media (orientation:landscape) and (max-height:540px){#app{bottom:112px!important}#characterPrototype{padding-top:4px}#characterPrototype button{min-height:32px;padding:5px 9px}#characterStatus{font-size:14px}}',
+      // Landscape mobile (es. 844x390): pannello compatto su due righe
+      // (personaggi+movimenti, poi espressioni), personaggio grande e
+      // intero sopra, stato a sinistra senza coprire orecchie/testa.
+      '@media (orientation:landscape) and (max-height:540px){#app{bottom:80px!important}body.panel-open #app{bottom:80px!important}#characterPrototype{display:flex;flex-wrap:wrap;gap:4px;padding:5px 8px calc(5px + env(safe-area-inset-bottom))}#characterPrototype .row{flex:1 1 auto;padding:0;gap:4px}#characterPrototype .row:nth-child(1){flex-basis:33%}#characterPrototype .row:nth-child(2){flex-basis:64%}#characterPrototype .row:nth-child(3){flex-basis:100%}#characterPrototype button{min-height:30px;padding:4px 7px;font-size:12.5px}#characterStatus{left:12px;right:auto;max-width:34%;text-align:left;font-size:14px}#characterStatus small{display:none}}',
       '@media (prefers-reduced-motion:reduce){#characterPrototype button{transition:none}}'
     ].join('\n');
     document.head.appendChild(characterStyle);
@@ -1396,6 +1396,16 @@ input[type=range]{width:100%;height:32px}
       rig.eyeGlow.needsUpdate = true;
       var isOriginal = definition && definition.id === 'robottino';
       rig.setMaskType(isOriginal ? originalMaskType : 'classica');
+      // Forma maschera distinta per proporzioni della piastra esistente
+      // (Gattino larga/bassa, Orsetto quasi tonda, Coniglietto stretta/alta;
+      // Robottino 1x1). Solo scala x/y della FacePlate incastonata: occhi,
+      // dettagli e maschere Classica/Con viso/Dolce restano quelli del rig,
+      // ripristinati a 1x1 tornando a Robottino.
+      var facePlate = rig.head.getObjectByName('FacePlate');
+      if (facePlate) {
+        var shape = definition.maskShape || { x: 1, y: 1 };
+        facePlate.scale.set(shape.x, shape.y, 1);
+      }
       originalAccessories.forEach(function (entry) {
         // Cuoricino petto: conserva la scelta originale anche nei personaggi;
         // outfit spostati sui fianchi lo lasciano libero insieme al simbolo.
@@ -1440,7 +1450,8 @@ input[type=range]{width:100%;height:32px}
       label: 'Robottino',
       description: 'Originale invariato, senza elementi aggiunti.',
       palette: null,
-      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30 },
+      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 32 },
+      maskShape: { x: 1, y: 1 },
       slots: { mask: 'none', ears: 'none', tail: 'none', outfit: 'none', accessory: 'none' }
     },
     {
@@ -1448,7 +1459,8 @@ input[type=range]{width:100%;height:32px}
       label: 'Gattino',
       description: 'Orecchie triangolari, strisce albicocca, baffi luminosi, coda curva, collare ottanio e gilet corallo.',
       palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
-      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30 },
+      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 36 },
+      maskShape: { x: 0.96, y: 0.86 },
       colors: {
         fur: '#e9a45b', furDark: '#c46a2d', inner: '#fff0d6', cream: '#fff0d6',
         accent: '#17879a', accentDark: '#f08a68', gold: '#e8b84b', line: '#65e8ff'
@@ -1460,7 +1472,8 @@ input[type=range]{width:100%;height:32px}
       label: 'Orsetto',
       description: 'Orecchie tonde, muso crema, sopracciglia miele, coda corta, sciarpa salvia e salopette.',
       palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
-      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30 },
+      framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 35 },
+      maskShape: { x: 0.99, y: 0.97 },
       colors: {
         fur: '#c98a45', furDark: '#8a5a33', inner: '#fff0d6', cream: '#fff0d6',
         accent: '#9dba96', accentDark: '#c98a45', gold: '#e8b84b', line: '#8a5a33'
@@ -1472,7 +1485,8 @@ input[type=range]{width:100%;height:32px}
       label: 'Coniglietto',
       description: 'Orecchie lunghe con punta piegata, ciuffo lavanda, ponpon, fiocco menta e gilet.',
       palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
-      framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 38 },
+      framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 38, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 39 },
+      maskShape: { x: 0.90, y: 1 },
       colors: {
         fur: '#b9a7e6', furDark: '#9d8bd0', inner: '#f4a9c0', cream: '#ffffff',
         accent: '#b9a7e6', accentDark: '#a8ddd0', gold: '#e8b84b', line: '#f4a9c0'
@@ -1728,16 +1742,16 @@ input[type=range]{width:100%;height:32px}
     function buildBearTail(definition) {
       var group = slotGroup(definition, 'tail');
       ellipsoid(group, material(definition.colors.cream), 'BearTail',
-        [0.42, -0.72, -0.28], [0.17, 0.16, 0.15]);
+        [-0.52, -0.84, -0.02], [0.24, 0.18, 0.17]);
       return group;
     }
 
     function buildRabbitTail(definition) {
       var group = slotGroup(definition, 'tail');
       ellipsoid(group, material('#ffffff'), 'RabbitPonpon',
-        [0.44, -0.68, -0.27], [0.20, 0.19, 0.17]);
+        [-0.54, -0.82, 0.00], [0.24, 0.21, 0.19]);
       ellipsoid(group, material(definition.colors.inner), 'RabbitPonponShade',
-        [0.50, -0.62, -0.16], [0.10, 0.09, 0.06]);
+        [-0.63, -0.76, 0.08], [0.11, 0.10, 0.07]);
       return group;
     }
 
@@ -2015,18 +2029,21 @@ input[type=range]{width:100%;height:32px}
     function applyPrototypeFraming(definition) {
       var framing = definition.framing || { portraitScale: 0.84, landscapeScale: 0.84, originY: 56 };
       var landscape = window.innerWidth >= window.innerHeight;
-      var scale = landscape ? framing.landscapeScale : framing.portraitScale;
-      if (landscape && window.innerHeight <= 540 && definition.id === 'coniglietto') scale = 0.80;
-      // Bounds camera reali: in landscape la scheda avvicina la camera
-      // (z 5,2) e le orecchie lunghe uscivano dal frustum prima del CSS.
-      // FOV più largo solo per Coniglietto include punte e piedi nel canvas.
-      camera.fov = landscape
-        ? (window.innerHeight <= 540 && definition.id === 'coniglietto'
-          ? 40 : (framing.cameraFovLandscape || 30))
-        : 30;
+      var landscapeSmall = landscape && window.innerHeight <= 540;
+      // Landscape mobile: scala canvas 1,06 con origine 63% e FOV
+      // per personaggio calcolato sulle altezze reali (orecchie incluse):
+      // personaggio grande/intero sopra il pannello compatto da ~80px.
+      // Portrait e desktop restano come prima.
+      var scale = landscapeSmall
+        ? (framing.landscapeSmallScale || 1)
+        : landscape ? framing.landscapeScale : framing.portraitScale;
+      camera.fov = landscapeSmall
+        ? (framing.landscapeSmallFov || framing.cameraFovLandscape || 30)
+        : landscape ? (framing.cameraFovLandscape || 30) : 30;
       camera.updateProjectionMatrix();
       renderer.domElement.style.transform = 'scale(' + scale + ')';
-      renderer.domElement.style.transformOrigin = '50% ' + framing.originY + '%';
+      renderer.domElement.style.transformOrigin = '50% ' +
+        (landscapeSmall ? (framing.landscapeSmallOriginY || framing.originY) : framing.originY) + '%';
       document.body.dataset.framingScale = String(scale);
       document.body.dataset.cameraFov = String(camera.fov);
     }
@@ -2060,7 +2077,12 @@ input[type=range]{width:100%;height:32px}
       setCharacter: setPrototypeCharacter,
       stats: function () { return characterManager.stats(); },
       chestSafeZone: RobottinoCharacterSystem.CHEST_SAFE_ZONE,
-      heartVisible: function () { return heartGroup.visible; }
+      heartVisible: function () { return heartGroup.visible; },
+      readOnlyStorage: true,
+      facePlateScale: function () {
+        var plate = rig.head.getObjectByName('FacePlate');
+        return plate ? { x: plate.scale.x, y: plate.scale.y } : null;
+      }
     };
     setPrototypeCharacter('robottino');
     markOn('[data-prototype-motion]', 'idle');
