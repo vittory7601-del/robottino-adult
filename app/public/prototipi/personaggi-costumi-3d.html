@@ -686,20 +686,20 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
           if(o.material && o.material.dispose) o.material.dispose();
         });
       }
+      while(torsoCostumeRoot.children.length){
+        var torsoChild=torsoCostumeRoot.children.pop();
+        torsoCostumeRoot.remove(torsoChild);
+        torsoChild.traverse(function(o){
+          if(o.geometry) o.geometry.dispose();
+          if(o.material && o.material.dispose) o.material.dispose();
+        });
+      }
       rig.head.children.slice().forEach(function(o){
         if(o.userData && o.userData.costumeAccessory){
           rig.head.remove(o);
           if(o.geometry) o.geometry.dispose();
           if(o.material && o.material.dispose) o.material.dispose();
         }
-      });
-    }
-    while(torsoCostumeRoot.children.length){
-      var torsoChild=torsoCostumeRoot.children.pop();
-      torsoCostumeRoot.remove(torsoChild);
-      torsoChild.traverse(function(o){
-        if(o.geometry) o.geometry.dispose();
-        if(o.material && o.material.dispose) o.material.dispose();
       });
     }
     function costumeMat(color){
