@@ -1,7 +1,7 @@
-# Fase 13 — Micro-interazioni lotti A+B (62 stati)
+# Fase 13 — Micro-interazioni lotti A+B+C (94 stati)
 
 Data: 18 dicembre 2026  
-Versione locale: 0.14.0  
+Versione locale: 0.15.0  
 Stato: lavoro locale sulla copia Fase 11/12A. Nessuna pubblicazione GitHub,
 nessun merge, `main` non toccato. Telefono reale **NON TESTATO**.
 
@@ -77,7 +77,7 @@ e stato `IMPLEMENTATO`.
 
 ## Interfaccia e comandi
 
-- **Movimenti → Micro-interazioni**: catalogo con 62 pulsanti raggruppati,
+- **Movimenti → Micro-interazioni**: catalogo con 94 pulsanti raggruppati,
   ricerca leggera e anteprima immediata. Il pannello è discreto, scorrevole
   internamente e a scomparsa come gli altri.
 - Chat: esempi rapidi aggiornati con “Inclina la testa”, “Pensa
@@ -148,7 +148,7 @@ telefono.
 
 ## TESTATO
 
-- `npm test`: tono 12/12, controllo vocale 16/16, micro-interazioni 14/14.
+- `npm test`: tono 12/12, controllo vocale 16/16, micro-interazioni 21/21, IA locale/indicatore 7/7.
 - `npm run typecheck`: PASS.
 - `npm run build`: PASS; service worker e precache riportati nel report.
 - Headless mobile/desktop con mock voce/sintesi: vedi
@@ -159,8 +159,8 @@ telefono.
 
 - Telefono Samsung Galaxy A15 reale: **NON TESTATO** — fluidità, pose,
   simbolo, microfono/eco, silenzio lungo, batteria/calore e tastiera.
-- Lotti successivi atlante: oggetti scrivania, routine scelta, tocco/
-  cooperazione, diagnostica completa e archivio consultabile esteso.
+- Lotti successivi atlante D–F: tocco/cooperazione avanzata, diagnostica
+  completa con dati reali e archivio consultabile esteso.
 - Fasi 12B–12E del controllo vocale totale restano separate.
 - Gemini/OpenAI e cloud privato Mac M4 non sono parte di questo incremento.
 - Nessuna pubblicazione GitHub e nessun merge in questo incremento.
@@ -226,13 +226,77 @@ interazione tap sul personaggio per evitare conflitti con dock, pannelli e
 voce. Indicatore IA locale, finestre a scomparsa e
 `prefers-reduced-motion` sono conservati.
 
-### Lotti restanti
-
-- **C — Routine scelta da Betty:** risveglio, pausa, focus, sera, ricarica.
-- **D — Tocco e cooperazione avanzata:** tocco mano/testa/petto solo se
-  sicuro e disattivabile.
-- **E — Diagnostica:** batteria/sensori solo se il browser fornisce dati reali.
-- **F — Archivio completo:** catalogo esteso per famiglie atlante.
-
 Telefono Galaxy A15 reale: **NON TESTATO** per pose, oggetti, fluidità,
 leggibilità e comandi vocali del lotto B.
+
+## Lotto C — Visiera/petto e routine scelta/assistenza (32 nuovi, totale 94)
+
+L’elenco nominato per il lotto C contiene 12 stati visiera/petto + 20 routine/
+assistenza = 32 nuovi stati; il totale reale è quindi 94, non circa 92.
+Nessun duplicato è stato aggiunto: concentrazione profonda è distinta da
+pensiero profondo e concentrazione alla scrivania; calendario oggi/appuntamento
+vicino sono anteprime esplicite distinte dal calendario generico; attività/lista
+completata sono distinte dall’obiettivo generico.
+
+### Visiera e petto — 12
+
+Occhi ammiccanti, Occhi socchiusi rilassati, Occhi scintillanti, Occhi sonno
+`--`, Occhi preoccupati, Occhi determinati, Petto caricamento, Petto allerta
+dolce, Petto luce calda, Petto onde, Petto cuore, Petto pausa.
+
+Limite onesto: le schede avatar approvate non sono state riscritte e la
+maschera Classica resta senza bocca e con i suoi occhi piccoli ciano. Gli stati
+occhi sono compositivi: espressione esistente + simbolo occhi discreto a lato +
+posa/bagliore. Il bagliore petto resta un effetto luminoso leggero sul canvas,
+non una modifica diretta del materiale interno `coreGlow`.
+
+### Routine scelta e assistenza quotidiana — 20
+
+Risveglio, Buongiorno scelto, Standby notturno, Ricarica / riposo energia,
+Pausa occhi, Pausa movimento, Focus / non disturbare, Concentrazione profonda,
+Promemoria acqua scelto, Promemoria postura scelto, Inizio attività, Attività
+completata, Lista completata, Calendario oggi anteprima, Appuntamento vicino
+anteprima, Sera calma, Buonanotte scelto, Respirazione guidata posa,
+Meditazione, Gratitudine.
+
+Regole rispettate:
+
+- nessuna routine non richiesta in saluto o aiuto; “Buongiorno” e
+  “Buonanotte” nudi restano conversazione, servono comandi espliciti come
+  “Mostra buongiorno” / “Mostra buonanotte”;
+- nessuna diagnosi, nessun umore rilevato, nessun controllo del corpo;
+- acqua/movimento solo anteprima esplicita o promemoria opt-in realmente
+  scaduto; postura solo su richiesta;
+- focus/non disturbare è una posa/anteprima e non cambia notifiche del
+  telefono; standby/ricarica non spengono app/telefono e non inventano
+  percentuale batteria;
+- calendario oggi solo su richiesta reale dell’agenda o anteprima, senza
+  inventare eventi; appuntamento vicino solo anteprima esplicita o evento
+  reale fornito dall’app;
+- attività/lista completata collegate a completamenti reali in Organizza;
+  respirazione/pausa occhi/pausa movimento collegate agli esercizi reali
+  avviati da Betty in Benessere;
+- oggetti/simboli SVG leggeri a lato, mai sopra faccia/corpo; catalogo con
+  ricerca e anteprima a pannello chiuso; comandi voce/testo, negazioni,
+  ambiguità sicure, sequenze fino a 3 azioni e annulla Fase 12A;
+- indicatore IA locale, finestre a scomparsa, Robottino intero/primo piano e
+  `prefers-reduced-motion` conservati.
+
+Comandi esempi: “Occhi scintillanti”, “Occhi sonno”, “Petto luce calda”,
+“Petto cuore”, “Mostra risveglio”, “Mostra pausa occhi”, “Mostra non
+disturbare”, “Concentrazione profonda”, “Mostra promemoria acqua”, “Anteprima
+calendario oggi”, “Mostra sera calma”, “Posa respirazione guidata”, “Mostra
+meditazione”, “Mostra gratitudine”. Ambiguità sicure per “Pausa”,
+“Concentrazione”, “Occhi” e “Petto”.
+
+### Lotti restanti D–F
+
+- **D — Tocco e cooperazione avanzata:** tocco mano/testa/petto solo se
+  sicuro, disattivabile e senza conflitti con dock/pannelli/voce.
+- **E — Diagnostica:** batteria/sensori/connessione solo se il browser
+  fornisce dati reali e autorizzati; mai valori inventati.
+- **F — Archivio completo:** catalogo esteso per famiglie atlante, ricerca,
+  anteprima, comando vocale e stato di implementazione.
+
+Telefono Galaxy A15 reale: **NON TESTATO** per pose, simboli, fluidità,
+leggibilità, comandi vocali e circostanze reali del lotto C.
