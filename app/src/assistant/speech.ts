@@ -1,3 +1,5 @@
+import type { ToneSelection } from './tone.ts';
+
 export interface VoiceSettings {
   enabled: boolean;
   rate: number;
@@ -6,6 +8,9 @@ export interface VoiceSettings {
   /** Remembered preference only: the microphone still needs Betty's tap
    *  after every page opening/reload before continuous listening starts. */
   continuousListening: boolean;
+  /** Adapt wording/parameters to objective circumstances; default true.
+   *  The calculated tone itself is never saved. */
+  adaptiveTone: boolean;
 }
 
 export const VOICE_SETTINGS_KEY = 'robottino-adult-voce-v1';
@@ -15,6 +20,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   pitch: 1,
   voiceURI: '',
   continuousListening: false,
+  adaptiveTone: true,
 };
 
 const clamp = (value: unknown, min: number, max: number, fallback: number) => {
@@ -30,6 +36,8 @@ export function normalizeVoiceSettings(value: unknown): VoiceSettings {
     pitch: clamp(raw.pitch, 0.8, 1.2, 1),
     voiceURI: typeof raw.voiceURI === 'string' ? raw.voiceURI.slice(0, 300) : '',
     continuousListening: raw.continuousListening === true,
+    // Old saves have no field: adaptation defaults on. Only explicit false off.
+    adaptiveTone: raw.adaptiveTone !== false,
   };
 }
 
@@ -86,6 +94,7 @@ export interface UtteranceLike {
   voice: VoiceLike | null;
   rate: number;
   pitch: number;
+  volume?: number;
   onstart: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((event?: { error?: string }) => void) | null;
@@ -125,6 +134,43 @@ function browserSpeechEnvironment(): SpeechEnvironment {
       ? (text) => new window.SpeechSynthesisUtterance(text) as unknown as UtteranceLike
       : undefined,
   };
+}
+
+export interface EffectiveSpeechParameters {
+  rate: number;
+  pitch: number;
+  volume: number;
+}
+
+/**
+ * Combine Betty's saved rate/pitch with the circumstantial multiplier.
+ * Predictable and clamped to the existing UI ranges; volume is tone-only.
+ */
+export function effectiveSpeechParameters(
+  settings: Pick<VoiceSettings, 'rate' | 'pitch'>,
+  toneSelection?: ToneSelection | null,
+): EffectiveSpeechParameters {
+  const tone = toneSelection?.params;
+  return {
+    rate: clamp(clamp(settings?.rate, 0.7, 1.3, 1) * clamp(tone?.rate, 0.5, 1.5, 1), 0.7, 1.3, 1),
+    pitch: clamp(clamp(settings?.pitch, 0.8, 1.2, 1) * clamp(tone?.pitch, 0.5, 1.5, 1), 0.8, 1.2, 1),
+    volume: clamp(tone?.volume, 0, 1, 1),
+  };
+}
+
+function trySetUtteranceValue<K extends 'lang' | 'voice' | 'rate' | 'pitch' | 'volume'>(
+  utterance: UtteranceLike,
+  key: K,
+  value: UtteranceLike[K],
+): void {
+  try {
+    // Some browser/voice implementations expose read-only or unsupported
+    // properties. Wording must still be spoken without an error.
+    if (key === 'volume' && !(key in utterance)) return;
+    utterance[key] = value;
+  } catch {
+    // Fallback: keep the browser default for this parameter.
+  }
 }
 
 /**
@@ -169,7 +215,7 @@ export class SpeechController {
     }
   }
 
-  speak(text: string, settings: VoiceSettings): boolean {
+  speak(text: string, settings: VoiceSettings, toneSelection?: ToneSelection | null): boolean {
     const clean = text.replace(/\s+/g, ' ').trim().slice(0, 500);
     if (!clean) return false;
     if (!this.supported || !this.synthesis || !this.createUtterance) {
@@ -181,10 +227,12 @@ export class SpeechController {
     const generation = ++this.generation;
     const utterance = this.createUtterance(clean);
     const voice = chooseItalianVoice(this.voices(), settings.voiceURI);
-    utterance.lang = 'it-IT';
-    utterance.voice = voice ?? null;
-    utterance.rate = clamp(settings.rate, 0.7, 1.3, 1);
-    utterance.pitch = clamp(settings.pitch, 0.8, 1.2, 1);
+    const parameters = effectiveSpeechParameters(settings, toneSelection);
+    trySetUtteranceValue(utterance, 'lang', 'it-IT');
+    trySetUtteranceValue(utterance, 'voice', voice ?? null);
+    trySetUtteranceValue(utterance, 'rate', parameters.rate);
+    trySetUtteranceValue(utterance, 'pitch', parameters.pitch);
+    trySetUtteranceValue(utterance, 'volume', parameters.volume);
     this.active = true;
     this.started = false;
 
@@ -221,7 +269,7 @@ export class SpeechController {
       if (this.synthesis?.speaking || this.synthesis?.pending) begin();
     }, 650);
     // Safety release if onend never arrives (known mobile speech quirk).
-    const estimatedMs = Math.min(45000, Math.max(5000, (clean.length * 95) / utterance.rate + 3500));
+    const estimatedMs = Math.min(45000, Math.max(5000, (clean.length * 95) / parameters.rate + 3500));
     this.safetyTimer = this.setTimer(() => {
       try { this.synthesis?.cancel(); } catch { /* already stopped */ }
       finish('timeout');

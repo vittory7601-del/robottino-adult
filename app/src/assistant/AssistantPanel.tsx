@@ -161,6 +161,19 @@ export default function AssistantPanel({
                 onChange={(event) => updateVoice({ rate: Number(event.target.value) })}
               />
             </label>
+            <label className="memory-toggle">
+              <input
+                type="checkbox"
+                checked={voiceSettings.adaptiveTone}
+                onChange={(event) => updateVoice({ adaptiveTone: event.target.checked })}
+              />
+              <span>Adatta il tono alle circostanze</span>
+            </label>
+            <p className="voice-privacy tone-privacy">
+              Il tono cambia solo parole, velocità, altezza e volume in base a
+              ora, tipo di risposta ed esito. Non è un’emozione reale e non
+              rileva il tuo stato d’animo; il tono calcolato non viene salvato.
+            </p>
             <p className="voice-privacy">
               “Parla” ascolta una frase. “Ascolto continuo” resta acceso finché
               non lo fermi e a ogni apertura richiede comunque il tuo tocco.

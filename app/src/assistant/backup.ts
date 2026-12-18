@@ -366,7 +366,13 @@ export function parseUnifiedBackup(
   if (!isObject(data.voce)
     || typeof data.voce.enabled !== 'boolean'
     || typeof data.voce.rate !== 'number' || typeof data.voce.pitch !== 'number'
-    || typeof data.voce.voiceURI !== 'string' || data.voce.voiceURI.length > 300) {
+    || typeof data.voce.voiceURI !== 'string' || data.voce.voiceURI.length > 300
+    // Old backups may omit these preferences; normalizeVoiceSettings fills
+    // continuousListening=false and adaptiveTone=true. If present, validate.
+    || (data.voce.continuousListening !== undefined
+      && typeof data.voce.continuousListening !== 'boolean')
+    || (data.voce.adaptiveTone !== undefined
+      && typeof data.voce.adaptiveTone !== 'boolean')) {
     return { ok: false, error: 'Impostazioni voce non valide: import annullato.' };
   }
   if (!isObject(data.personalizzazione)
