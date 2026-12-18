@@ -27,15 +27,16 @@ const check = (name, fn) => {
   }
 };
 
-check('registro contiene 94 stati unici: lotti A 30 + B 32 + C 32', () => {
-  assert.equal(mod.MICRO_INTERACTIONS.length, 94);
-  assert.equal(new Set(mod.MICRO_IDS).size, 94);
+check('registro contiene 126 stati unici: lotti A 30 + B 32 + C 32 + D 32', () => {
+  assert.equal(mod.MICRO_INTERACTIONS.length, 126);
+  assert.equal(new Set(mod.MICRO_IDS).size, 126);
   const counts = {};
   for (const item of mod.MICRO_INTERACTIONS) counts[item.category] = (counts[item.category] || 0) + 1;
   assert.deepEqual(counts, {
     'ascolto-ia': 8, 'espressioni-petto': 8, 'micro-gesti': 8, 'assistenza-sistema': 6,
     'scrivania-oggetti': 18, 'corpo-cooperazione': 14,
     'visiera-petto': 12, 'routine-assistenza': 20,
+    'ia-voce': 16, 'tocco-cooperazione': 16,
   });
 });
 
@@ -247,6 +248,96 @@ check('circostanze lotto C solo eventi oggettivi o scelti', () => {
 });
 
 
+check('comandi lotto D interazione IA e voce', () => {
+  const cases = [
+    ['Mostra onde audio', 'ai.audio-waves'], ['Mostra elaborazione dati', 'ai.data-processing'],
+    ['Mostra analisi grafico', 'ai.chart-analysis'], ['Mostra attesa dati', 'ai.waiting-data'],
+    ['Anteprima sincronizzazione', 'ai.sync-preview'], ['Mostra traduzione', 'ai.translation'],
+    ['Mostra riassunto', 'ai.summary'], ['Mostra checklist pronta', 'ai.checklist-ready'],
+    ['Mostra risposta in corso', 'ai.answer-progress'], ['Mostra prompt ricevuto', 'ai.prompt-received'],
+    ['Anteprima debug dolce', 'ai.gentle-debug'], ['Mostra connessione IA riuscita', 'ai.connected'],
+    ['Mostra IA pensa', 'ai.thinking-symbol'], ['Mostra voce pronta', 'ai.voice-ready'],
+    ['Mostra microfono spento', 'ai.microphone-off'], ['Mostra altoparlante', 'ai.voice-output'],
+  ];
+  for (const [text, id] of cases) {
+    assert.deepEqual(mod.parseVoiceControl(text).actions,
+      [{ id: 'micro.play', microId: id }], text);
+    assert.equal(mod.MICRO_BY_ID.get(id).category, 'ia-voce', text);
+    assert.ok(mod.MICRO_BY_ID.get(id).object !== 'none', text);
+  }
+  assert.match(mod.MICRO_BY_ID.get('ai.sync-preview').description, /non sincronizza/);
+  assert.match(mod.MICRO_BY_ID.get('ai.gentle-debug').description, /non esegue diagnosi/);
+});
+
+check('comandi lotto D tocco e cooperazione', () => {
+  const cases = [
+    ['Tocco testa', 'coop.touch-head'], ['Tocco mano', 'coop.touch-hand'],
+    ['Tocco petto', 'coop.touch-chest'], ['Carezza lenta', 'coop.slow-caress'],
+    ['Cinque alto', 'coop.high-five-high'], ['Stretta di mano simbolica', 'coop.handshake'],
+    ['Abbraccio laterale', 'coop.side-hug'], ['Sollevamento delicato', 'coop.gentle-lift'],
+    ['Post-it insieme', 'coop.sticky-together'], ['Indica insieme', 'coop.point-together'],
+    ['Lavoro di squadra', 'coop.teamwork'], ['Passa oggetto', 'coop.pass-object'],
+    ['Riceve oggetto', 'coop.receive-object'], ['Applauso insieme', 'coop.applause-together'],
+    ['Mostra incoraggiamento', 'coop.encouragement'], ['Mostra conforto', 'coop.comfort'],
+  ];
+  for (const [text, id] of cases) {
+    assert.deepEqual(mod.parseVoiceControl(text).actions,
+      [{ id: 'micro.play', microId: id }], text);
+    assert.equal(mod.MICRO_BY_ID.get(id).category, 'tocco-cooperazione', text);
+    assert.ok(mod.MICRO_BY_ID.get(id).object !== 'none', text);
+  }
+  // Varianti distinte dai duplicati dei lotti precedenti.
+  assert.equal(mod.parseMicroInteraction('Dammi il cinque').interaction.id, 'coop.high-five');
+  assert.equal(mod.parseMicroInteraction('Fai una carezza').interaction.id, 'coop.caress');
+  assert.equal(mod.parseMicroInteraction('Mostra post-it').interaction.id, 'desk.sticky-note');
+  assert.equal(mod.parseMicroInteraction('Lavoriamo insieme').interaction.id, 'desk.work-together');
+});
+
+check('lotto D negazioni ambiguità sequenza e annulla', () => {
+  for (const text of ['Non tocco testa', 'Non mostra onde audio', 'Mai carezza lenta']) {
+    assert.equal(mod.parseVoiceControl(text).status, 'negated', text);
+  }
+  assert.match(mod.parseVoiceControl('Tocco').reply, /testa, mano o petto/);
+  assert.match(mod.parseVoiceControl('Cinque').reply, /normale o il cinque alto/);
+  assert.match(mod.parseVoiceControl('Carezza').reply, /normale o la carezza lenta/);
+  assert.match(mod.parseVoiceControl('Sincronizzazione').reply, /anteprima/);
+  assert.match(mod.parseVoiceControl('Debug').reply, /anteprima debug dolce/);
+  assert.match(mod.parseVoiceControl('Voce').reply, /voce pronta o altoparlante/);
+  assert.match(mod.parseVoiceControl('Insieme').reply, /squadra.*post-it.*applauso/);
+  const seq = mod.parseVoiceControl('Tuta rossa, tocco testa e carezza lenta');
+  assert.equal(seq.status, 'actions', JSON.stringify(seq));
+  assert.deepEqual(seq.actions.map((a) => a.id),
+    ['personalization.color', 'micro.play', 'micro.play']);
+  assert.deepEqual(seq.actions.slice(1).map((a) => a.microId),
+    ['coop.touch-head', 'coop.slow-caress']);
+  assert.deepEqual(mod.parseVoiceControl('Annulla', { hasUndo: true }).actions,
+    [{ id: 'context.undo' }]);
+  const bad = mod.parseVoiceControl('Tocco testa, fai una cosa impossibile');
+  assert.equal(bad.status, 'clarify');
+  assert.match(bad.reply, /non eseguo/);
+});
+
+check('circostanze lotto D solo eventi reali o anteprime esplicite', () => {
+  assert.equal(mod.microForCircumstances({ audioWaves: true }).id, 'ai.audio-waves');
+  assert.equal(mod.microForCircumstances({ dataProcessing: true }).id, 'ai.data-processing');
+  assert.equal(mod.microForCircumstances({ chartAnalysisRequested: true }).id, 'ai.chart-analysis');
+  assert.equal(mod.microForCircumstances({ waitingData: true }).id, 'ai.waiting-data');
+  assert.equal(mod.microForCircumstances({ syncPreview: true }).id, 'ai.sync-preview');
+  assert.equal(mod.microForCircumstances({ translationRequested: true }).id, 'ai.translation');
+  assert.equal(mod.microForCircumstances({ summaryRequested: true }).id, 'ai.summary');
+  assert.equal(mod.microForCircumstances({ checklistReady: true }).id, 'ai.checklist-ready');
+  assert.equal(mod.microForCircumstances({ answerInProgress: true }).id, 'ai.answer-progress');
+  assert.equal(mod.microForCircumstances({ promptReceived: true }).id, 'ai.prompt-received');
+  assert.equal(mod.microForCircumstances({ gentleDebugPreview: true }).id, 'ai.gentle-debug');
+  assert.equal(mod.microForCircumstances({ aiConnected: true }).id, 'ai.connected');
+  assert.equal(mod.microForCircumstances({ aiThinkingSymbol: true }).id, 'ai.thinking-symbol');
+  assert.equal(mod.microForCircumstances({ voiceReady: true }).id, 'ai.voice-ready');
+  assert.equal(mod.microForCircumstances({ microphoneOff: true }).id, 'ai.microphone-off');
+  assert.equal(mod.microForCircumstances({ speaking: true, voiceSpeaking: true }).id, 'ai.voice-output');
+  assert.equal(mod.microForCircumstances({ speaking: true, timerDone: true }), null);
+});
+
+
 check('negazioni non eseguono', () => {
   for (const text of ['Non dormi sdraiato', 'Non inclina la testa', 'Mai sbadiglia']) {
     assert.equal(mod.parseVoiceControl(text).status, 'negated', text);
@@ -298,7 +389,7 @@ check('interruzione e regressioni Fase 12A', () => {
   assert.equal(mod.canInterruptMicro('assist.timer-done', 'face.happy'), false);
   assert.equal(mod.parseVoiceControl('Cambia il colore della tuta in rosso').status, 'actions');
   assert.equal(mod.parseVoiceControl('Balla').status, 'actions');
-  assert.match(mod.parseVoiceControl('Cosa posso dire qui?', { currentTopic: 'movimenti' }).reply, /94 stati/);
+  assert.match(mod.parseVoiceControl('Cosa posso dire qui?', { currentTopic: 'movimenti' }).reply, /126 stati/);
 });
 
 const failed = results.filter((item) => !item.ok);
