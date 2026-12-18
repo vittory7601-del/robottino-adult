@@ -3669,7 +3669,8 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       return shape;
     }
     var headShape = roundedRectShape(1.41, 1.01, 0.325);
-    headShape.holes.push(catFacePath(1.38, 0.96, -0.20));
+    // Apertura quasi a filo del display: niente fascia di peluche visibile attorno alla maschera.
+    headShape.holes.push(catFacePath(1.34, 0.94, -0.20));
     // v34: parte anteriore della testa estrusa in avanti del 20%
     // dello spessore; v35: ridotta del 10% dal fronte: depth 0,514 -> 0,4366,
     // retro invariato z -0,288, fronte z 0,357 -> 0,486.
