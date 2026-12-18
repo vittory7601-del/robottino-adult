@@ -1,11 +1,11 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import AvatarFrame, {
   type AvatarHandle,
   type AvatarView,
   type Expression,
   type Motion,
 } from './avatar/AvatarFrame';
-import AssistantPanel from './assistant/AssistantPanel';
+const AssistantPanel = lazy(() => import('./assistant/AssistantPanel'));
 import PwaStatus from './pwa/PwaStatus';
 import { interpret, normalize } from './assistant/intents';
 import {
@@ -25,7 +25,7 @@ import {
   type MemoryRecord, type MemorySettings,
 } from './assistant/memory';
 import type { PendingProposal } from './assistant/MemoryPanel';
-import OrganizerPanel from './assistant/OrganizerPanel';
+const OrganizerPanel = lazy(() => import('./assistant/OrganizerPanel'));
 import {
   MAX_ORGANIZER_ITEMS, OrganizerStore, buildOrganizerExport, describeDay,
   describeList, findItems, formatDueAt, formatDuration, itemLabel,
@@ -38,8 +38,10 @@ import {
   normalizeLocalAiBaseUrl, saveLocalAiSettings, type LocalAiSettings,
 } from './assistant/localAi';
 import { FALLBACKS } from './assistant/replies';
-import WellbeingPanel, { type WellbeingAvatarCue } from './assistant/WellbeingPanel';
-import CameraPanel, { type CameraAvatarCue } from './assistant/CameraPanel';
+import type { WellbeingAvatarCue } from './assistant/WellbeingPanel';
+import type { CameraAvatarCue } from './assistant/CameraPanel';
+const WellbeingPanel = lazy(() => import('./assistant/WellbeingPanel'));
+const CameraPanel = lazy(() => import('./assistant/CameraPanel'));
 import {
   buildUnifiedBackup, clearPersonalImage, clearPersonalization, jsonBytes,
   parseUnifiedBackup, readPersonalization, writePersonalization,
@@ -82,7 +84,27 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'parla', label: 'Parla' },
 ];
 
-type Panel = 'chat' | 'movimenti' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | null;
+type Panel = 'chat' | 'movimenti' | 'altro' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | null;
+type SecondaryPanel = 'chat' | 'organizza' | 'benessere' | 'fotocamera' | 'dati';
+
+const CHOICES_KEY = 'robottino-adult-personalizzazione-v1';
+const BACKGROUND_KEY = 'robottino-adult-sfondo-v1';
+const STUDIO_SNAPSHOT_KEY = 'robottino-adult-studio-moderno-snapshot-v1';
+const COMIC_KEY = 'robottino-adult-fumetto-v1';
+// Fase 11 "Studio moderno": only existing personalisation controls.
+// Scene size "piccola" = 0.76 in the sheet; no accessory, classic mask,
+// subtle proportions only (head unchanged, nothing humanised/lengthened).
+const STUDIO_PRESET = {
+  bodyColor: '#e8f1fb', maskColor: '#07182e', borderColor: '#334155',
+  eyeColor: '#22d3ee', maskType: 'classica', roundEyes: false, maskFace: false,
+  headScale: 1, bodyScale: 0.98, armLength: 0.96,
+  legLength: 1, legWidth: 0.98, footSize: 0.96,
+  bow: false, cap: false, glasses: false, star: false, heart: false,
+  headphones: false, scarf: false,
+  backgroundMode: 'galleria', backgroundGallery: 'studio-moderno',
+  backgroundFit: 'cover', sceneSize: 'piccola',
+  emotionSymbol: 'nessuno', comicEnabled: false, comicUserEnabled: false,
+} as const;
 
 interface DueAlert {
   id: string;
@@ -97,6 +119,12 @@ export default function App() {
   const [view, setView] = useState<AvatarView>('animazioni');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
+  const [dockVisible, setDockVisible] = useState(true);
+  const [visitedPanels, setVisitedPanels] = useState<SecondaryPanel[]>([]);
+  const [studioSnapshot, setStudioSnapshot] = useState<boolean>(() => {
+    try { return localStorage.getItem(STUDIO_SNAPSHOT_KEY) !== null; } catch { return false; }
+  });
+  const lastActivityRef = useRef(Date.now());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [thinking, setThinking] = useState(false);
   const [draft, setDraft] = useState('');
@@ -416,6 +444,162 @@ export default function App() {
     setView(next);
     setSheetUi(next);
   };
+
+  const markActivity = () => {
+    lastActivityRef.current = Date.now();
+    if (!speakingRef.current) setDockVisible(true);
+  };
+
+  const autoHideBlocked = () => {
+    if (speakingRef.current || listeningRef.current || thinking || localAiBusy
+      || localAiChecking || pendingProposal || dueAlert || panel === 'fotocamera') return true;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
+    // Confirmation/editing surfaces and open detail sections stay put.
+    return Boolean(document.querySelector(
+      '.panel:not([hidden]) [role="alertdialog"], .panel:not([hidden]) .data-preview, '
+      + '.panel:not([hidden]) button.danger, .panel:not([hidden]) details[open]',
+    ));
+  };
+
+  // Fase 11: windows and dock retract by themselves. A panel/sheet closes
+  // after 14 s without interaction; the dock then leaves only a discreet
+  // handle after 6 s. Writing/focus, confirmations, camera, voice and
+  // running operations block auto-hide. Panels stay mounted once visited,
+  // so drafts and internal state survive hiding.
+  useEffect(() => {
+    if (speaking) {
+      setDockVisible(false);
+      return undefined;
+    }
+    if (panel || sheetUi) {
+      // Restore the dock together with the panel/sheet after speech.
+      lastActivityRef.current = Date.now();
+      setDockVisible(true);
+    }
+    const timer = window.setInterval(() => {
+      const idle = Date.now() - lastActivityRef.current;
+      if ((panel || sheetUi) && idle >= 14_000 && !autoHideBlocked()) {
+        if (panel === 'chat') stopVoiceAndListening();
+        if (panel === 'benessere') speechRef.current?.stop();
+        setPanel(null);
+        setSheetUi(null);
+        lastActivityRef.current = Date.now();
+      } else if (!panel && !sheetUi && idle >= 6_000 && !autoHideBlocked()) {
+        setDockVisible(false);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+    // autoHideBlocked reads current render state; interval is refreshed
+    // whenever the relevant UI state changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel, sheetUi, speaking, listening, thinking, localAiBusy, localAiChecking, pendingProposal, dueAlert]);
+
+  useEffect(() => {
+    if (panel && panel !== 'movimenti' && panel !== 'altro') {
+      const secondary = panel as SecondaryPanel;
+      setVisitedPanels((current) => (current.includes(secondary) ? current : [...current, secondary]));
+    }
+    if (panel || sheetUi) {
+      lastActivityRef.current = Date.now();
+      if (!speakingRef.current) setDockVisible(true);
+    }
+  }, [panel, sheetUi]);
+
+  const closeFromOutside = () => {
+    lastActivityRef.current = Date.now();
+    if (panel && panel !== 'fotocamera' && !autoHideBlocked()) {
+      if (panel === 'chat') stopVoiceAndListening();
+      if (panel === 'benessere') speechRef.current?.stop();
+      setPanel(null);
+      setDockVisible(true);
+    } else if (sheetUi && !autoHideBlocked()) {
+      setSheetUi(null);
+      setDockVisible(true);
+    }
+  };
+
+  const handleOutsidePointer = (event: ReactPointerEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('.panel, .bottom-bar, .dock-handle, .pwa-status, .due-alert, button, input, select, textarea, a, summary, label')) {
+      markActivity();
+      return;
+    }
+    closeFromOutside();
+  };
+
+  const applyStudioPreset = () => {
+    try {
+      if (localStorage.getItem(STUDIO_SNAPSHOT_KEY) === null) {
+        localStorage.setItem(STUDIO_SNAPSHOT_KEY, JSON.stringify({
+          choices: localStorage.getItem(CHOICES_KEY),
+          background: localStorage.getItem(BACKGROUND_KEY),
+          comic: localStorage.getItem(COMIC_KEY),
+        }));
+      }
+      let current: Record<string, unknown> = {};
+      try { current = JSON.parse(localStorage.getItem(CHOICES_KEY) || '{}') as Record<string, unknown>; } catch { current = {}; }
+      localStorage.setItem(CHOICES_KEY, JSON.stringify({ ...current, ...STUDIO_PRESET }));
+      localStorage.setItem(BACKGROUND_KEY, JSON.stringify({
+        backgroundPreset: current.backgroundPreset ?? 'azzurro',
+        backgroundMode: 'galleria', backgroundFit: 'cover',
+        backgroundGallery: 'studio-moderno', sceneSize: 'piccola',
+        roomLight: current.roomLight ?? 'giorno', roomVariant: current.roomVariant ?? 'azzurra',
+      }));
+      let comic: Record<string, unknown> = {};
+      try { comic = JSON.parse(localStorage.getItem(COMIC_KEY) || '{}') as Record<string, unknown>; } catch { comic = {}; }
+      localStorage.setItem(COMIC_KEY, JSON.stringify({
+        ...comic, comicEnabled: false, comicUserEnabled: false, emotionSymbol: 'nessuno',
+      }));
+      setStudioSnapshot(true);
+    } catch { /* storage unavailable: preset simply does not apply */ }
+    stopVoiceAndListening();
+    setPanel(null);
+    setSheetUi(null);
+    setView('personalizzazione');
+    setAvatarReloadKey((key) => key + 1);
+    markActivity();
+  };
+
+  const restoreStudioPreset = () => {
+    try {
+      const raw = localStorage.getItem(STUDIO_SNAPSHOT_KEY);
+      if (raw !== null) {
+        const snapshot = JSON.parse(raw) as { choices: string | null; background: string | null; comic?: string | null };
+        if (snapshot.choices === null) localStorage.removeItem(CHOICES_KEY);
+        else localStorage.setItem(CHOICES_KEY, snapshot.choices);
+        if (snapshot.background === null) localStorage.removeItem(BACKGROUND_KEY);
+        else localStorage.setItem(BACKGROUND_KEY, snapshot.background);
+        if (snapshot.comic === null) localStorage.removeItem(COMIC_KEY);
+        else if (typeof snapshot.comic === 'string') localStorage.setItem(COMIC_KEY, snapshot.comic);
+        localStorage.removeItem(STUDIO_SNAPSHOT_KEY);
+      }
+      setStudioSnapshot(false);
+    } catch { /* keep current choices if snapshot is unreadable */ }
+    stopVoiceAndListening();
+    setPanel(null);
+    setSheetUi(null);
+    setView('personalizzazione');
+    setAvatarReloadKey((key) => key + 1);
+    markActivity();
+  };
+
+  // Optional preview link: ?preset=studio-moderno applies the reversible
+  // preset once per browser session (snapshot still protects prior choices).
+  const studioPresetParamDone = useRef(false);
+  useEffect(() => {
+    if (studioPresetParamDone.current) return;
+    studioPresetParamDone.current = true;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('preset') === 'studio-moderno'
+        && sessionStorage.getItem('robottino-studio-param') !== 'done') {
+        sessionStorage.setItem('robottino-studio-param', 'done');
+        applyStudioPreset();
+      }
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const runAction = (action: AssistantAction) => {
     if (action.type === 'motion') avatarRef.current?.sendMotion(action.value);
@@ -1623,7 +1807,13 @@ export default function App() {
   sendChatRef.current = sendChat;
 
   return (
-    <main className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}`}>
+    <main
+      className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}${dockVisible ? '' : ' dock-hidden'}`}
+      onPointerDown={handleOutsidePointer}
+      onKeyDown={markActivity}
+      onFocusCapture={markActivity}
+      onInputCapture={markActivity}
+    >
       {/* Avatar layer: always large in the foreground. In portrait the
           discreet panel overlays only the empty lower area while the
           character rises at the same size; it does not shrink the stage. */}
@@ -1635,11 +1825,15 @@ export default function App() {
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
           speaking={speaking}
-          panelOpen={speaking ? false : panel === 'chat' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' ? 'chat' : panel !== null}
+          onOutsideTap={closeFromOutside}
+          onActivity={markActivity}
+          onStudioPreset={applyStudioPreset}
+          onRestorePreset={restoreStudioPreset}
+          panelOpen={speaking ? false : panel === 'chat' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' ? 'chat' : panel !== null}
         />
       </section>
 
-      <PwaStatus />
+      <PwaStatus mode="alerts" />
 
       {speaking && (
         <button
@@ -1720,7 +1914,9 @@ export default function App() {
         </section>
       )}
 
-      {panel === 'chat' && (
+      {(panel === 'chat' || visitedPanels.includes('chat')) && (
+        <div className="panel-shell" hidden={panel !== 'chat'}>
+          <Suspense fallback={<section className="panel" aria-label="Chat con Robottino"><p role="status">Carico…</p></section>}>
         <AssistantPanel
           messages={messages}
           thinking={thinking}
@@ -1801,9 +1997,13 @@ export default function App() {
           onCheckLocalAi={() => { void checkLocalAi(); }}
           onStopLocalAi={stopLocalAi}
         />
+          </Suspense>
+        </div>
       )}
 
-      {panel === 'organizza' && (
+      {(panel === 'organizza' || visitedPanels.includes('organizza')) && (
+        <div className="panel-shell" hidden={panel !== 'organizza'}>
+          <Suspense fallback={<section className="panel" aria-label="Organizza"><p role="status">Carico…</p></section>}>
         <OrganizerPanel
           items={organizerItems}
           backend={organizerBackend}
@@ -1867,9 +2067,13 @@ export default function App() {
           onRequestNotifications={requestNotifications}
           onDisableNotifications={disableNotifications}
         />
+          </Suspense>
+        </div>
       )}
 
-      {panel === 'benessere' && (
+      {(panel === 'benessere' || visitedPanels.includes('benessere')) && (
+        <div className="panel-shell" hidden={panel !== 'benessere'}>
+          <Suspense fallback={<section className="panel" aria-label="Benessere"><p role="status">Carico…</p></section>}>
         <WellbeingPanel
           state={wellbeing}
           game={game}
@@ -1924,8 +2128,13 @@ export default function App() {
                 && (item.text === WATER_REMINDER_TEXT || item.text === MOVEMENT_REMINDER_TEXT))));
           }}
         />
+          </Suspense>
+        </div>
       )}
 
+      {(panel === 'fotocamera' || visitedPanels.includes('fotocamera')) && (
+        <div className="panel-shell" hidden={panel !== 'fotocamera'}>
+          <Suspense fallback={<section className="panel" aria-label="Fotocamera"><p role="status">Carico…</p></section>}>
       <CameraPanel
         active={panel === 'fotocamera'}
         deleteNonce={cameraDeleteNonce}
@@ -1934,8 +2143,12 @@ export default function App() {
         onPhotoPresence={(present) => { cameraPhotoPresentRef.current = present; setCameraPhotoPresent(present); }}
         onAvatarCue={cameraCue}
       />
+          </Suspense>
+        </div>
+      )}
 
-      {panel === 'dati' && (
+      {(panel === 'dati' || visitedPanels.includes('dati')) && (
+        <div className="panel-shell" hidden={panel !== 'dati'}>
         <Suspense fallback={<section className="panel data-panel" aria-label="Dati e privacy"><p role="status">Carico Dati e privacy…</p></section>}>
           <DataPanel
             refreshKey={dataRefreshKey}
@@ -1961,73 +2174,35 @@ export default function App() {
             onDelete={deleteDataCategory}
           />
         </Suspense>
+        </div>
       )}
 
-      <footer className="bottom-bar">
-        <button
-          type="button"
-          className={sheetUi === 'animazioni' ? 'on' : ''}
-          aria-pressed={sheetUi === 'animazioni'}
-          onClick={() => toggleSheet('animazioni')}
-        >
-          Animazioni
+      {panel === 'altro' && (
+        <section className="panel altro-panel" aria-label="Altre funzioni">
+          <div className="altro-grid">
+            <button type="button" className={sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={sheetUi === 'animazioni'} onClick={() => toggleSheet('animazioni')}>Animazioni</button>
+            <button type="button" onClick={() => togglePanel('organizza')}>Organizza</button>
+            <button type="button" onClick={() => togglePanel('benessere')}>Benessere</button>
+            <button type="button" onClick={() => togglePanel('fotocamera')}>Fotocamera</button>
+            <button type="button" onClick={() => togglePanel('dati')}>Dati</button>
+            <button type="button" onClick={applyStudioPreset}>Studio moderno</button>
+            <button type="button" disabled={!studioSnapshot} onClick={restoreStudioPreset}>Ripristina precedente</button>
+          </div>
+          <PwaStatus mode="full" />
+        </section>
+      )}
+
+      {!dockVisible && !speaking && (
+        <button type="button" className="dock-handle" aria-label="Mostra comandi" onClick={() => { markActivity(); setDockVisible(true); }}>
+          <span aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          className={sheetUi === 'personalizzazione' ? 'on' : ''}
-          aria-pressed={sheetUi === 'personalizzazione'}
-          onClick={() => toggleSheet('personalizzazione')}
-        >
-          Personalizza
-        </button>
-        <button
-          type="button"
-          className={panel === 'movimenti' ? 'on' : ''}
-          aria-pressed={panel === 'movimenti'}
-          onClick={() => togglePanel('movimenti')}
-        >
-          Movimenti
-        </button>
-        <button
-          type="button"
-          className={panel === 'chat' ? 'on' : ''}
-          aria-pressed={panel === 'chat'}
-          onClick={() => togglePanel('chat')}
-        >
-          Chat
-        </button>
-        <button
-          type="button"
-          className={panel === 'organizza' ? 'on' : ''}
-          aria-pressed={panel === 'organizza'}
-          onClick={() => togglePanel('organizza')}
-        >
-          Organizza
-        </button>
-        <button
-          type="button"
-          className={panel === 'benessere' ? 'on' : ''}
-          aria-pressed={panel === 'benessere'}
-          onClick={() => togglePanel('benessere')}
-        >
-          Benessere
-        </button>
-        <button
-          type="button"
-          className={panel === 'fotocamera' ? 'on' : ''}
-          aria-pressed={panel === 'fotocamera'}
-          onClick={() => togglePanel('fotocamera')}
-        >
-          Fotocamera
-        </button>
-        <button
-          type="button"
-          className={panel === 'dati' ? 'on' : ''}
-          aria-pressed={panel === 'dati'}
-          onClick={() => togglePanel('dati')}
-        >
-          Dati
-        </button>
+      )}
+
+      <footer className="bottom-bar" aria-label="Comandi principali">
+        <button type="button" className={panel === 'chat' ? 'on' : ''} aria-pressed={panel === 'chat'} onClick={() => togglePanel('chat')}>Chat</button>
+        <button type="button" className={panel === 'movimenti' ? 'on' : ''} aria-pressed={panel === 'movimenti'} onClick={() => togglePanel('movimenti')}>Movimenti</button>
+        <button type="button" className={sheetUi === 'personalizzazione' ? 'on' : ''} aria-pressed={sheetUi === 'personalizzazione'} onClick={() => toggleSheet('personalizzazione')}>Personalizza</button>
+        <button type="button" className={panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={panel === 'altro'} onClick={() => togglePanel('altro')}>Altro</button>
       </footer>
     </main>
   );
