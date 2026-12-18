@@ -27,7 +27,7 @@ autorizzazione esplicita di Betty.
 | 10 — IA locale opzionale | Branch separato `fase-10-ia-locale`, nessun merge | Client loopback per llama-server in Termux sullo stesso telefono, spento di default, comandi locali prioritari, prova connessione, timeout/stop e fallback onesto. |
 | 11 — Interfaccia snella e moderna | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge | Dock con 4 azioni e menu Altro, finestre a scomparsa, grafica blu notte/grafite matura, pannelli secondari lazy, precache essenziale, preset reversibile Studio moderno, ascolto continuo facoltativo e tono circostanziale 0.11.2. Dettagli in `docs/FASE-11-SNELLO-MODERNO.md`. |
 | 12A — Controllo vocale | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge, versione pubblicata 0.12.0 | Registro azioni tipizzato/validato, navigazione vocale con sezioni e aiuto contestuale, personalizzazione vocale completa tramite bridge allowlist, look, configurazioni nominate, contesto/annulla e sequenze fino a 3 azioni. Dettagli in `docs/FASE-12A-CONTROLLO-VOCALE.md`. Telefono/microfono reale NON TESTATO. |
-| 13 — Micro-interazioni lotti A+B+C+D | Lavoro locale su copia Fase 11/12A, versione 0.16.0, nessuna pubblicazione in questo incremento | Motore compositivo leggero con 126 stati: 30 lotto A + 32 lotto B scrivania/oggetti e corpo/cooperazione + 32 lotto C visiera/petto e routine scelta/assistenza + 32 lotto D interazione IA/voce e tocco/cooperazione; catalogo Movimenti con ricerca, simboli/oggetti SVG leggeri a lato, comandi voce/testo e circostanze reali o anteprime esplicite. Dettagli in `docs/FASE-13-MICRO-INTERAZIONI.md`. Telefono reale NON TESTATO. |
+| 13 — Micro-interazioni lotti A+B+C+D+E+F | Lavoro locale su copia Fase 11/12A, versione 0.17.0, nessuna pubblicazione in questo incremento | Motore compositivo leggero con 158 stati: 30 lotto A + 32 lotto B + 32 lotto C + 32 lotto D + 32 lotto E diagnostica/sistema; lotto F archivio Movimenti consultabile con filtri categoria/lotto, ricerca, conteggi, comando e stato IMPLEMENTATO, preferiti/recenti locali, simboli SVG leggeri, comandi voce/testo e circostanze reali o anteprime esplicite. Non sono 1.000 animazioni separate: le varianti atlanti residue restano archivio futuro. Dettagli in `docs/FASE-13-MICRO-INTERAZIONI.md`. Telefono reale NON TESTATO. |
 
 `main` è al merge PR #9 (`c26737efc02d99841e84e5bfdc3b6da458ac0d0a`) e
 contiene le Fasi 1–9, inclusa la scelta fotocamera davanti/dietro. Le PR
@@ -46,13 +46,16 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 - **Avatar:** Robottino resta protagonista a figura intera; pannelli e chat
   sono discreti in basso e non devono coprire volto/corpo.
 - **Animazioni e movimenti:** Saluta, Cammina, Balla, Salta, Sì, No, Inchino,
-  Seduto, Bravo, Abbraccio, più espressioni. **Micro-interazioni:** 126 stati
-  compositivi in Movimenti (ascolto, pensiero, ricerca, offline, espressioni,
-  petto, micro-gesti, sonno, timer/promemoria, aggiornamento, errore,
-  scrivania/oggetti, corpo/cooperazione, visiera/petto, routine scelta,
-  interazione IA/voce e tocco/cooperazione in anteprima),
-  comandabili a voce/testo e collegati a circostanze reali; vedi
-  `docs/FASE-13-MICRO-INTERAZIONI.md`.
+  Seduto, Bravo, Abbraccio, più espressioni. **Micro-interazioni:** 158 stati
+  compositivi in Movimenti, lotti A-E (ascolto, pensiero, ricerca, offline,
+  espressioni, petto, micro-gesti, sonno, timer/promemoria, aggiornamento,
+  errore, scrivania/oggetti, corpo/cooperazione, visiera/petto, routine
+  scelta, interazione IA/voce, tocco/cooperazione e diagnostica/sistema).
+  Il lotto F è l’archivio consultabile con filtri categoria/lotto, ricerca,
+  conteggi, comando vocale mostrato, stato IMPLEMENTATO e preferiti/recenti
+  solo locali. Comandabili a voce/testo e collegati a circostanze reali o
+  anteprime esplicite; batteria/Wi-Fi/sensori/riavvio/manutenzione non
+  inventano valori. Vedi `docs/FASE-13-MICRO-INTERAZIONI.md`.
 - **Personalizza:** nome, colori, maschere Classica/Con viso/Dolce, aspetto,
   accessori, personalità, configurazioni con nome in IndexedDB
   (salva/richiama/duplica/rinomina/esporta/importa/elimina/ripristina).
