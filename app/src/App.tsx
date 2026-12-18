@@ -11,7 +11,10 @@ import { interpret, normalize } from './assistant/intents';
 import {
   RecognitionController,
   SpeechController,
+  isClearContinuousTranscript,
   isClearTranscript,
+  isStopListeningCommand,
+  isStopVoiceCommand,
   italianVoices,
   loadVoiceSettings,
   saveVoiceSettings,
@@ -132,6 +135,10 @@ export default function App() {
   const [voices, setVoices] = useState<VoiceLike[]>([]);
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
+  // Continuous listening is a remembered preference, never an auto-start:
+  // desired starts false on every opening/reload and needs Betty's tap.
+  const [continuousDesired, setContinuousDesired] = useState(false);
+  const [continuousNeedsTap, setContinuousNeedsTap] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('Voce spenta. Accendila se vuoi ascoltare le risposte.');
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
   const [memorySettings, setMemorySettings] = useState<MemorySettings>({ historyEnabled: false });
@@ -168,6 +175,30 @@ export default function App() {
   const listeningRef = useRef(false);
   const finalExpressionRef = useRef<Expression>('felice');
   const recognitionOutcomeRef = useRef<'none' | 'final' | 'error' | 'cancelled'>('none');
+  const continuousDesiredRef = useRef(false);
+  const continuousNeedsTapRef = useRef(false);
+  const recognitionModeRef = useRef<'single' | 'continuous' | null>(null);
+  const continuousRestartTimerRef = useRef<number | undefined>(undefined);
+  const continuousRestartAttemptsRef = useRef(0);
+  const continuousRapidEndsRef = useRef(0);
+  const continuousProcessingRef = useRef(false);
+  const continuousExplicitStartRef = useRef(false);
+  const continuousVisibilityResumeRef = useRef(false);
+  const continuousLastNoticeRef = useRef(0);
+  const thinkingRef = useRef(false);
+  const localAiBusyRef = useRef(false);
+  const panelRef = useRef<Panel>(null);
+  const continuousEventRef = useRef<{
+    final: (text: string, confidence: number) => void;
+    error: (message: string, code: string) => void;
+    end: (info: { continuous: boolean; cancelled: boolean; errorCode: string; sessionMs: number }) => void;
+    resume: () => void;
+  }>({
+    final: (_text: string, _confidence: number) => undefined,
+    error: (_message: string, _code: string) => undefined,
+    end: (_info: { continuous: boolean; cancelled: boolean; errorCode: string; sessionMs: number }) => undefined,
+    resume: () => undefined,
+  });
   const sendChatRef = useRef<(text: string, fromVoice?: boolean) => void>(() => undefined);
   const memoryStoreRef = useRef<MemoryStore | null>(null);
   if (!memoryStoreRef.current) memoryStoreRef.current = new MemoryStore();
@@ -207,6 +238,7 @@ export default function App() {
         if (reason === 'stopped') setVoiceStatus('Voce fermata.');
         else if (reason === 'timeout') setVoiceStatus('Voce fermata per sicurezza: il browser non ha segnalato la fine.');
         else if (reason === 'ended') setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
+        continuousEventRef.current.resume();
       },
       onError: (message) => setVoiceStatus(message),
       onVoices: (nextVoices) => setVoices(nextVoices),
@@ -219,7 +251,10 @@ export default function App() {
       onStart: () => {
         listeningRef.current = true;
         setListening(true);
-        setVoiceStatus('Sto ascoltando una frase…');
+        continuousVisibilityResumeRef.current = false;
+        setVoiceStatus(recognitionModeRef.current === 'continuous'
+          ? 'Ascolto continuo attivo. Puoi parlare.'
+          : 'Sto ascoltando una frase…');
         setView('personalizzazione');
         setSheetUi(null);
         avatarRef.current?.sendExpression('ascolta');
@@ -227,32 +262,13 @@ export default function App() {
       },
       onInterim: (text) => {
         setDraft(text);
-        setVoiceStatus('Sto ascoltando…');
+        setVoiceStatus(recognitionModeRef.current === 'continuous'
+          ? 'Ascolto continuo attivo. Puoi parlare.'
+          : 'Sto ascoltando…');
       },
-      onFinal: (text, confidence) => {
-        recognitionOutcomeRef.current = 'final';
-        setDraft(text);
-        avatarRef.current?.sendExpression('felice');
-        avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
-        if (isClearTranscript(text, confidence)) {
-          setVoiceStatus('Ho capito. Invio la frase…');
-          sendChatRef.current(text, true);
-        } else {
-          setVoiceStatus('Ho sentito questa frase, ma non sono sicuro: controllala e premi Invia.');
-        }
-      },
-      onError: (message) => {
-        recognitionOutcomeRef.current = 'error';
-        setVoiceStatus(message);
-        if (!speakingRef.current) avatarRef.current?.sendExpression('calmo');
-      },
-      onEnd: () => {
-        listeningRef.current = false;
-        setListening(false);
-        if (recognitionOutcomeRef.current === 'none') {
-          setVoiceStatus('Ascolto terminato. Puoi riprovare o scrivere.');
-        }
-      },
+      onFinal: (text, confidence) => continuousEventRef.current.final(text, confidence),
+      onError: (message, code) => continuousEventRef.current.error(message, code),
+      onEnd: (info) => continuousEventRef.current.end(info),
     });
   }
 
@@ -273,6 +289,224 @@ export default function App() {
       setSpeaking(false);
     }
     return started;
+  };
+
+
+  const clearContinuousRestart = () => {
+    if (continuousRestartTimerRef.current !== undefined) {
+      window.clearTimeout(continuousRestartTimerRef.current);
+      continuousRestartTimerRef.current = undefined;
+    }
+  };
+
+  const continuousBlocker = () => (
+    speakingRef.current
+    || thinkingRef.current
+    || localAiBusyRef.current
+    || continuousProcessingRef.current
+    || document.hidden
+    || panelRef.current === 'fotocamera'
+    || Boolean(pendingProposalRef.current)
+    || Boolean(pendingConfirmRef.current)
+    || Boolean(dueAlertRef.current)
+  );
+
+  const pauseContinuousRecognition = () => {
+    clearContinuousRestart();
+    if (recognitionModeRef.current === 'continuous' && recognitionRef.current?.listening) {
+      recognitionRef.current.cancel();
+    }
+    listeningRef.current = false;
+    setListening(false);
+  };
+
+  const scheduleContinuousRestart = (delay = 350) => {
+    if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+    clearContinuousRestart();
+    continuousRestartTimerRef.current = window.setTimeout(() => {
+      continuousRestartTimerRef.current = undefined;
+      if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+      if (continuousBlocker()) return;
+      if (recognitionRef.current?.listening) {
+        scheduleContinuousRestart(350);
+        return;
+      }
+      recognitionModeRef.current = 'continuous';
+      const started = recognitionRef.current?.start({ continuous: true }) ?? false;
+      if (!started && continuousDesiredRef.current) {
+        continuousNeedsTapRef.current = true;
+        setContinuousNeedsTap(true);
+        setVoiceStatus('Ascolto continuo in pausa. Tocca “Riprendi ascolto” per continuare.');
+      }
+    }, delay);
+  };
+
+  const stopContinuousListening = (message = 'Ascolto continuo fermato.', savePreference = false) => {
+    continuousDesiredRef.current = false;
+    setContinuousDesired(false);
+    continuousNeedsTapRef.current = false;
+    setContinuousNeedsTap(false);
+    continuousProcessingRef.current = false;
+    clearContinuousRestart();
+    if (recognitionModeRef.current === 'continuous') {
+      recognitionModeRef.current = null;
+      recognitionRef.current?.cancel();
+    }
+    listeningRef.current = false;
+    setListening(false);
+    if (savePreference && voiceSettingsRef.current.continuousListening) {
+      const saved = saveVoiceSettings({ ...voiceSettingsRef.current, continuousListening: false });
+      voiceSettingsRef.current = saved;
+      setVoiceSettings(saved);
+    }
+    setVoiceStatus(message);
+    if (!speakingRef.current) avatarRef.current?.sendExpression('calmo');
+  };
+
+  const startContinuousListening = () => {
+    const saved = saveVoiceSettings({ ...voiceSettingsRef.current, continuousListening: true });
+    voiceSettingsRef.current = saved;
+    setVoiceSettings(saved);
+    continuousDesiredRef.current = true;
+    setContinuousDesired(true);
+    continuousNeedsTapRef.current = false;
+    setContinuousNeedsTap(false);
+    continuousRestartAttemptsRef.current = 0;
+    continuousRapidEndsRef.current = 0;
+    if (continuousBlocker()) {
+      setVoiceStatus('Ascolto continuo pronto: partirà appena Robottino ha finito.');
+      return;
+    }
+    if (recognitionRef.current?.listening && recognitionModeRef.current === 'continuous') return;
+    if (recognitionRef.current?.listening) recognitionRef.current.cancel();
+    recognitionModeRef.current = 'continuous';
+    continuousExplicitStartRef.current = true;
+    const started = recognitionRef.current?.start({ continuous: true }) ?? false;
+    continuousExplicitStartRef.current = false;
+    if (!started && continuousDesiredRef.current) {
+      continuousNeedsTapRef.current = true;
+      setContinuousNeedsTap(true);
+      setVoiceStatus('Ascolto continuo in pausa. Tocca “Riprendi ascolto” per continuare.');
+    }
+  };
+
+  const toggleContinuousListening = (enabled: boolean) => {
+    if (enabled) startContinuousListening();
+    else stopContinuousListening('Ascolto continuo fermato.', true);
+  };
+
+  const resumeContinuousListening = () => {
+    if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+    if (continuousBlocker()) {
+      pauseContinuousRecognition();
+      return;
+    }
+    if (!recognitionRef.current?.listening) scheduleContinuousRestart(450);
+  };
+
+  continuousEventRef.current = {
+    resume: resumeContinuousListening,
+    final: (text, confidence) => {
+      if (recognitionModeRef.current === 'continuous') {
+        if (isStopListeningCommand(text)) {
+          setDraft('');
+          stopContinuousListening('Ascolto continuo fermato.', true);
+          return;
+        }
+        if (isStopVoiceCommand(text)) {
+          speechRef.current?.stop();
+          speakingRef.current = false;
+          setSpeaking(false);
+          setDraft('');
+          setVoiceStatus('Voce fermata. Ascolto continuo attivo.');
+          scheduleContinuousRestart(500);
+          return;
+        }
+        if (!isClearContinuousTranscript(text, confidence)) {
+          setDraft('');
+          setVoiceStatus('Non ho capito bene. Continuo ad ascoltare.');
+          return;
+        }
+        recognitionOutcomeRef.current = 'final';
+        continuousProcessingRef.current = true;
+        continuousRestartAttemptsRef.current = 0;
+        continuousRapidEndsRef.current = 0;
+        pauseContinuousRecognition();
+        setDraft(text);
+        avatarRef.current?.sendExpression('felice');
+        avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
+        setVoiceStatus('Ho capito. Ascolto in pausa mentre rispondo…');
+        sendChatRef.current(text, true);
+        return;
+      }
+      recognitionOutcomeRef.current = 'final';
+      setDraft(text);
+      avatarRef.current?.sendExpression('felice');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
+      if (isClearTranscript(text, confidence)) {
+        setVoiceStatus('Ho capito. Invio la frase…');
+        sendChatRef.current(text, true);
+      } else {
+        setVoiceStatus('Ho sentito questa frase, ma non sono sicuro: controllala e premi Invia.');
+      }
+    },
+    error: (message, code) => {
+      if (recognitionModeRef.current === 'continuous') {
+        const fatal = ['not-allowed', 'service-not-allowed', 'audio-capture',
+          'language-not-supported', 'unsupported'].includes(code)
+          || (code === 'start-failed' && continuousExplicitStartRef.current);
+        if (fatal) {
+          stopContinuousListening(message, false);
+          return;
+        }
+        if (code === 'start-failed' && continuousVisibilityResumeRef.current) {
+          continuousNeedsTapRef.current = true;
+          setContinuousNeedsTap(true);
+          setVoiceStatus('Ascolto continuo in pausa. Tocca “Riprendi ascolto” per continuare.');
+          return;
+        }
+        // no-speech/aborted/network are transient in continuous mode. The
+        // following onEnd schedules a backed-off restart; avoid repeated
+        // spoken/status noise, especially for ordinary silence.
+        if (code === 'network' && Date.now() - continuousLastNoticeRef.current > 20_000) {
+          continuousLastNoticeRef.current = Date.now();
+          setVoiceStatus('Connessione del riconoscimento instabile: riprovo ad ascoltare.');
+        }
+        return;
+      }
+      recognitionOutcomeRef.current = 'error';
+      setVoiceStatus(message);
+      if (!speakingRef.current) avatarRef.current?.sendExpression('calmo');
+    },
+    end: (info) => {
+      listeningRef.current = false;
+      setListening(false);
+      if (recognitionModeRef.current === 'continuous' || info.continuous) {
+        if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+        if (continuousBlocker()) return;
+        if (info.sessionMs > 10_000) {
+          continuousRestartAttemptsRef.current = 0;
+          continuousRapidEndsRef.current = 0;
+        } else if (info.sessionMs < 1_500 && !continuousProcessingRef.current) {
+          continuousRapidEndsRef.current += 1;
+          if (continuousRapidEndsRef.current > 5) {
+            continuousNeedsTapRef.current = true;
+            setContinuousNeedsTap(true);
+            setVoiceStatus('Ascolto continuo interrotto per evitare riavvii continui. Tocca “Riprendi ascolto”.');
+            return;
+          }
+        }
+        const delays = [600, 1200, 2400, 4800, 8000];
+        const delay = delays[Math.min(continuousRestartAttemptsRef.current, delays.length - 1)];
+        continuousRestartAttemptsRef.current += 1;
+        scheduleContinuousRestart(delay);
+        return;
+      }
+      recognitionModeRef.current = null;
+      if (recognitionOutcomeRef.current === 'none') {
+        setVoiceStatus('Ascolto terminato. Puoi riprovare o scrivere.');
+      }
+    },
   };
 
   const applyOrganizerItems = async (next: OrganizerItem[]) => {
@@ -400,12 +634,15 @@ export default function App() {
       setVoiceStatus('Sintesi vocale non supportata da questo browser: le risposte restano scritte.');
     } else if (!recognitionRef.current?.supported) {
       setVoiceStatus('Puoi ascoltare le risposte; il riconoscimento vocale non è supportato qui, usa la tastiera.');
+    } else if (voiceSettingsRef.current.continuousListening) {
+      setVoiceStatus('Ascolto continuo ricordato: tocca l’interruttore per iniziare in questa apertura.');
     } else if (voiceSettingsRef.current.enabled) {
       setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
     }
     return () => {
       window.clearInterval(dueTimer);
       timers.current.forEach((timer) => window.clearTimeout(timer));
+      clearContinuousRestart();
       speechRef.current?.dispose();
       recognitionRef.current?.cancel();
     };
@@ -415,7 +652,9 @@ export default function App() {
 
   const stopVoiceAndListening = () => {
     speechRef.current?.stop();
-    if (listeningRef.current) {
+    // Closing a window never switches continuous listening off. Only the
+    // one-phrase microphone is cancelled with its panel.
+    if (!continuousDesiredRef.current && listeningRef.current) {
       recognitionOutcomeRef.current = 'cancelled';
       recognitionRef.current?.cancel();
     }
@@ -451,7 +690,7 @@ export default function App() {
   };
 
   const autoHideBlocked = () => {
-    if (speakingRef.current || listeningRef.current || thinking || localAiBusy
+    if (speakingRef.current || (listeningRef.current && !continuousDesiredRef.current) || thinking || localAiBusy
       || localAiChecking || pendingProposal || dueAlert || panel === 'fotocamera') return true;
     const active = document.activeElement as HTMLElement | null;
     if (active && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
@@ -461,6 +700,46 @@ export default function App() {
       + '.panel:not([hidden]) button.danger, .panel:not([hidden]) details[open]',
     ));
   };
+
+  useEffect(() => { thinkingRef.current = thinking; }, [thinking]);
+  useEffect(() => { localAiBusyRef.current = localAiBusy; }, [localAiBusy]);
+  useEffect(() => { panelRef.current = panel; }, [panel]);
+  useEffect(() => { pendingProposalRef.current = pendingProposal; }, [pendingProposal]);
+  useEffect(() => { dueAlertRef.current = dueAlert; }, [dueAlert]);
+
+  // Pause continuous recognition for thinking/local AI/speech/camera and
+  // important confirmations; resume hands-free when the blocker clears.
+  useEffect(() => {
+    if (!continuousDesired) return undefined;
+    if (continuousBlocker()) pauseContinuousRecognition();
+    else resumeContinuousListening();
+    const poll = window.setInterval(() => {
+      if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+      if (continuousBlocker()) pauseContinuousRecognition();
+      else if (!recognitionRef.current?.listening
+        && continuousRestartTimerRef.current === undefined) {
+        scheduleContinuousRestart(250);
+      }
+    }, 1000);
+    return () => window.clearInterval(poll);
+    // Helpers read refs for current blockers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [continuousDesired, speaking, thinking, localAiBusy, panel, pendingProposal, dueAlert]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (continuousDesiredRef.current) pauseContinuousRecognition();
+      } else if (continuousDesiredRef.current && !continuousNeedsTapRef.current) {
+        continuousVisibilityResumeRef.current = true;
+        resumeContinuousListening();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+    // Helpers read refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Fase 11: windows and dock retract by themselves. A panel/sheet closes
   // after 14 s without interaction; the dock then leaves only a discreet
@@ -613,14 +892,19 @@ export default function App() {
     setVoiceSettings(saved);
     if (!saved.enabled) {
       speechRef.current?.stop();
-      setVoiceStatus('Voce spenta. Le risposte restano scritte in chat e nel fumetto.');
+      setVoiceStatus(continuousDesiredRef.current
+        ? 'Voce spenta. Ascolto continuo attivo, risposte scritte.'
+        : 'Voce spenta. Le risposte restano scritte in chat e nel fumetto.');
+      resumeContinuousListening();
       return;
     }
     if (!speechRef.current?.supported) {
       setVoiceStatus('Sintesi vocale non supportata da questo browser: le risposte restano scritte.');
       return;
     }
-    setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
+    setVoiceStatus(continuousDesiredRef.current
+      ? 'Voce accesa. Ascolto continuo attivo.'
+      : 'Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
     if (announce) {
       setView('personalizzazione');
       setSheetUi(null);
@@ -635,6 +919,10 @@ export default function App() {
   };
 
   const toggleListening = () => {
+    if (continuousDesiredRef.current) {
+      stopContinuousListening('Ascolto continuo fermato.', true);
+      return;
+    }
     if (listeningRef.current) {
       recognitionOutcomeRef.current = 'cancelled';
       recognitionRef.current?.cancel();
@@ -647,12 +935,14 @@ export default function App() {
       return;
     }
     recognitionOutcomeRef.current = 'none';
+    recognitionModeRef.current = 'single';
     setDraft('');
     recognitionRef.current?.start();
   };
 
   const stopVoice = () => {
     if (speakingRef.current) speechRef.current?.stop();
+    else if (continuousDesiredRef.current) stopContinuousListening('Ascolto continuo fermato.', true);
     else if (listeningRef.current) toggleListening();
   };
 
@@ -1091,7 +1381,10 @@ export default function App() {
     }
     if (category === 'voce') {
       speechRef.current?.stop();
-      const reset = saveVoiceSettings({ enabled: false, rate: 1, pitch: 1, voiceURI: '' });
+      stopContinuousListening('Ascolto continuo fermato.', false);
+      const reset = saveVoiceSettings({
+        enabled: false, rate: 1, pitch: 1, voiceURI: '', continuousListening: false,
+      });
       voiceSettingsRef.current = reset;
       setVoiceSettings(reset);
       setVoiceStatus('Voce spenta. Accendila se vuoi ascoltare le risposte.');
@@ -1175,12 +1468,16 @@ export default function App() {
   const sendChat = (rawText: string, fromVoice = false) => {
     const text = rawText.trim();
     if (!text || thinking) return;
-    // A new typed/quick command interrupts speech and any manual listening.
-    // A final voice result only stops recognition gracefully.
+    // A new command interrupts speech. Continuous listening is paused
+    // (not switched off) while Robottino thinks/speaks, avoiding echo;
+    // one-phrase listening is cancelled by typed/quick commands.
     speechRef.current?.stop(false);
     speakingRef.current = false;
     setSpeaking(false);
-    if (fromVoice) recognitionRef.current?.stop();
+    if (continuousDesiredRef.current) {
+      continuousProcessingRef.current = true;
+      pauseContinuousRecognition();
+    } else if (fromVoice) recognitionRef.current?.stop();
     else if (listeningRef.current) {
       recognitionOutcomeRef.current = 'cancelled';
       recognitionRef.current?.cancel();
@@ -1672,7 +1969,16 @@ export default function App() {
         result = { ...result, reply: `Ciao ${name.text}! ${result.reply.replace(/^Ciao[^!]*!\s*/, '')}` };
       }
     }
-    if (!memoryResult && [' zitto ', ' silenzio ', ' ferma voce ', ' fermati voce ', ' stop voce ']
+    if (!memoryResult && isStopListeningCommand(text)) {
+      suppressSpeech = true;
+      stopContinuousListening('Ascolto continuo fermato.', true);
+      result = {
+        reply: 'Ascolto continuo fermato.',
+        actions: [{ type: 'emotion', value: 'comprensione' }],
+        expression: 'calmo',
+        needsPersonalisation: true,
+      };
+    } else if (!memoryResult && [' zitto ', ' silenzio ', ' ferma voce ', ' fermati voce ', ' stop voce ']
       .some((phrase) => normalized.includes(phrase))) {
       suppressSpeech = true;
       result = {
@@ -1721,6 +2027,7 @@ export default function App() {
       if (!skipPersist) persistMessages(next);
       return next;
     });
+    thinkingRef.current = true;
     setThinking(true);
     const shouldSpeak = voiceSettingsRef.current.enabled && !suppressSpeech;
     if (result.needsPersonalisation || shouldSpeak) {
@@ -1741,8 +2048,11 @@ export default function App() {
         if (!skipPersist) persistMessages(next);
         return next;
       });
+      thinkingRef.current = false;
       setThinking(false);
+      localAiBusyRef.current = false;
       setLocalAiBusy(false);
+      continuousProcessingRef.current = false;
       finalExpressionRef.current = finalResult.expression;
       finalResult.actions.forEach(runAction);
       if (!finalResult.actions.some((action) => action.type === 'emotion')) {
@@ -1758,6 +2068,7 @@ export default function App() {
       if (!spoken) {
         timers.current.push(window.setTimeout(
           () => avatarRef.current?.sendExpression(finalResult.expression), 1500));
+        resumeContinuousListening();
       }
     };
 
@@ -1766,6 +2077,7 @@ export default function App() {
     if (localAiCandidate && stillFallback && localAiSettingsRef.current.enabled) {
       const controller = new AbortController();
       localAiAbortRef.current = controller;
+      localAiBusyRef.current = true;
       setLocalAiBusy(true);
       setLocalAiStatus('Chiedo al modello locale sul telefono…');
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'pensiero' });
@@ -1798,6 +2110,7 @@ export default function App() {
         })
         .finally(() => {
           if (localAiAbortRef.current === controller) localAiAbortRef.current = null;
+          localAiBusyRef.current = false;
           setLocalAiBusy(false);
         });
     } else {
@@ -1834,6 +2147,21 @@ export default function App() {
       </section>
 
       <PwaStatus mode="alerts" />
+
+      {continuousDesired && !speaking && (
+        <div className="continuous-listening-indicator" role="status" aria-live="polite">
+          <span>{continuousNeedsTap
+            ? '● Ascolto continuo in pausa'
+            : listening ? '● Ascolto continuo' : '● Ascolto continuo in pausa'}</span>
+          {continuousNeedsTap ? (
+            <button type="button" onClick={startContinuousListening}>Riprendi ascolto</button>
+          ) : (
+            <button type="button" onClick={() => stopContinuousListening('Ascolto continuo fermato.', true)}>
+              Ferma ascolto
+            </button>
+          )}
+        </div>
+      )}
 
       {speaking && (
         <button
@@ -1933,6 +2261,9 @@ export default function App() {
           italianVoices={italianVoices(voices)}
           speaking={speaking}
           listening={listening}
+          continuousListening={continuousDesired}
+          continuousNeedsTap={continuousNeedsTap}
+          onToggleContinuousListening={toggleContinuousListening}
           voiceStatus={voiceStatus}
           onToggleListening={toggleListening}
           onStopVoice={stopVoice}
