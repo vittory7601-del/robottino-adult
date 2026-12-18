@@ -1,5 +1,10 @@
 export const HELP =
-  'Posso organizzare e fare azioni locali. Prova: “ricordami domani alle 9 di chiamare…”, “tra 10 minuti…”, “aggiungi latte alla lista spesa”, “nota…”, “cosa devo fare oggi?”, “timer 5 minuti”, “respira con me”, “quiz”, “indovina numero”, “tono allegro”, “apri fotocamera”, “analizza foto”, “leggi qr”, “quanto fa 12 × 8?”, “converti 10 km in miglia”, “balla” o “metti la spiaggia”. Puoi usare Organizza, Benessere e Fotocamera (solo su tuo tocco; foto solo in memoria di sessione, analisi locale luce/colori/codici), accendere la voce e toccare “Parla”. Non sono un’intelligenza generale e non uso servizi esterni.';
+  'Puoi dirmi per esempio: “tuta rosso corallo, occhiali neri e balla”, ' +
+  '“maschera blu notte e occhi ciano”, “vai allo Studio moderno e saluta”, ' +
+  '“look elegante”, “più scuro”, “annulla”, “apri Personalizza, sezione Accessori”, ' +
+  '“cosa posso dire qui?”, “timer pasta otto minuti”, “cosa devo fare oggi?”, ' +
+  '“aggiungi latte alla lista della spesa”, “che ore sono?” o “raccontami una storia”. ' +
+  'Con Ascolto continuo attivo puoi parlare senza toccare ogni volta; mentre parlo io, l’ascolto si mette in pausa e riprende dopo la risposta.';
 
 export const FALLBACKS = [
   'Questo non lo so ancora. Sono un assistente locale semplice: posso però salutare, ballare, cambiare sfondo o dirti l’ora. Prova “aiuto”.',

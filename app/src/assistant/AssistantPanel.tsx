@@ -5,7 +5,7 @@ import MemoryPanel, { type PendingProposal } from './MemoryPanel';
 import type { MemoryRecord, MemorySettings } from './memory';
 import type { LocalAiSettings } from './localAi';
 
-const QUICK = ['Saluta', 'Balla', 'Oggi', 'Lista spesa', 'Spiaggia', 'Stanza', 'Fumetto', 'Aiuto'];
+const QUICK = ['Tuta rossa e balla', 'Studio moderno', 'Look elegante', 'Annulla', 'Cosa posso dire qui?', 'Aiuto'];
 
 interface Props {
   messages: ChatMessage[];
@@ -280,7 +280,8 @@ export default function AssistantPanel({
         {QUICK.map((label) => (
           <button key={label} type="button" disabled={thinking}
             onClick={() => submit(
-              label === 'Fumetto' ? 'Mostra fumetto'
+              label === 'Studio moderno' ? 'Vai allo Studio moderno'
+                : label === 'Fumetto' ? 'Mostra fumetto'
                 : label === 'Oggi' ? 'Cosa devo fare oggi?'
                   : label === 'Lista spesa' ? 'Mostra lista spesa'
                     : label,
