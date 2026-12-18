@@ -16,7 +16,11 @@ function isStandalone(): boolean {
 
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 
-export default function PwaStatus({ mode = 'full' }: { mode?: 'alerts' | 'full' }) {
+export default function PwaStatus({ mode = 'full', onOnlineChange, onUpdateReadyChange }: {
+  mode?: 'alerts' | 'full';
+  onOnlineChange?: (online: boolean) => void;
+  onUpdateReadyChange?: (ready: boolean) => void;
+}) {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [installed, setInstalled] = useState(() => isStandalone());
   const [canInstall, setCanInstall] = useState(() => deferredInstallPrompt !== null);
@@ -26,8 +30,8 @@ export default function PwaStatus({ mode = 'full' }: { mode?: 'alerts' | 'full' 
   const installPromptRef = useRef<BeforeInstallPromptEvent | null>(deferredInstallPrompt);
 
   useEffect(() => {
-    const onOnline = () => setOnline(true);
-    const onOffline = () => setOnline(false);
+    const onOnline = () => { setOnline(true); onOnlineChange?.(true); };
+    const onOffline = () => { setOnline(false); onOnlineChange?.(false); };
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
       deferredInstallPrompt = event as BeforeInstallPromptEvent;
@@ -47,8 +51,10 @@ export default function PwaStatus({ mode = 'full' }: { mode?: 'alerts' | 'full' 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
 
+    onOnlineChange?.(navigator.onLine);
     void registerServiceWorker((registration) => {
       setUpdateRegistration(registration);
+      onUpdateReadyChange?.(true);
     });
 
     return () => {
@@ -57,7 +63,7 @@ export default function PwaStatus({ mode = 'full' }: { mode?: 'alerts' | 'full' 
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onInstalled);
     };
-  }, []);
+  }, [onOnlineChange, onUpdateReadyChange]);
 
   const install = async () => {
     const prompt = installPromptRef.current;
