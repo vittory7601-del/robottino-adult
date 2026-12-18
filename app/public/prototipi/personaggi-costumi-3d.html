@@ -763,15 +763,22 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
               round?[.12,.12,.035]:[.10,.17,.035]);
           });
         }
-        // Pancia in tessuto, collocata sul torso originale senza sostituirlo.
-        costumeMesh(torsoCostumeRoot,sphere,inner,'CostumeBelly',[0,-.56,.375],[.30,.36,.055]);
-        // Coda laterale: un unico accessorio morbido solidale al busto.
+        // Pancia più raccolta e morbida: ovale verticale, non una grossa
+        // macchia rotonda che copre il busto.
+        costumeMesh(torsoCostumeRoot,sphere,inner,'CostumeBelly',[0,-.56,.392],[.235,.295,.045]);
+        // Coda felina più lunga e riconoscibile: parte dal fianco posteriore,
+        // sale e si arriccia verso l'interno con una punta arrotondata.
         var tailCurve=new THREE.CatmullRomCurve3([
-          new THREE.Vector3(.34,-.66,-.20),new THREE.Vector3(.62,-.54,-.27),
-          new THREE.Vector3(.78,-.31,-.34),new THREE.Vector3(.69,-.16,-.37)
+          new THREE.Vector3(.34,-.69,-.25),
+          new THREE.Vector3(.57,-.73,-.34),
+          new THREE.Vector3(.79,-.64,-.43),
+          new THREE.Vector3(.86,-.45,-.46),
+          new THREE.Vector3(.78,-.29,-.45),
+          new THREE.Vector3(.61,-.31,-.43)
         ]);
-        costumeMesh(costumeRoot,new THREE.TubeGeometry(tailCurve,24,.105,12,false),outer,
+        costumeMesh(costumeRoot,new THREE.TubeGeometry(tailCurve,36,.075,14,false),outer,
           'CostumeTail',[0,0,0],[1,1,1]);
+        costumeMesh(costumeRoot,sphere,outer,'CostumeTailTip',[.61,-.31,-.43],[.083,.083,.083]);
         if(id==='gattino'||id==='cagnolino'||id==='leoncino'){
           addHeadAccessory(new THREE.SphereGeometry(.085,18,14),accent,'CostumeNose',[0,-.21,.50],[1.15,.72,.55]);
           [-1,1].forEach(function(side){
@@ -3633,8 +3640,23 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       p.lineTo(x, y + r); p.quadraticCurveTo(x, y, x + r, y);
       return p;
     }
+    function catFacePath(w, h, cy){
+      var x=w/2, y=h/2, p=new THREE.Path();
+      p.moveTo(-x,cy-.34*y);
+      p.quadraticCurveTo(-1.08*x,cy-.05*y,-.88*x,cy+.30*y);
+      p.lineTo(-.80*x,cy+y);
+      p.quadraticCurveTo(-.48*x,cy+.78*y,-.18*x,cy+.48*y);
+      p.quadraticCurveTo(0,cy+.58*y,.18*x,cy+.48*y);
+      p.quadraticCurveTo(.48*x,cy+.78*y,.80*x,cy+y);
+      p.lineTo(.88*x,cy+.30*y);
+      p.quadraticCurveTo(1.08*x,cy-.05*y,x,cy-.34*y);
+      p.quadraticCurveTo(0,cy-1.08*y,-x,cy-.34*y);
+      p.closePath();
+      return p;
+    }
+    function catFaceShape(w,h){ var shape=new THREE.Shape(); shape.curves=catFacePath(w,h,0).curves; shape.currentPoint.copy(catFacePath(w,h,0).currentPoint); return shape; }
     var headShape = roundedRectShape(1.41, 1.01, 0.325);
-    headShape.holes.push(roundedRectPathEarly(1.38, 0.84, 0.30, 0, -0.07));
+    headShape.holes.push(catFacePath(1.38, 0.96, -0.20));
     // v34: parte anteriore della testa estrusa in avanti del 20%
     // dello spessore; v35: ridotta del 10% dal fronte: depth 0,514 -> 0,4366,
     // retro invariato z -0,288, fronte z 0,357 -> 0,486.
@@ -3734,21 +3756,13 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       // bevelThickness 0,035 -> 0,042; totale 0,140 -> 0,168.
       // Fronte invariato a z 0,327 (posizione z 0,222 -> 0,201),
       // dorso arretrato a z 0,159 dentro la testa.
-      var faceGeo = new THREE.ExtrudeGeometry(roundedRectShape(1.24, 0.70, 0.24), {
+      // Maschera luminosa con sagoma da musetto di gatto: orecchie e guance
+      // fanno parte della forma, senza una cornice separata attorno al display.
+      var faceGeo = new THREE.ExtrudeGeometry(catFaceShape(1.24, 0.84), {
         depth: 0.084, bevelEnabled: true, bevelThickness: 0.042,
-        bevelSize: 0.035, bevelSegments: 3, curveSegments: 24
+        bevelSize: 0.025, bevelSegments: 3, curveSegments: 24
       });
-      addMesh(head, faceGeo, dark, 'FacePlate', [0, -0.24, 0.2139], [1, 1, 1]);
-      // Forma base compensata per bevelSize 0,02: esterno max
-      // 1,41+0,04=1,45 x 0,87+0,04=0,91, foro min 1,28-0,04=1,24 x
-      // 0,74-0,04=0,70, sovrapposizione sulla maschera 0,035 per lato.
-      var lipShape = roundedRectShape(1.41, 0.87, 0.325);
-      lipShape.holes.push(roundedRectPath(1.28, 0.74, 0.26));
-      var lipGeo = new THREE.ExtrudeGeometry(lipShape, {
-        depth: 0.03, bevelEnabled: true, bevelThickness: 0.02,
-        bevelSize: 0.02, bevelSegments: 3, curveSegments: 24
-      });
-      addMesh(head, lipGeo, border, 'MaskSetting', [0, -0.24, 0.4016], [1, 1, 1]); // v35: cornice indietro di 0,0774 col fronte testa
+      addMesh(head, faceGeo, dark, 'FacePlate', [0, -0.20, 0.2139], [1, 1, 1]);
       // v32 FIX: il foro della v31 attraversava tutta la lastra e la
       // vecchia piastra posteriore era molto arretrata (z 0,06..0,10),
       // quindi da dietro/lato si vedeva una cavita' vuota. Ora il volume
