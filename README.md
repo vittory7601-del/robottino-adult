@@ -25,14 +25,14 @@ autorizzazione esplicita di Betty.
 | 8 — Visione privacy | In `main` tramite PR #9 | Fotocamera solo su tocco esplicito, foto solo in memoria di sessione, analisi locale luce/contrasto/colori, QR/codici con BarcodeDetector se disponibile, strumenti immagine e salvataggio solo esplicito. |
 | 9 — Consolidamento finale | In `main` tramite PR #9 | Pannello Dati e privacy, inventario locale, backup unico validato con anteprima, cancellazioni per categoria, audit privacy/accessibilità e checklist telefono finale. |
 | 10 — IA locale opzionale | Branch separato `fase-10-ia-locale`, nessun merge | Client loopback per llama-server in Termux sullo stesso telefono, spento di default, comandi locali prioritari, prova connessione, timeout/stop e fallback onesto. |
-| 11 — Interfaccia snella e moderna | Copia locale di lavoro, non pubblicata e nessun merge | Dock con 4 azioni e menu Altro, finestre a scomparsa, grafica blu notte/grafite matura, pannelli secondari lazy, precache essenziale, preset reversibile Studio moderno. Dettagli in `docs/FASE-11-SNELLO-MODERNO.md`. |
+| 11 — Interfaccia snella e moderna | Branch separato `fase-11-snello-moderno`, PR #11 aperta e nessun merge | Dock con 4 azioni e menu Altro, finestre a scomparsa, grafica blu notte/grafite matura, pannelli secondari lazy, precache essenziale, preset reversibile Studio moderno e ascolto continuo facoltativo. Dettagli in `docs/FASE-11-SNELLO-MODERNO.md`. |
 
 `main` è al merge PR #9 (`c26737efc02d99841e84e5bfdc3b6da458ac0d0a`) e
 contiene le Fasi 1–9, inclusa la scelta fotocamera davanti/dietro. Le PR
 #2–#8 sono chiuse come superate dal merge cumulativo PR #9. Fase 10 è lavoro
 separato su branch/PR e non va mergiata senza autorizzazione esplicita di
-Betty. Fase 11 è una copia locale separata derivata da Fase 10, non
-pubblicata su GitHub e non mergiata. Installazione, apertura offline, notifiche reali e IA locale
+Betty. Fase 11 è su branch separato derivato da Fase 10, con PR #11 aperta
+e non mergiata. Installazione, apertura offline, notifiche reali e IA locale
 Termux/Chrome sul telefono restano da provare.
 
 Anteprima di lavoro: <https://vittory7601-del.github.io/robottino-adult/>
@@ -58,10 +58,14 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
   grandezza e fumetto. Non è un modello linguistico generale e non finge di
   sapere tutto: per richieste sconosciute dichiara il limite e propone
   comandi noti. Senza Fase 10 accesa non chiama servizi AI.
-- **Voce (4.2):** sintesi `it-IT` del browser con on/off, scelta voce
-  italiana se disponibile, velocità/tono e stop. Riconoscimento solo dopo il
-  tocco esplicito su **Parla**, una frase alla volta, nessun ascolto continuo;
-  finale incerto da confermare, tastiera sempre disponibile.
+- **Voce (4.2 + Fase 11):** sintesi `it-IT` del browser con on/off, scelta
+  voce italiana se disponibile, velocità/tono e stop. **Parla** ascolta una
+  frase dopo tocco esplicito. L'interruttore facoltativo **Ascolto continuo**
+  è spento di default e a ogni apertura richiede comunque il tocco di Betty;
+  quando attivo mostra indicatore/Ferma ascolto, si pausa mentre Robottino
+  pensa o parla per evitare eco e riprende dopo la risposta. Il
+  riconoscimento del browser può usare internet, può consumare batteria e
+  sentire voci/TV vicine; l'app non salva l'audio. Telefono reale NON TESTATO.
 - **Memoria (4.3):** cronologia spenta di default e attivabile; ricordi solo
   dopo conferma esplicita; elenco/modifica/cancella/export/import JSON;
   rifiuti per password, codici e altri dati sensibili evidenti.
