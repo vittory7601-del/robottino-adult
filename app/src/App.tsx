@@ -49,8 +49,10 @@ import {
   type PersonalizationSection, type VoiceAction,
 } from './assistant/action-registry';
 import {
-  MICRO_BY_ID, MICRO_CATEGORIES, MICRO_INTERACTIONS, canInterruptMicro,
-  microForCircumstances, normalizeMicroText, type MicroInteraction,
+  MICRO_BY_ID, MICRO_CATEGORIES, MICRO_INTERACTIONS, MICRO_LOTS,
+  canInterruptMicro, filterMicroArchive, microArchiveCounts,
+  microForCircumstances, type MicroArchiveView, type MicroCategory,
+  type MicroInteraction, type MicroLot,
 } from './assistant/micro-interactions';
 import {
   selectTone, type ToneOutcome, type ToneResponseKind, type ToneSelection,
@@ -109,6 +111,20 @@ const CHOICES_KEY = 'robottino-adult-personalizzazione-v1';
 const BACKGROUND_KEY = 'robottino-adult-sfondo-v1';
 const STUDIO_SNAPSHOT_KEY = 'robottino-adult-studio-moderno-snapshot-v1';
 const COMIC_KEY = 'robottino-adult-fumetto-v1';
+const MICRO_FAVORITES_KEY = 'robottino-adult-micro-preferiti-v1';
+const MICRO_RECENT_KEY = 'robottino-adult-micro-recenti-v1';
+const MICRO_ARCHIVE_PAGE = 60;
+const loadMicroIds = (key: string, max: number): string[] => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]') as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return [...new Set(parsed.filter((id): id is string =>
+      typeof id === 'string' && MICRO_BY_ID.has(id)))].slice(0, max);
+  } catch { return []; }
+};
+const saveMicroIds = (key: string, ids: string[]) => {
+  try { localStorage.setItem(key, JSON.stringify(ids)); } catch { /* archivio resta usabile */ }
+};
 // Fase 11 "Studio moderno": only existing personalisation controls.
 // Scene size "piccola" = 0.76 in the sheet; no accessory, classic mask,
 // subtle proportions only (head unchanged, nothing humanised/lengthened).
@@ -188,6 +204,15 @@ export default function App() {
   const [avatarReloadKey, setAvatarReloadKey] = useState(0);
   const [activeMicroId, setActiveMicroId] = useState<string | null>(null);
   const [microSearch, setMicroSearch] = useState('');
+  const [microCategoryFilter, setMicroCategoryFilter] =
+    useState<MicroCategory | 'all'>('all');
+  const [microLotFilter, setMicroLotFilter] = useState<MicroLot | 'all'>('all');
+  const [microArchiveView, setMicroArchiveView] = useState<MicroArchiveView>('all');
+  const [microFavorites, setMicroFavorites] = useState<string[]>(() =>
+    loadMicroIds(MICRO_FAVORITES_KEY, MICRO_INTERACTIONS.length));
+  const [microRecent, setMicroRecent] = useState<string[]>(() =>
+    loadMicroIds(MICRO_RECENT_KEY, 12));
+  const [microVisibleCount, setMicroVisibleCount] = useState(MICRO_ARCHIVE_PAGE);
   const [pwaOnline, setPwaOnline] = useState(() => navigator.onLine);
   const [pwaUpdateReady, setPwaUpdateReady] = useState(false);
   const cameraPhotoPresentRef = useRef(false);
@@ -236,6 +261,8 @@ export default function App() {
     choices: string | null; background: string | null; comic: string | null;
     studio: string | null; panel: Panel; view: AvatarView; sheetUi: SheetUi;
     section: PersonalizationSection | null; label: string;
+    microSearch: string; microCategory: MicroCategory | 'all';
+    microLot: MicroLot | 'all'; microView: MicroArchiveView;
   } | null>(null);
   const voiceContextRef = useRef<{
     lastColorPart?: ColorPart | AccessoryId | 'iris' | 'hair';
@@ -268,6 +295,8 @@ export default function App() {
   const pendingCircumstanceMicroRef = useRef<string | null>(null);
   const microTimerRef = useRef<number | undefined>(undefined);
   const thinkingStartedRef = useRef(0);
+  const pwaOnlineRef = useRef(navigator.onLine);
+  const pwaOnlineInitializedRef = useRef(false);
 
   const clearMicroInteraction = (restoreExpression = true) => {
     if (microTimerRef.current !== undefined) {
@@ -284,10 +313,17 @@ export default function App() {
   };
   const activateMicroInteraction = (
     interaction: MicroInteraction,
-    options: { force?: boolean; durationMs?: number; allowWhileSpeaking?: boolean } = {},
+    options: { force?: boolean; durationMs?: number; allowWhileSpeaking?: boolean; recordRecent?: boolean } = {},
   ): boolean => {
     if (speakingRef.current && !options.force && !options.allowWhileSpeaking && interaction.circumstance !== 'comando') return false;
     if (!options.force && !canInterruptMicro(activeMicroRef.current, interaction.id)) return false;
+    if (options.recordRecent) {
+      setMicroRecent((current) => {
+        const next = [interaction.id, ...current.filter((id) => id !== interaction.id)].slice(0, 12);
+        saveMicroIds(MICRO_RECENT_KEY, next);
+        return next;
+      });
+    }
     if (microTimerRef.current !== undefined) window.clearTimeout(microTimerRef.current);
     activeMicroRef.current = interaction.id;
     setActiveMicroId(interaction.id);
@@ -309,10 +345,22 @@ export default function App() {
     }
     return true;
   };
-  const activateMicroById = (id: string, force = false) => {
+  const activateMicroById = (id: string, force = false, recordRecent = false) => {
     const interaction = MICRO_BY_ID.get(id);
-    return interaction ? activateMicroInteraction(interaction, { force }) : false;
+    return interaction
+      ? activateMicroInteraction(interaction, { force, recordRecent }) : false;
   };
+  const toggleMicroFavorite = (id: string) => {
+    if (!MICRO_BY_ID.has(id)) return;
+    setMicroFavorites((current) => {
+      const next = current.includes(id)
+        ? current.filter((item) => item !== id) : [...current, id];
+      saveMicroIds(MICRO_FAVORITES_KEY, next);
+      return next;
+    });
+    markActivity();
+  };
+  const resetMicroArchivePage = () => setMicroVisibleCount(MICRO_ARCHIVE_PAGE);
   const clearMicroForSpeech = () => {
     const id = activeMicroRef.current;
     // Ascolto/pensiero finiscono quando Robottino parla (anti-eco), ma una
@@ -342,7 +390,10 @@ export default function App() {
         else if (reason === 'ended') setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
         continuousEventRef.current.resume();
       },
-      onError: (message) => setVoiceStatus(message),
+      onError: (message) => {
+        setVoiceStatus(message);
+        activateMicroById('system.voice-error', true);
+      },
       onVoices: (nextVoices) => setVoices(nextVoices),
     });
   }
@@ -576,6 +627,14 @@ export default function App() {
       }
     },
     error: (message, code) => {
+      if (['not-allowed', 'service-not-allowed'].includes(code)) {
+        activateMicroById('system.microphone-denied', true);
+      } else if (code === 'network'
+        && Date.now() - continuousLastNoticeRef.current > 20_000) {
+        activateMicroById('system.network-error', true);
+      } else if (['audio-capture', 'language-not-supported', 'unsupported'].includes(code)) {
+        activateMicroById('system.voice-error', true);
+      }
       if (recognitionModeRef.current === 'continuous') {
         const fatal = ['not-allowed', 'service-not-allowed', 'audio-capture',
           'language-not-supported', 'unsupported'].includes(code)
@@ -920,7 +979,15 @@ export default function App() {
     const timer = window.setTimeout(() => {
       activateMicroById(localAiBusyRef.current ? 'ai.thinking-symbol' : 'think.deep', true);
     }, 3500);
-    return () => window.clearTimeout(timer);
+    const longTimer = window.setTimeout(() => {
+      if (thinkingRef.current || localAiBusyRef.current) {
+        activateMicroById('system.long-loading', true);
+      }
+    }, 9000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(longTimer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thinking, localAiBusy]);
 
@@ -939,7 +1006,12 @@ export default function App() {
   }, [speaking, listening, continuousDesired]);
 
   useEffect(() => {
-    if (!pwaOnline) activateMicroById('ai.offline', true);
+    const previous = pwaOnlineRef.current;
+    const initialized = pwaOnlineInitializedRef.current;
+    pwaOnlineRef.current = pwaOnline;
+    pwaOnlineInitializedRef.current = true;
+    if (!pwaOnline) activateMicroById('system.offline-pose', true);
+    else if (initialized && !previous) activateMicroById('system.connection-returned', true);
     else if (pwaUpdateReady) activateMicroById('system.update', true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pwaOnline, pwaUpdateReady]);
@@ -980,6 +1052,11 @@ export default function App() {
     // whenever the relevant UI state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel, sheetUi, speaking, listening, thinking, localAiBusy, localAiChecking, pendingProposal, dueAlert]);
+
+  useEffect(() => {
+    if (panel === 'dati') activateMicroById('system.storage-space', true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel]);
 
   useEffect(() => {
     if (panel && panel !== 'movimenti' && panel !== 'altro') {
@@ -1134,6 +1211,8 @@ export default function App() {
         studio: localStorage.getItem(STUDIO_SNAPSHOT_KEY),
         panel, view, sheetUi,
         section: voiceContextRef.current.section,
+        microSearch, microCategory: microCategoryFilter,
+        microLot: microLotFilter, microView: microArchiveView,
         label,
       };
     } catch { voiceUndoRef.current = null; }
@@ -1156,6 +1235,11 @@ export default function App() {
     setPanel(snapshot.panel);
     setView(snapshot.view);
     setSheetUi(snapshot.sheetUi);
+    setMicroSearch(snapshot.microSearch);
+    setMicroCategoryFilter(snapshot.microCategory);
+    setMicroLotFilter(snapshot.microLot);
+    setMicroArchiveView(snapshot.microView);
+    resetMicroArchivePage();
     voiceContextRef.current.section = snapshot.section;
     voiceContextRef.current.lastColorPart = undefined;
     voiceContextRef.current.lastColorHex = undefined;
@@ -1274,7 +1358,8 @@ export default function App() {
     }
 
     const needsUndo = safeActions.some((a) => a.id.startsWith('personalization.')
-      || a.id.startsWith('navigation.') || a.id === 'context.adjust-color');
+      || a.id.startsWith('navigation.') || a.id === 'context.adjust-color'
+      || a.id === 'micro.archive');
     if (needsUndo) snapshotVoiceUndo(fallbackReply.replace(/^Fatto: /, '').replace(/\.$/, ''));
 
     const patch: PersonalizationPatch = {};
@@ -1474,6 +1559,19 @@ export default function App() {
         case 'micro.play':
           microIds.push(action.microId);
           break;
+        case 'micro.archive':
+          voiceNavHistoryRef.current = [...voiceNavHistoryRef.current.slice(-9), {
+            panel, view, sheetUi, section: voiceContextRef.current.section,
+          }];
+          if (action.category !== undefined) setMicroCategoryFilter(action.category);
+          if (action.lot !== undefined) setMicroLotFilter(action.lot);
+          if (action.view !== undefined) setMicroArchiveView(action.view);
+          resetMicroArchivePage();
+          setSheetUi(null);
+          setPanel('movimenti');
+          setDockVisible(true);
+          markActivity();
+          break;
         case 'motion.play': {
           const map: Record<string, Motion> = {
             idle: 'idle', wave: 'wave', walk: 'walking', dance: 'dance',
@@ -1488,7 +1586,7 @@ export default function App() {
       }
     }
 
-    const repeatable = safeActions.filter((a) => a.id === 'motion.play' || a.id === 'micro.play'
+    const repeatable = safeActions.filter((a) => a.id === 'motion.play' || a.id === 'micro.play' || a.id === 'micro.archive'
       || a.id === 'context.adjust-color'
       || (a.id === 'personalization.proportion' && a.delta !== undefined));
     if (repeatable.length) voiceContextRef.current.lastRepeatable = repeatable;
@@ -1501,13 +1599,13 @@ export default function App() {
         if (Object.keys(delayedPatch).length) applyPersonalizationPatch(delayedPatch);
         delayedMotions.forEach((motion) => avatarRef.current?.sendMotion(motion));
         microIds.forEach((id, index) => window.setTimeout(
-          () => activateMicroById(id, true), index * 650));
+          () => activateMicroById(id, true, true), index * 650));
       }, 950);
     } else {
       if (Object.keys(patch).length) applyPersonalizationPatch(patch);
       microIds.forEach((id, index) => {
-        if (index === 0) activateMicroById(id, true);
-        else window.setTimeout(() => activateMicroById(id, true), 650 * index);
+        if (index === 0) activateMicroById(id, true, true);
+        else window.setTimeout(() => activateMicroById(id, true, true), 650 * index);
       });
       motions.forEach((motion) => {
         if (microIds.length) window.setTimeout(() => avatarRef.current?.sendMotion(motion), 900);
@@ -1623,6 +1721,7 @@ export default function App() {
     if (next.length >= MAX_MEMORIES) return `La memoria è piena (${MAX_MEMORIES} ricordi): cancellane uno da Memoria.`;
     const record = memoryStoreRef.current!.makeRecord(proposal.kind, valid.text);
     await applyMemories([...next, record]);
+    activateMicroById('system.local-memory', true);
     return proposal.kind === 'nome'
       ? `Fatto: ti chiamerò ${valid.text}. È salvato solo su questo dispositivo.`
       : `Fatto, lo ricordo solo su questo dispositivo: ${valid.text}`;
@@ -1674,6 +1773,7 @@ export default function App() {
     if (permission === 'default') permission = await Notification.requestPermission();
     setNotificationPermission(permission);
     if (permission !== 'granted') {
+      activateMicroById('system.access-denied', true);
       organizerSettingsRef.current = { notificationsEnabled: false };
       setOrganizerSettings(organizerSettingsRef.current);
       void organizerStoreRef.current?.saveSettings(organizerSettingsRef.current);
@@ -1920,13 +2020,17 @@ export default function App() {
     link.download = `robottino-backup-unico-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    activateMicroById('system.backup-ready', true);
     return 'Backup unico esportato. Esclude foto fotocamera, immagine personale, testi fumetto, cronologia, audio e permessi.';
   };
   const previewUnifiedBackup = async (file: File) => {
     if (file.size > 2 * 1024 * 1024) {
+      activateMicroById('system.retry', true);
       return { ok: false as const, error: 'File troppo grande: massimo 2 MB. Import annullato.' };
     }
-    return parseUnifiedBackup(await file.text(), await currentBackupSnapshot());
+    const preview = parseUnifiedBackup(await file.text(), await currentBackupSnapshot());
+    if (!preview.ok) activateMicroById('system.retry', true);
+    return preview;
   };
   const applyUnifiedBackup = async (preview: BackupPreview): Promise<string> => {
     const before = await currentBackupSnapshot();
@@ -1960,6 +2064,7 @@ export default function App() {
       );
       setAvatarReloadKey((value) => value + 1);
       setDataRefreshKey((value) => value + 1);
+      activateMicroById('system.local-sync', true);
       return `Importazione completata: ${preview.counts.memoriesAdded} ricordi, `
         + `${preview.counts.organizerAdded} elementi Organizza, `
         + `${preview.counts.routineAdded} voci routine, `
@@ -1990,6 +2095,7 @@ export default function App() {
         setAvatarReloadKey((value) => value + 1);
         setDataRefreshKey((value) => value + 1);
       } catch { /* status below stays honest */ }
+      activateMicroById('system.retry', true);
       return 'Importazione non riuscita durante la scrittura: ho provato a ripristinare lo stato precedente. Controlla Dati prima di riprovare.';
     }
   };
@@ -2056,7 +2162,11 @@ export default function App() {
   const cameraCue = (cue: CameraAvatarCue, comic?: string) => {
     setView('personalizzazione');
     setSheetUi(null);
-    if (cue === 'look') {
+    if (cue === 'ready') {
+      activateMicroById('system.camera-ready', true);
+    } else if (cue === 'denied') {
+      activateMicroById('system.access-denied', true);
+    } else if (cue === 'look') {
       avatarRef.current?.sendExpression('ascolta');
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'curiosita' });
     } else if (cue === 'happy') {
@@ -2123,6 +2233,7 @@ export default function App() {
       activateMicroById('ai.waiting-data', true);
     }
     try {
+      const wasUnreachable = localAiConnectionRef.current === 'unreachable';
       const result = await checkLocalAiConnection(enabledSettings, {
         signal: controller.signal,
         timeoutMs: options.background ? 3_000 : 6_000,
@@ -2132,7 +2243,7 @@ export default function App() {
       setLocalAiLastSuccessAt(now);
       setLocalAiNow(now);
       setLocalAiStatus(`🟢 IA locale connessa: pronta su ${enabledSettings.baseUrl} (${result.healthStatus}).`);
-      if (!options.background) activateMicroById('ai.connected', true);
+      if (!options.background) activateMicroById(wasUnreachable ? 'system.recovery-complete' : 'ai.connected', true);
     } catch (error) {
       const cancelled = error instanceof LocalAiError && error.code === 'cancelled';
       if (cancelled) {
@@ -2144,7 +2255,13 @@ export default function App() {
         setLocalAiLastSuccessAt(null);
         setLocalAiNow(Date.now());
         setLocalAiStatus(`🔴 IA locale spenta/non raggiungibile: ${error instanceof LocalAiError ? error.message : 'controlla Termux e riprova.'} Dal browser non posso avviare Termux: tocca il widget Home “Robottino IA” oppure apri Termux, scrivi robottino e poi riprova.`);
-        if (!options.background) activateMicroById('ai.offline', true);
+        if (!options.background) {
+          activateMicroById(
+            error instanceof LocalAiError && [401, 403].includes(error.status ?? 0)
+              ? 'system.access-denied' : 'ai.offline',
+            true,
+          );
+        }
       }
     } finally {
       if (localAiCheckAbortRef.current === controller) localAiCheckAbortRef.current = null;
@@ -3005,6 +3122,20 @@ export default function App() {
     lastSuccessAt: localAiLastSuccessAt,
     now: localAiNow,
   });
+  const microArchiveItems = filterMicroArchive({
+    query: microSearch,
+    category: microCategoryFilter,
+    lot: microLotFilter,
+    view: microArchiveView,
+    favorites: microFavorites,
+    recent: microRecent,
+  });
+  const microVisibleItems = microArchiveItems.slice(0, microVisibleCount);
+  const microLotCounts = microArchiveCounts();
+  const microCategoryCounts = new Map(MICRO_CATEGORIES.map((category) => [
+    category.id,
+    MICRO_INTERACTIONS.filter((item) => item.category === category.id).length,
+  ]));
   const openLocalAiFromBadge = () => {
     markActivity();
     setPanel('chat');
@@ -3041,7 +3172,17 @@ export default function App() {
         />
       </section>
 
-      <PwaStatus mode="alerts" onOnlineChange={setPwaOnline} onUpdateReadyChange={setPwaUpdateReady} />
+      <PwaStatus
+        mode="alerts"
+        onOnlineChange={setPwaOnline}
+        onUpdateReadyChange={setPwaUpdateReady}
+        onUpdateStateChange={(state) => {
+          if (state === 'installing') activateMicroById('system.update-progress', true);
+          else if (state === 'completed') activateMicroById('system.update-complete', true);
+          else if (state === 'ready') activateMicroById('system.update', true);
+        }}
+        onInstallStateChange={() => activateMicroById('system.app-install', true)}
+      />
 
       <button
         type="button"
@@ -3142,34 +3283,136 @@ export default function App() {
             ))}
           </div>
           <div className="micro-heading">
-            <strong>Micro-interazioni</strong><span>{MICRO_INTERACTIONS.length} stati · anteprima intera</span>
+            <strong>Archivio micro-interazioni</strong>
+            <span>{microArchiveItems.length} filtrati · {MICRO_INTERACTIONS.length} stati · lotti A–E · IMPLEMENTATO</span>
           </div>
           <input className="micro-search" type="search" value={microSearch}
-            onChange={(event) => { setMicroSearch(event.target.value); markActivity(); }}
-            placeholder="Cerca: IA, voce, tocco, occhi, sera, libro…" aria-label="Cerca micro-interazione" />
+            onChange={(event) => {
+              setMicroSearch(event.target.value);
+              resetMicroArchivePage();
+              markActivity();
+            }}
+            placeholder="Cerca nome, comando, categoria, lotto, atlante…" aria-label="Cerca micro-interazione" />
+          <div className="micro-filters" aria-label="Filtri archivio micro-interazioni">
+            <div className="micro-filter-row" role="group" aria-label="Vista archivio">
+              {([
+                ['all', `Tutti ${MICRO_INTERACTIONS.length}`],
+                ['favorites', `★ Preferiti ${microFavorites.length}`],
+                ['recent', `Recenti ${microRecent.length}`],
+              ] as Array<[MicroArchiveView, string]>).map(([view, label]) => (
+                <button key={view} type="button" data-micro-view={view}
+                  className={microArchiveView === view ? 'on' : ''}
+                  aria-pressed={microArchiveView === view}
+                  onClick={() => {
+                    setMicroArchiveView(view);
+                    resetMicroArchivePage();
+                    markActivity();
+                  }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="micro-filter-row" role="group" aria-label="Filtro lotto">
+              <button type="button" data-micro-lot="all"
+                className={microLotFilter === 'all' ? 'on' : ''}
+                aria-pressed={microLotFilter === 'all'}
+                onClick={() => {
+                  setMicroLotFilter('all');
+                  resetMicroArchivePage();
+                  markActivity();
+                }}>
+                Tutti i lotti
+              </button>
+              {MICRO_LOTS.map((lot) => (
+                <button key={lot.id} type="button" data-micro-lot={lot.id}
+                  className={microLotFilter === lot.id ? 'on' : ''}
+                  aria-pressed={microLotFilter === lot.id}
+                  title={lot.description}
+                  onClick={() => {
+                    setMicroLotFilter(lot.id);
+                    resetMicroArchivePage();
+                    markActivity();
+                  }}>
+                  {lot.label} · {microLotCounts[lot.id]}
+                </button>
+              ))}
+            </div>
+            <label className="micro-category-filter">
+              <span>Categoria</span>
+              <select value={microCategoryFilter} aria-label="Filtra categoria micro-interazioni"
+                onChange={(event) => {
+                  setMicroCategoryFilter(event.target.value as MicroCategory | 'all');
+                  resetMicroArchivePage();
+                  markActivity();
+                }}>
+                <option value="all">Tutte le categorie · {MICRO_INTERACTIONS.length}</option>
+                {MICRO_CATEGORIES.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.label} · {microCategoryCounts.get(category.id) ?? 0}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="micro-count" role="status">
+              Mostro {microVisibleItems.length} di {microArchiveItems.length} filtrati.
+              Preferiti e recenti restano solo su questo dispositivo.
+            </p>
+          </div>
           <div className="micro-groups">
+            {microArchiveItems.length === 0 && (
+              <p className="micro-empty">
+                Nessuno stato con questi filtri. Prova “Tutti”, un altro lotto o cancella la ricerca.
+              </p>
+            )}
             {MICRO_CATEGORIES.map((category) => {
-              const query = normalizeMicroText(microSearch);
-              const items = MICRO_INTERACTIONS.filter((item) => item.category === category.id
-                && (!query || normalizeMicroText(`${item.name} ${item.description} ${item.commands.join(' ')}`).includes(query)));
+              const items = microVisibleItems.filter((item) => item.category === category.id);
               if (!items.length) return null;
               return (
                 <div key={category.id} className="micro-group">
-                  <h3>{category.label}</h3>
+                  <h3>{category.label} · {microCategoryCounts.get(category.id) ?? 0}</h3>
                   <div className="micro-grid">
-                    {items.map((item) => (
-                      <button key={item.id} type="button" data-micro-id={item.id}
-                        className={activeMicroId === item.id ? 'on' : ''}
-                        aria-pressed={activeMicroId === item.id}
-                        title={`${item.description} Comando: “${item.commands[0]}”`}
-                        onClick={() => { activateMicroInteraction(item, { force: true }); markActivity(); window.setTimeout(() => setPanel(null), 320); }}>
-                        {item.name}
-                      </button>
-                    ))}
+                    {items.map((item) => {
+                      const favorite = microFavorites.includes(item.id);
+                      return (
+                        <div key={item.id} className="micro-card">
+                          <button type="button" data-micro-id={item.id}
+                            className={activeMicroId === item.id ? 'on' : ''}
+                            aria-pressed={activeMicroId === item.id}
+                            title={`${item.description} Comando: “${item.commands[0]}”`}
+                            onClick={() => {
+                              activateMicroInteraction(item, { force: true, recordRecent: true });
+                              markActivity();
+                              window.setTimeout(() => setPanel(null), 320);
+                            }}>
+                            <span>{item.name}</span>
+                            <small>
+                              Lotto {item.lot} · {category.label} · “{item.commands[0]}” · {item.status}
+                            </small>
+                          </button>
+                          <button type="button" className={`micro-favorite${favorite ? ' on' : ''}`}
+                            data-micro-favorite={item.id}
+                            aria-pressed={favorite}
+                            aria-label={`${favorite ? 'Togli dai' : 'Aggiungi ai'} preferiti: ${item.name}`}
+                            title={favorite ? 'Togli dai preferiti locali' : 'Aggiungi ai preferiti locali'}
+                            onClick={() => toggleMicroFavorite(item.id)}>
+                            {favorite ? '★' : '☆'}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               );
             })}
+            {microVisibleItems.length < microArchiveItems.length && (
+              <button type="button" className="micro-more"
+                onClick={() => {
+                  setMicroVisibleCount((count) => count + MICRO_ARCHIVE_PAGE);
+                  markActivity();
+                }}>
+                Mostra altri {Math.min(MICRO_ARCHIVE_PAGE, microArchiveItems.length - microVisibleItems.length)} stati
+              </button>
+            )}
           </div>
         </section>
       )}
@@ -3242,14 +3485,19 @@ export default function App() {
             link.href = url;
             link.download = 'robottino-memoria.json';
             link.click();
+            activateMicroById('system.exporting', true);
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
           onImportMemory={async (file) => {
             const parsed = parseImport(await file.text(), memoriesRef.current);
-            if (!parsed.ok) return parsed.error;
+            if (!parsed.ok) {
+              activateMicroById('system.retry', true);
+              return parsed.error;
+            }
             if (parsed.added.length) {
               await applyMemories([...memoriesRef.current, ...parsed.added]);
             }
+            activateMicroById('system.importing', true);
             return `Import completato: ${parsed.added.length} ricordi aggiunti, ${parsed.skipped} saltati (duplicati o limite). Nulla è stato sovrascritto.`;
           }}
           localAiSettings={localAiSettings}
@@ -3325,14 +3573,19 @@ export default function App() {
             link.href = url;
             link.download = 'robottino-organizzatore.json';
             link.click();
+            activateMicroById('system.exporting', true);
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
           onImport={async (file) => {
             const parsed = parseOrganizerImport(await file.text(), organizerItemsRef.current);
-            if (!parsed.ok) return parsed.error;
+            if (!parsed.ok) {
+              activateMicroById('system.retry', true);
+              return parsed.error;
+            }
             if (parsed.added.length) {
               await applyOrganizerItems([...organizerItemsRef.current, ...parsed.added]);
             }
+            activateMicroById('system.importing', true);
             return `Import completato: ${parsed.added.length} elementi aggiunti, ${parsed.skipped} saltati (duplicati o limite). Nulla è stato sovrascritto.`;
           }}
           onRequestNotifications={requestNotifications}
@@ -3380,12 +3633,17 @@ export default function App() {
             link.href = url;
             link.download = 'robottino-benessere.json';
             link.click();
+            activateMicroById('system.exporting', true);
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
           onImport={async (file) => {
             const parsed = parseWellbeingImport(await file.text(), wellbeingRef.current.backend);
-            if (!parsed.ok) return parsed.error;
+            if (!parsed.ok) {
+              activateMicroById('system.retry', true);
+              return parsed.error;
+            }
             applyWellbeing(parsed.state);
+            activateMicroById('system.importing', true);
             return 'Import benessere completato: personalità, routine, diario e punteggi sostituiti dal file. Memoria e Organizza intatti.';
           }}
           onClearMood={() => applyWellbeing({ ...wellbeingRef.current, mood: [] })}
