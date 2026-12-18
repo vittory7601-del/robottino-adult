@@ -3,7 +3,9 @@
 Data: 18 dicembre 2026  
 Base: `fase-11-snello-moderno` v0.17.0, testa pubblicata `0d7bbc8`  
 Branch proposto: `personaggi-prototipo`  
-Stato: prima consegna locale, non pubblicata, nessun merge. Galaxy A15 **NON TESTATO**.
+Stato: prima consegna locale + correzioni collaudo (bootstrap read-only,
+landscape mobile, code/maschere), non pubblicata in questa passata, nessun
+merge. Galaxy A15 **NON TESTATO**.
 
 ## Obiettivo
 
@@ -63,8 +65,14 @@ Non riscrivere le schede e non duplicare manualmente 700 KB:
    `app/public/prototipi/personaggi-3d.html`.
 3. Il file generato è autonomo: Three.js resta quello già incorporato nella
    scheda, nessun CDN, nessun asset esterno, nessuna licenza nuova, zero spend.
-4. Il prototipo disattiva l'autosalvataggio delle scelte: provare personaggi
-   non modifica la personalizzazione salvata di Betty.
+4. Bootstrap **read-only** nel solo file generato (correzione collaudo):
+   sonda storage con `getItem` invece di set/remove, `suppressAutosave=true`
+   fin dalla dichiarazione (prima del caricamento scelte), guardia in
+   `saveNow()` e `storeSet`/`storeRemove` no-op. Apertura e clic
+   personaggi/movimenti/espressioni non scrivono né normalizzano la
+   personalizzazione: test sentinella con campo extra byte-identico.
+   Le schede su disco restano byte-identiche; il generatore verifica ogni
+   sostituzione a occorrenza unica.
 5. Robottino originale resta selezionabile: rimuove tutti gli slot, ripristina
    palette, tipo maschera e accessori precedenti.
 
@@ -108,7 +116,10 @@ Regole anti-duplicazione:
   sovrapposizioni, ripristinati tornando a Robottino;
 - maschera forzata Classica per i personaggi: occhi ciano piccoli e
   ravvicinati, nessuna bocca umana; dettagli animale sotto/sopra gli occhi,
-  senza coprirli;
+  senza coprirli; forma distinta per proporzioni della piastra esistente
+  `FacePlate` (Gattino 0,96×0,86 larga/bassa, Orsetto 0,99×0,97 quasi
+  tonda, Coniglietto 0,90×1 stretta/alta, Robottino 1×1 ripristinato):
+  nessuna nuova geometria incastonata, Classica/Con viso/Dolce intatte;
 - vestiti ai fianchi/collo/banda bassa: zona petto `CHEST_SAFE_ZONE` libera
   per simbolo `>-` e cuoricino esistente; il cuore conserva la visibilità
   scelta in personalizzazione anche durante i personaggi.
@@ -134,7 +145,8 @@ precedenti ripristinati.
 - base perla, maschera ovale larga miele, sopracciglia miele;
 - muso crema, naso marrone, guance miele;
 - orecchie grandi tonde miele con interno crema;
-- coda corta sferica crema laterale/posteriore;
+- coda corta sferica crema sul fianco sinistro basso, leggermente
+  visibile frontalmente/tre quarti senza attraversare corpo o braccio;
 - sciarpa salvia e salopette/banda miele bassa, petto libero;
 - cuscinetto crema sulla mano destra.
 
@@ -143,7 +155,8 @@ precedenti ripristinati.
 - base perla, maschera ovale alta lavanda, ciuffo lavanda;
 - musetto bianco, nasino/guance rosa, Classica senza bocca e senza denti;
 - orecchie lunghe lavanda/perla con interno rosa, destra con punta piegata;
-- ponpon bianco laterale/posteriore;
+- ponpon bianco sul fianco sinistro basso con ombra rosa, leggermente
+  visibile frontalmente/tre quarti senza attraversare corpo o braccio;
 - gilet lavanda laterale, bottoni oro, fiocco menta spostato a lato;
 - cuscinetto rosa sulla mano destra.
 
@@ -164,10 +177,14 @@ dopo approvazione visiva.
 - movimenti: Fermo, Saluta, Balla, Salta, Sì, No, Abbraccio;
 - espressioni: Felice, Calmo, Sorpreso, Triste, Ascolta, Parla;
 - portrait mobile e desktop;
-- framing per personaggio: Coniglietto portrait scala 0,80; landscape/
-  desktop FOV camera 38° (40° in landscape basso) invece di 30°, così le
-  punte delle orecchie lunghe entrano nei bounds WebGL senza rimpicciolire
-  troppo il personaggio o gli altri personaggi (scala 0,84);
+- framing per personaggio: portrait invariato (Coniglietto scala 0,80,
+  altri 0,84); desktop invariato (Coniglietto FOV 38°, scala 0,84);
+  **landscape mobile** (altezza ≤540px, es. 844×390): pannello compatto
+  su due righe alto ~75px, area personaggio 310px, scala canvas 1,06 con
+  origine 63% e FOV per altezza reale incluse orecchie (Robottino 32°,
+  Gattino 36°, Orsetto 35°, Coniglietto 39°): tutti grandi, interi e in
+  primo piano, orecchie intere con margine, 17 controlli raggiungibili
+  senza scorrimento, stato a sinistra senza coprire la testa;
 - `prefers-reduced-motion`: movimenti diversi da Fermo disabilitati nel
   prototipo e stato dichiarato in UI. Il respiro/idle interno della scheda
   resta quello esistente.
@@ -281,11 +298,14 @@ Correzioni in questo sistema:
   cappello/cuffie/fiocco;
 - sciarpa orso al collo con lembo laterale, non ovale sul petto;
 - UI bassa discreta e inquadratura ridotta per orecchie intere;
-- autosalvataggio disattivato nel prototipo;
+- bootstrap read-only: apertura senza scrittura/normalizzazione storage
+  (sentinella verificata), clic senza autosalvataggio;
 - nessun simbolo espressione/fumetto aggiunto disancorato: espressioni sono
   quelle reali del rig.
 
 Limiti residui onesti: retro/profilo restano quelli del rig esistente; code
-laterali/posteriori vanno giudicate ruotando sul telefono; maschere a
-mandorla/ovale sono accenti geometrici sul bordo, non nuova geometria della
-maschera incastonata.
+Orsetto/Coniglietto ora sporgono sul fianco sinistro e si intravedono
+frontalmente, ma restano da giudicare ruotando sul telefono; la forma
+maschera distinta è per proporzioni della piastra esistente, non nuova
+silhouette mandorla/ovale della maschera incastonata (richiederebbe nuova
+geometria nel rig, da approvare a parte).
