@@ -719,6 +719,10 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     function setCostume(id){
       if(!Object.prototype.hasOwnProperty.call(costumeNames,id)) return;
       clearCostume(); activeCostume=id;
+      // Il Gattino usa la Maschera Dolce: occhi grandi, guance rosa e bocca a omega.
+      // Gli altri personaggi rispettano la maschera scelta nelle impostazioni.
+      rig.setMaskType(id==='gattino' ? 'dolce' : (custom.maskType || 'classica'));
+      rig.setMouthType(id==='gattino' ? 'gattino' : (custom.mouthType || 'sorrisetto'));
       var c=costumeColors[id], outer=costumeMat(c[0]), inner=costumeMat(c[1]), accent=costumeMat(c[2]);
       var sphere=new THREE.SphereGeometry(1,20,16);
       if(id==='robot'){
@@ -780,7 +784,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
           'CostumeTail',[0,0,0],[1,1,1]);
         costumeMesh(costumeRoot,sphere,outer,'CostumeTailTip',[.61,-.31,-.43],[.083,.083,.083]);
         if(id==='gattino'||id==='cagnolino'||id==='leoncino'){
-          addHeadAccessory(new THREE.SphereGeometry(.085,18,14),accent,'CostumeNose',[0,-.21,.50],[1.15,.72,.55]);
+          if(id!=='gattino') addHeadAccessory(new THREE.SphereGeometry(.085,18,14),accent,'CostumeNose',[0,-.21,.50],[1.15,.72,.55]);
           [-1,1].forEach(function(side){
             for(var w=0;w<2;w++){
               var whisker=new THREE.CylinderGeometry(.009,.009,.30,6);
