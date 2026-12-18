@@ -89,7 +89,8 @@ check('definizioni valide e original presente', () => {
   assert.deepEqual(system.validateCharacterDefinitions(system.CHARACTER_DEFINITIONS), []);
   assert.deepEqual(
     system.CHARACTER_DEFINITIONS.map((item) => item.id),
-    ['robottino', 'gattino', 'orsetto', 'coniglietto']
+    ['robottino', 'gattino', 'orsetto', 'coniglietto', 'principessa', 'unicorno',
+     'dinosauro', 'leoncino', 'cagnolino', 'pulcino']
   );
 });
 
@@ -117,17 +118,18 @@ check('cambio ripetuto senza duplicati e dispose', () => {
     applyPalette: (palette, definition) => palettes.push([definition.id, palette.body])
   });
 
-  for (const id of ['gattino', 'orsetto', 'coniglietto', 'gattino', 'robottino', 'coniglietto']) {
+  for (const id of ['gattino', 'orsetto', 'coniglietto', 'principessa', 'unicorno', 'dinosauro',
+    'leoncino', 'cagnolino', 'pulcino', 'gattino', 'robottino', 'pulcino']) {
     assert.equal(manager.setCharacter(id).ok, true);
     const stats = manager.stats();
     for (const slot of system.CHARACTER_SLOTS) {
-      const expected = id === 'robottino' || slot === 'outfit' ? 0 : 1;
+      const expected = id === 'robottino' || slot === 'outfit' || (id === 'principessa' && slot === 'tail') ? 0 : 1;
       assert.equal(stats.slotCounts[slot], expected, `${id}:${slot}`);
     }
     if (id !== 'robottino') assert.ok(stats.meshCount >= 8, `${id} mesh ${stats.meshCount}`);
   }
-  assert.ok(manager.stats().disposedGeometryCount > 20);
-  assert.equal(palettes.at(-1)[0], 'coniglietto');
+  assert.ok(manager.stats().disposedGeometryCount > 100);
+  assert.equal(palettes.at(-1)[0], 'pulcino');
 });
 
 check('elementi agganciati ai gruppi rig corretti', () => {
@@ -169,8 +171,8 @@ check('framing coniglietto include orecchie lunghe', () => {
   }
 });
 
-check('animaletti senza oggetti su pancia/petto', () => {
-  for (const id of ['gattino', 'orsetto', 'coniglietto']) {
+check('personaggi senza oggetti su pancia/petto', () => {
+  for (const id of ['gattino', 'orsetto', 'coniglietto', 'principessa', 'unicorno', 'dinosauro', 'leoncino', 'cagnolino', 'pulcino']) {
     const definition = system.CHARACTER_DEFINITIONS.find((item) => item.id === id);
     assert.equal(definition.slots.outfit, 'none', id);
     const rig = fakeRig();
@@ -179,17 +181,19 @@ check('animaletti senza oggetti su pancia/petto', () => {
     const torsoSlots = rig.torso.children
       .filter((child) => child.userData.characterSlot)
       .map((child) => child.userData.characterSlot);
-    assert.deepEqual(torsoSlots, ['tail'], `${id}: sul torso solo la coda`);
+    assert.deepEqual(torsoSlots, id === 'principessa' ? [] : ['tail'], `${id}: sul torso solo la coda/ali`);
     assert.equal(manager.stats().slotCounts.outfit, 0, id);
     const names = [];
     rig.torso.traverse((child) => { if (child.name) names.push(child.name); });
-    assert.ok(!names.some((name) => /Collar|Bell|Suit|Scarf|Sweater|Vest|Button|Bow/.test(name)),
+    assert.ok(!names.some((name) => /Collar|Bell|Suit|Scarf|Sweater|Vest|Button|Bow|Skirt|Dress|Cape/.test(name)),
       `${id}: nessun collare/campanella/gilet/sciarpa/fiocco/bottoni (${names.join(',')})`);
   }
 });
 
-check('maschere animaletti colore abbinato e bordo senza contrasto', () => {
-  const expected = { gattino: '#b85c38', orsetto: '#6f421f', coniglietto: '#6d5aa8' };
+check('maschere personaggi colore abbinato e bordo senza contrasto', () => {
+  const expected = { gattino: '#b85c38', orsetto: '#6f421f', coniglietto: '#6d5aa8',
+    principessa: '#9b4d86', unicorno: '#7c5cbf', dinosauro: '#3e7d4e',
+    leoncino: '#c47a1e', cagnolino: '#7a4a2b', pulcino: '#d99a16' };
   for (const [id, mask] of Object.entries(expected)) {
     const definition = system.CHARACTER_DEFINITIONS.find((item) => item.id === id);
     assert.equal(definition.palette.mask, mask, id);
@@ -207,7 +211,8 @@ check('maschere animaletti colore abbinato e bordo senza contrasto', () => {
 check('framing landscape mobile grande per tutti', () => {
   // 844x390: scala canvas 1 (niente riduzione CSS), FOV per altezza reale
   // personaggio incluse orecchie; portrait/desktop invariati.
-  const expectedFov = { robottino: 32, gattino: 36, orsetto: 35, coniglietto: 39 };
+  const expectedFov = { robottino: 32, gattino: 36, orsetto: 35, coniglietto: 39,
+    principessa: 35, unicorno: 38, dinosauro: 34, leoncino: 36, cagnolino: 33, pulcino: 34 };
   for (const definition of system.CHARACTER_DEFINITIONS) {
     assert.equal(definition.framing.landscapeSmallScale, 1.06, definition.id);
     assert.equal(definition.framing.landscapeSmallOriginY, 63, definition.id);
@@ -216,6 +221,11 @@ check('framing landscape mobile grande per tutti', () => {
   }
   const rabbit = system.CHARACTER_DEFINITIONS.find((item) => item.id === 'coniglietto');
   assert.equal(rabbit.framing.portraitScale, 0.80);
+  // Corona/corno/criniera: portrait appena ridotto per restare interi.
+  for (const id of ['principessa', 'leoncino']) {
+    assert.equal(system.CHARACTER_DEFINITIONS.find((item) => item.id === id).framing.portraitScale, 0.82, id);
+  }
+  assert.equal(system.CHARACTER_DEFINITIONS.find((item) => item.id === 'unicorno').framing.portraitScale, 0.80);
 });
 
 check('forma maschera distinta per proporzioni, originale 1x1', () => {
@@ -255,6 +265,29 @@ check('bootstrap prototipo read-only nel generatore', () => {
   assert.ok(generator.includes('// prototipo read-only: nessuna cancellazione storage'));
   assert.ok(generator.includes("rig.head.getObjectByName('MaskSetting')"));
   assert.ok(generator.includes('maskSetting.visible = isOriginal'));
+});
+
+check('nuovi personaggi riconoscibili dai dettagli testa', () => {
+  const signatures = {
+    principessa: ['PrincessCrownBand', 'PrincessCrownGem1', 'PrincessLeftLock'],
+    unicorno: ['UnicornHorn', 'UnicornHornRing1', 'UnicornMane1-0'],
+    dinosauro: ['DinoHeadPlate1', 'DinoNostril1', 'DinoTailPlate1'],
+    leoncino: ['LionMane0', 'LionMane8', 'LionTailTuft'],
+    cagnolino: ['DogEyePatch', 'DogLeftEar', 'DogNose'],
+    pulcino: ['ChickBeak', 'ChickTuft1', 'ChickLeftWing']
+  };
+  for (const [id, names] of Object.entries(signatures)) {
+    const rig = fakeRig();
+    const manager = system.createCharacterManager({ THREE, rig });
+    manager.setCharacter(id);
+    const found = [];
+    for (const parent of [rig.head, rig.torso, rig.rightElbow]) {
+      parent.traverse((child) => { if (child.name) found.push(child.name); });
+    }
+    for (const name of names) assert.ok(found.includes(name), `${id} manca ${name}`);
+    // Dettagli testa agganciati a rig.head, coda/ali a rig.torso.
+    assert.equal(rig.head.children.filter((child) => child.userData.characterSlot).length, 2, `${id} head slots`);
+  }
 });
 
 console.log(`Character system: ${passed}/${passed} PASS`);
