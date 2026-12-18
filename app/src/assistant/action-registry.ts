@@ -1,6 +1,7 @@
 // Registro azioni Fase 12A: unico catalogo tipizzato per voce, testo e
 // futura IA che propone JSON. Il parser è puro: non tocca DOM, storage o rete.
 // L'app valida sempre le azioni prima di eseguirle tramite bridge allowlist.
+import { MICRO_IDS, MICRO_INTERACTIONS, normalizeMicroText, parseMicroInteraction } from './micro-interactions';
 
 export type ActionRisk = 'safe' | 'confirm' | 'touch';
 export type NavigationTarget =
@@ -59,6 +60,8 @@ export type VoiceAction =
   | { id: 'context.adjust-color'; adjustment: 'lighter' | 'darker' | 'saturated' | 'desaturated' }
   | { id: 'context.again' }
   | { id: 'motion.play'; motion: MotionId }
+  | { id: 'micro.play'; microId: string }
+  | { id: 'local-ai.connect' }
   | { id: 'camera.activate' }
   | { id: 'file.import' };
 
@@ -110,6 +113,8 @@ export const ACTION_REGISTRY: readonly ActionDefinition[] = [
   def('context.adjust-color', 'Regola ultimo colore', { adjustment: 'lighter|darker|saturated|desaturated' }, 'safe', true, ['Più scuro']),
   def('context.again', 'Ripeti ultima azione sensata', {}, 'safe', true, ['Ancora']),
   def('motion.play', 'Movimento Robottino', { motion: 'id movimento consentito' }, 'safe', true, ['Balla']),
+  def('micro.play', 'Una delle 30 micro-interazioni compositive', { microId: 'id micro-interazione consentita' }, 'safe', true, ['Pensa profondamente', 'Inclina la testa', 'Dormi sdraiato']),
+  def('local-ai.connect', 'Accendi Usa IA locale e prova solo /health sul loopback salvato', {}, 'safe', true, ['Connetti IA locale']),
   def('camera.activate', 'Attivazione fotocamera: solo tocco di Betty', {}, 'touch', true, []),
   def('file.import', 'Scelta/importazione file: solo tocco di Betty', {}, 'touch', false, []),
 ];
@@ -218,6 +223,9 @@ export function validateVoiceAction(value: unknown): ValidationResult {
       break;
     case 'motion.play':
       if (!oneOf(value.motion, ['idle', 'wave', 'walk', 'dance', 'jump', 'yes', 'no', 'bow', 'sit', 'clap', 'hug'])) return fail('Movimento non consentito.');
+      break;
+    case 'micro.play':
+      if (!oneOf(value.microId, MICRO_IDS)) return fail('Micro-interazione non consentita.');
       break;
     default:
       break;
@@ -383,10 +391,10 @@ export const LOOKS: Record<LookId, { label: string; patch: PersonalizationPatch 
 };
 
 export const HELP_TEXTS: Record<HelpTopic, string> = {
-  generale: 'Puoi dire: “apri Personalizza”, “tuta rossa e occhiali neri”, “vai allo Studio moderno e balla”, “annulla”, oppure “timer pasta otto minuti”.',
+  generale: 'Puoi dire: “apri Personalizza”, “tuta rossa e balla”, “inclina la testa”, “dormi sdraiato”, “annulla”, oppure “timer pasta otto minuti”.',
   chat: 'In Chat puoi chiedere, dettare comandi e dire “apri Organizza”, “tuta blu” o “cosa posso dire in Personalizza?”.',
-  movimenti: 'Puoi dire: “balla”, “saluta”, “salta”, “abbracciami”, “siediti” o “apri Animazioni”.',
-  animazioni: 'Puoi dire: “balla”, “cammina”, “inchinati”, “bravo” o “mostra solo Robottino”.',
+  movimenti: 'Puoi dire: “balla”, “inclina la testa”, “stiracchiati”, “dormi sdraiato”, “pollice in su” o “apri Animazioni”. Nelle Micro-interazioni trovi 30 stati.',
+  animazioni: 'Puoi dire: “balla”, “pensa profondamente”, “fai curioso”, “sbadiglia”, “rannicchiati” o “mostra solo Robottino”.',
   personalizza: 'Puoi dire: “tuta rosso corallo”, “maschera blu notte e occhi ciano”, “cappellino nero”, “look elegante”, “più scuro” o “annulla”.',
   personalizzazione: 'Puoi dire: “tuta rosso corallo”, “maschera blu notte e occhi ciano”, “cappellino nero”, “look elegante”, “più scuro” o “annulla”.',
   nome: 'Qui puoi cambiare il nome con il tocco. A voce puoi dire “apri sezione Colori” o “mostra solo Robottino”.',
@@ -920,6 +928,38 @@ function parseSingle(original: string, context: VoiceContext): ParseResult {
     return { status: 'negated', reply: 'Va bene, non lo faccio.', toneKind: 'neutral' };
   }
 
+  const micro = parseMicroInteraction(original);
+  if (micro.status === 'action') {
+    return {
+      status: 'actions',
+      actions: [{ id: 'micro.play', microId: micro.interaction.id }],
+      reply: micro.reply,
+      toneKind: 'completed',
+    };
+  }
+  if (micro.status === 'clarify') {
+    return { status: 'clarify', reply: micro.reply, toneKind: 'error' };
+  }
+  if (micro.status === 'negated') {
+    return { status: 'negated', reply: micro.reply, toneKind: 'neutral' };
+  }
+
+  if (/^(non|mai) (connettere|connetti|collegare|collega|attivare|attiva) (l )?ia locale$/.test(text)) {
+    return { status: 'negated', reply: 'Va bene, non connetto l’IA locale.', toneKind: 'neutral' };
+  }
+  if (/^(connetti|collega|attiva) (l )?ia locale$/.test(text)
+    || text === 'connetti il modello locale') {
+    return { status: 'actions', actions: [{ id: 'local-ai.connect' }],
+      reply: 'Accendo l’IA locale e provo la connessione sul telefono.', toneKind: 'completed' };
+  }
+
+  // Una micro-interazione dentro una sequenza va gestita dal parser di
+  // sequenza: il parser personalizzazione non deve ignorarla in silenzio.
+  if (/[,;]|\bpoi\b|\be\b/.test(text) && MICRO_INTERACTIONS.some((item) =>
+    item.commands.some((command) => hasPhrase(text, normalizeMicroText(command))))) {
+    return { status: 'none' };
+  }
+
   const navigation = parseNavigation(text);
   if (navigation) return navigation;
 
@@ -932,14 +972,14 @@ function parseSingle(original: string, context: VoiceContext): ParseResult {
 export function parseVoiceControl(original: string, context: VoiceContext = {}): ParseResult {
   const direct = parseSingle(original, context);
   if (direct.status === 'actions'
-      && direct.actions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play')) {
+      && direct.actions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play' || a.id === 'micro.play')) {
     const chunks = original.split(/\s*(?:,|;|\be poi\b|\bpoi\b|\s+e\s+)\s*/i)
       .map((part) => part.trim()).filter(Boolean);
     if (chunks.length > 1) {
       for (const chunk of chunks) {
         if (/^(grazie|per favore|perfavore)$/i.test(chunk.trim())) continue;
         const parsedChunk = parseSingle(chunk, context);
-        const chunkLooksCommand = /(fai|metti|togli|apri|chiudi|vai|cambia|accendi|spegni|balla|saluta|salta)/i.test(chunk);
+        const chunkLooksCommand = /(fai|metti|togli|apri|chiudi|vai|cambia|accendi|spegni|balla|saluta|salta|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice)/i.test(chunk);
         if ((parsedChunk.status === 'clarify' && chunkLooksCommand)
             || (parsedChunk.status === 'none' && chunkLooksCommand)) {
           return {
@@ -964,7 +1004,7 @@ export function parseVoiceControl(original: string, context: VoiceContext = {}):
 
   // Sequenze semplici: virgole, "poi", "e poi", oppure " e " se entrambe le
   // parti sono comandi riconosciuti. Mai eseguire una parte in silenzio.
-  const chunks = original.split(/\s*(?:,|;|\be poi\b|\bpoi\b)\s*/i).map((part) => part.trim()).filter(Boolean);
+  const chunks = original.split(/\s*(?:,|;|\be poi\b|\bpoi\b|\s+e\s+)\s*/i).map((part) => part.trim()).filter(Boolean);
   let parts = chunks.length > 1 ? chunks : [];
   if (!parts.length && /\s+e\s+/i.test(original)) {
     parts = original.split(/\s+e\s+/i).map((part) => part.trim()).filter(Boolean);
@@ -982,7 +1022,7 @@ export function parseVoiceControl(original: string, context: VoiceContext = {}):
     if (parsed.status === 'none') {
       // Una sequenza con una parte non capita non deve partire a metà, ma
       // una frase conversazionale con "e" resta al dialogo normale.
-      const looksCommand = /(metti|togli|apri|chiudi|vai|cambia|balla|saluta|salta|look|tuta|maschera|occhiali|cappellino)/i.test(original);
+      const looksCommand = /(metti|togli|apri|chiudi|vai|cambia|balla|saluta|salta|look|tuta|maschera|occhiali|cappellino|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice)/i.test(original);
       return looksCommand
         ? { status: 'clarify', reply: `Non ho capito “${part}”: non eseguo nessuna parte della sequenza.`, toneKind: 'error' }
         : { status: 'none' };
@@ -1001,6 +1041,6 @@ export function parseVoiceControl(original: string, context: VoiceContext = {}):
   return {
     status: 'actions', actions,
     reply: `Fatto: ${replies.join('; ')}.`,
-    toneKind: actions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play') ? 'completed' : 'neutral',
+    toneKind: actions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play' || a.id === 'micro.play') ? 'completed' : 'neutral',
   };
 }

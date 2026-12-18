@@ -5,7 +5,7 @@ import MemoryPanel, { type PendingProposal } from './MemoryPanel';
 import type { MemoryRecord, MemorySettings } from './memory';
 import type { LocalAiSettings } from './localAi';
 
-const QUICK = ['Tuta rossa e balla', 'Studio moderno', 'Look elegante', 'Annulla', 'Cosa posso dire qui?', 'Aiuto'];
+const QUICK = ['Tuta rossa e balla', 'Inclina la testa', 'Pensa profondamente', 'Dormi sdraiato', 'Studio moderno', 'Annulla', 'Cosa posso dire qui?', 'Aiuto'];
 
 interface Props {
   messages: ChatMessage[];
@@ -45,6 +45,7 @@ interface Props {
   localAiBusy: boolean;
   onLocalAiSettingsChange: (settings: LocalAiSettings) => string | null;
   onCheckLocalAi: () => void;
+  onStopLocalAiCheck?: () => void;
   onStopLocalAi: () => void;
 }
 
@@ -71,7 +72,7 @@ export default function AssistantPanel({
   onConfirmProposal, onCancelProposal, onToggleHistory, onEditMemory,
   onDeleteMemory, onClearHistory, onClearAllMemory, onExportMemory, onImportMemory,
   localAiSettings, localAiStatus, localAiChecking, localAiBusy,
-  onLocalAiSettingsChange, onCheckLocalAi, onStopLocalAi,
+  onLocalAiSettingsChange, onCheckLocalAi, onStopLocalAi, onStopLocalAiCheck,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const [localAiUrlDraft, setLocalAiUrlDraft] = useState(localAiSettings.baseUrl);
@@ -132,6 +133,10 @@ export default function AssistantPanel({
         {speaking && (
           <button type="button" onClick={onStopVoice}>Ferma voce</button>
         )}
+        <button type="button" className="local-ai-quick" disabled={localAiChecking || localAiBusy}
+          onClick={onCheckLocalAi} title="Accende Usa IA locale e prova /health su questo telefono">
+          {localAiChecking ? 'Connessione IA…' : 'Connetti IA locale'}
+        </button>
         <details className="voice-settings">
           <summary>Voce</summary>
           <div className="voice-settings-body">
@@ -242,8 +247,11 @@ export default function AssistantPanel({
               Salva indirizzo
             </button>
             <button type="button" disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}>
-              {localAiChecking ? 'Provo…' : 'Prova connessione'}
+              {localAiChecking ? 'Connessione in corso…' : 'Connetti IA locale'}
             </button>
+            {localAiChecking && onStopLocalAiCheck && (
+              <button type="button" onClick={onStopLocalAiCheck}>Ferma controllo</button>
+            )}
             {localAiBusy && (
               <button type="button" onClick={onStopLocalAi}>Ferma risposta</button>
             )}
@@ -252,7 +260,7 @@ export default function AssistantPanel({
             {localAiUrlError || localAiStatus}
           </p>
           <p className="memory-privacy" id="local-ai-privacy">
-            Accetta solo http://127.0.0.1 o http://localhost, senza API key.
+            “Connetti IA locale” accende l’interruttore e prova solo GET /health. Accetta solo http://127.0.0.1 o http://localhost, senza API key. Dal browser non posso avviare Termux: se è spento, usa il widget Home o apri Termux e scrivi robottino.
             Al modello invio solo la domanda corrente e un breve prompt di sistema:
             niente memoria, cronologia, organizzatore, foto o allegati.
             Chrome può chiedere il permesso di accesso alla rete locale.

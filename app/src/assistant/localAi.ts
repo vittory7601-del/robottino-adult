@@ -214,6 +214,8 @@ export async function checkLocalAiConnection(
 ): Promise<LocalAiConnectionResult> {
   const baseUrl = requireBaseUrl(settings);
   const timeoutMs = options.timeoutMs ?? 6_000;
+  // Controllo rapido: solo GET /health sul loopback, nessun messaggio,
+  // memoria o altro dato viene inviato.
   const health = await requestJson(`${baseUrl}/health`, { method: 'GET' }, {
     ...options,
     timeoutMs,
@@ -225,32 +227,16 @@ export async function checkLocalAiConnection(
       503,
     );
   }
-  if (!health.response.ok && health.response.status !== 404) {
+  if (!health.response.ok) {
     throw new LocalAiError(
       'http',
       `llama-server ha risposto con errore ${health.response.status}.`,
       health.response.status,
     );
   }
-
-  const models = await requestJson(`${baseUrl}/v1/models`, { method: 'GET' }, {
-    ...options,
-    timeoutMs,
-  });
-  if (!models.response.ok) {
-    throw new LocalAiError(
-      'http',
-      `llama-server è raggiungibile, ma l’elenco modelli ha dato errore ${models.response.status}.`,
-      models.response.status,
-    );
-  }
-  const data = models.data as { data?: Array<{ id?: unknown }> } | null;
-  const model = typeof data?.data?.[0]?.id === 'string' && data.data[0].id.trim()
-    ? data.data[0].id.trim().slice(0, 160)
-    : 'modello locale';
   const healthData = health.data as { status?: unknown } | null;
   return {
-    model,
+    model: 'modello locale',
     healthStatus: typeof healthData?.status === 'string' ? healthData.status : 'ok',
   };
 }
