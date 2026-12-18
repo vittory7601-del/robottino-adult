@@ -27,20 +27,21 @@ const check = (name, fn) => {
   }
 };
 
-check('registro contiene esattamente 30 stati unici', () => {
-  assert.equal(mod.MICRO_INTERACTIONS.length, 30);
-  assert.equal(new Set(mod.MICRO_IDS).size, 30);
+check('registro contiene 62 stati unici: lotto A 30 + lotto B 32', () => {
+  assert.equal(mod.MICRO_INTERACTIONS.length, 62);
+  assert.equal(new Set(mod.MICRO_IDS).size, 62);
   const counts = {};
   for (const item of mod.MICRO_INTERACTIONS) counts[item.category] = (counts[item.category] || 0) + 1;
   assert.deepEqual(counts, {
     'ascolto-ia': 8, 'espressioni-petto': 8, 'micro-gesti': 8, 'assistenza-sistema': 6,
+    'scrivania-oggetti': 18, 'corpo-cooperazione': 14,
   });
 });
 
 check('ogni stato è completo e compositivo', () => {
   for (const item of mod.MICRO_INTERACTIONS) {
     assert.ok(item.atlasRef && item.name && item.description);
-    assert.ok(item.expression && item.motion && item.pose && item.chest && item.symbol);
+    assert.ok(item.expression && item.motion && item.pose && item.chest && item.symbol && item.object);
     assert.ok(item.commands.length >= 1);
     assert.ok(item.circumstance && item.priority > 0 && item.interruptible);
     assert.equal(item.status, 'IMPLEMENTATO');
@@ -98,6 +99,65 @@ check('comandi assistenza e sistema', () => {
     ['Mostra aggiornamento', 'system.update'], ['Mostra errore', 'system.error'],
   ];
   for (const [text, id] of cases) assert.equal(mod.parseMicroInteraction(text).interaction.id, id, text);
+});
+
+check('comandi lotto B scrivania e oggetti', () => {
+  const cases = [
+    ['Ho un’idea', 'desk.idea'], ['Mostra messaggi', 'desk.messages'],
+    ['Fai musica', 'desk.music'], ['Mostra calendario', 'desk.calendar'],
+    ['Leggi un libro', 'desk.reading'], ['Scrivi sul quaderno', 'desk.writing'],
+    ['Mostra penna', 'desk.pen'], ['Tazza di caffè', 'desk.coffee-cup'],
+    ['Mostra laptop', 'desk.laptop'], ['Mostra tastiera', 'desk.keyboard'],
+    ['Mostra mouse', 'desk.mouse'], ['Mostra post-it', 'desk.sticky-note'],
+    ['Mostra pianta', 'desk.plant'], ['Mostra lampada', 'desk.lamp'],
+    ['Pausa caffè', 'desk.coffee-break'],
+    ['Concentrazione alla scrivania', 'desk.focus'],
+    ['Mostra oggetto', 'desk.show-object'], ['Lavoriamo insieme', 'desk.work-together'],
+  ];
+  for (const [text, id] of cases) {
+    assert.deepEqual(mod.parseVoiceControl(text).actions,
+      [{ id: 'micro.play', microId: id }], text);
+    assert.equal(mod.MICRO_BY_ID.get(id).category, 'scrivania-oggetti', text);
+  }
+  assert.equal(mod.MICRO_BY_ID.get('desk.reading').object, 'book');
+  assert.equal(mod.MICRO_BY_ID.get('desk.coffee-break').object, 'coffee-break');
+});
+
+check('comandi lotto B corpo e cooperazione', () => {
+  const cases = [
+    ['Fai passettini', 'body.tiny-steps'], ['Indica a lato', 'body.pointing'],
+    ['Fai un piegamento', 'body.bending'], ['Mettiti di tre quarti', 'body.three-quarter'],
+    ['Guarda indietro', 'body.look-back'], ['Siediti sul bordo', 'body.sit-edge'],
+    ['Testa tra le mani', 'body.head-hands'], ['Fai un rotolamento', 'body.rolling'],
+    ['Rialzati', 'body.getting-up'], ['Dammi il cinque', 'coop.high-five'],
+    ['Fai una carezza', 'coop.caress'], ['Abbraccio affetto', 'coop.hug-affection'],
+    ['Annuisci piano', 'body.slow-nod'], ['Chiedi scusa', 'body.apology'],
+  ];
+  for (const [text, id] of cases) {
+    assert.deepEqual(mod.parseVoiceControl(text).actions,
+      [{ id: 'micro.play', microId: id }], text);
+    assert.equal(mod.MICRO_BY_ID.get(id).category, 'corpo-cooperazione', text);
+  }
+});
+
+check('lotto B negazioni ambiguità sequenza e annulla', () => {
+  for (const text of ['Non leggi un libro', 'Non dammi il cinque', 'Mai rotolati']) {
+    assert.equal(mod.parseVoiceControl(text).status, 'negated', text);
+  }
+  assert.equal(mod.parseVoiceControl('Scrivi').status, 'clarify');
+  assert.match(mod.parseVoiceControl('Caffè').reply, /tazza.*pausa/);
+  assert.equal(mod.parseVoiceControl('Abbracciami').status, 'clarify');
+  const seq = mod.parseVoiceControl('Tuta rossa, leggi un libro e dammi il cinque');
+  assert.equal(seq.status, 'actions', JSON.stringify(seq));
+  assert.deepEqual(seq.actions.map((a) => a.id),
+    ['personalization.color', 'micro.play', 'micro.play']);
+  assert.deepEqual(seq.actions.slice(1).map((a) => a.microId),
+    ['desk.reading', 'coop.high-five']);
+  const undo = mod.parseVoiceControl('Annulla', { hasUndo: true });
+  assert.deepEqual(undo.actions, [{ id: 'context.undo' }]);
+  const bad = mod.parseVoiceControl('Leggi un libro, fai una cosa impossibile');
+  assert.equal(bad.status, 'clarify');
+  assert.match(bad.reply, /non eseguo/);
 });
 
 check('negazioni non eseguono', () => {
