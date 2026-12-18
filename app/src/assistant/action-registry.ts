@@ -113,7 +113,7 @@ export const ACTION_REGISTRY: readonly ActionDefinition[] = [
   def('context.adjust-color', 'Regola ultimo colore', { adjustment: 'lighter|darker|saturated|desaturated' }, 'safe', true, ['Più scuro']),
   def('context.again', 'Ripeti ultima azione sensata', {}, 'safe', true, ['Ancora']),
   def('motion.play', 'Movimento Robottino', { motion: 'id movimento consentito' }, 'safe', true, ['Balla']),
-  def('micro.play', 'Una delle 30 micro-interazioni compositive', { microId: 'id micro-interazione consentita' }, 'safe', true, ['Pensa profondamente', 'Inclina la testa', 'Dormi sdraiato']),
+  def('micro.play', 'Una delle 62 micro-interazioni compositive', { microId: 'id micro-interazione consentita' }, 'safe', true, ['Pensa profondamente', 'Leggi un libro', 'Dammi il cinque']),
   def('local-ai.connect', 'Accendi Usa IA locale e prova solo /health sul loopback salvato', {}, 'safe', true, ['Connetti IA locale']),
   def('camera.activate', 'Attivazione fotocamera: solo tocco di Betty', {}, 'touch', true, []),
   def('file.import', 'Scelta/importazione file: solo tocco di Betty', {}, 'touch', false, []),
@@ -393,7 +393,7 @@ export const LOOKS: Record<LookId, { label: string; patch: PersonalizationPatch 
 export const HELP_TEXTS: Record<HelpTopic, string> = {
   generale: 'Puoi dire: “apri Personalizza”, “tuta rossa e balla”, “inclina la testa”, “dormi sdraiato”, “annulla”, oppure “timer pasta otto minuti”.',
   chat: 'In Chat puoi chiedere, dettare comandi e dire “apri Organizza”, “tuta blu” o “cosa posso dire in Personalizza?”.',
-  movimenti: 'Puoi dire: “balla”, “inclina la testa”, “stiracchiati”, “dormi sdraiato”, “pollice in su” o “apri Animazioni”. Nelle Micro-interazioni trovi 30 stati.',
+  movimenti: 'Puoi dire: “balla”, “inclina la testa”, “stiracchiati”, “dormi sdraiato”, “pollice in su” o “apri Animazioni”. Nelle Micro-interazioni trovi 62 stati, anche scrivania, oggetti e cooperazione.',
   animazioni: 'Puoi dire: “balla”, “pensa profondamente”, “fai curioso”, “sbadiglia”, “rannicchiati” o “mostra solo Robottino”.',
   personalizza: 'Puoi dire: “tuta rosso corallo”, “maschera blu notte e occhi ciano”, “cappellino nero”, “look elegante”, “più scuro” o “annulla”.',
   personalizzazione: 'Puoi dire: “tuta rosso corallo”, “maschera blu notte e occhi ciano”, “cappellino nero”, “look elegante”, “più scuro” o “annulla”.',
@@ -979,7 +979,7 @@ export function parseVoiceControl(original: string, context: VoiceContext = {}):
       for (const chunk of chunks) {
         if (/^(grazie|per favore|perfavore)$/i.test(chunk.trim())) continue;
         const parsedChunk = parseSingle(chunk, context);
-        const chunkLooksCommand = /(fai|metti|togli|apri|chiudi|vai|cambia|accendi|spegni|balla|saluta|salta|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice)/i.test(chunk);
+        const chunkLooksCommand = /(fai|metti|togli|apri|chiudi|vai|cambia|accendi|spegni|balla|saluta|salta|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice|leggi|scrivi|mostra|dammi|rotolati|rialzati|annuisci|chiedi|lavoriamo)/i.test(chunk);
         if ((parsedChunk.status === 'clarify' && chunkLooksCommand)
             || (parsedChunk.status === 'none' && chunkLooksCommand)) {
           return {
@@ -1022,7 +1022,7 @@ export function parseVoiceControl(original: string, context: VoiceContext = {}):
     if (parsed.status === 'none') {
       // Una sequenza con una parte non capita non deve partire a metà, ma
       // una frase conversazionale con "e" resta al dialogo normale.
-      const looksCommand = /(metti|togli|apri|chiudi|vai|cambia|balla|saluta|salta|look|tuta|maschera|occhiali|cappellino|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice)/i.test(original);
+      const looksCommand = /(metti|togli|apri|chiudi|vai|cambia|balla|saluta|salta|look|tuta|maschera|occhiali|cappellino|pensa|cerca|inclina|guarda|stiracchia|sbadiglia|rannicchia|dormi|pollice|leggi|scrivi|mostra|dammi|rotolati|rialzati|annuisci|chiedi|lavoriamo|fai)/i.test(original);
       return looksCommand
         ? { status: 'clarify', reply: `Non ho capito “${part}”: non eseguo nessuna parte della sequenza.`, toneKind: 'error' }
         : { status: 'none' };
