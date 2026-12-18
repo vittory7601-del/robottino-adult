@@ -737,3 +737,43 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 @media (prefers-reduced-motion:reduce){.micro-panel{animation:none}}
 
 .local-ai-quick{white-space:nowrap}
+
+/* Indicatore IA locale molto visibile per Betty: pillola testuale sempre
+   presente in basso a sinistra, sopra dock/maniglia, mai su faccia/corpo.
+   Con pannello aperto sale in alto a sinistra per non coprire i controlli;
+   mentre Robottino parla resta piccola in basso a sinistra, Ferma voce a destra. */
+.local-ai-indicator{
+  position:absolute;z-index:12;left:calc(10px + env(safe-area-inset-left));
+  bottom:calc(78px + env(safe-area-inset-bottom));
+  display:inline-flex;align-items:center;gap:7px;max-width:min(78vw,340px);
+  min-height:44px;padding:9px 13px;border-radius:999px;
+  border:2px solid rgba(255,255,255,.42);background:rgba(10,17,28,.92);
+  color:#fff;font-size:.92rem;font-weight:800;line-height:1.1;text-align:left;
+  box-shadow:0 12px 30px rgba(0,0,0,.38);white-space:nowrap;
+}
+.local-ai-indicator span:first-child{font-size:1rem;line-height:1}
+.local-ai-indicator.is-connected{border-color:#22c55e;background:rgba(5,46,22,.94)}
+.local-ai-indicator.is-unreachable{border-color:#ef4444;background:rgba(69,10,10,.94)}
+.local-ai-indicator.is-checking{border-color:#eab308;background:rgba(66,45,3,.94)}
+.local-ai-indicator.is-off,.local-ai-indicator.is-unchecked,.local-ai-indicator.is-stale{
+  border-color:rgba(255,255,255,.55);background:rgba(31,41,55,.94)
+}
+.app.dock-hidden .local-ai-indicator{bottom:calc(52px + env(safe-area-inset-bottom))}
+.app.panel-open .local-ai-indicator{
+  top:calc(10px + env(safe-area-inset-top));bottom:auto;
+}
+.app.speaking .local-ai-indicator{
+  top:auto;bottom:calc(18px + env(safe-area-inset-bottom));
+  min-height:40px;padding:7px 11px;font-size:.84rem;max-width:min(62vw,300px);
+}
+@media (max-width:699px){
+  .local-ai-indicator{font-size:.88rem;max-width:calc(100vw - 20px)}
+  .app.speaking .local-ai-indicator{max-width:calc(100vw - 150px)}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .local-ai-indicator{bottom:calc(62px + env(safe-area-inset-bottom));min-height:40px;font-size:.84rem}
+  .app.dock-hidden .local-ai-indicator{bottom:calc(48px + env(safe-area-inset-bottom))}
+  .app.panel-open .local-ai-indicator{top:calc(6px + env(safe-area-inset-top));bottom:auto}
+  .app.speaking .local-ai-indicator{top:auto;bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+.app.panel-open.pwa-alert .local-ai-indicator{top:calc(64px + env(safe-area-inset-top))}

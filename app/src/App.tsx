@@ -37,8 +37,10 @@ import {
 } from './assistant/organizer';
 import { knowledgeReply } from './assistant/knowledge';
 import {
-  LocalAiError, askLocalAi, checkLocalAiConnection, loadLocalAiSettings,
-  normalizeLocalAiBaseUrl, saveLocalAiSettings, type LocalAiSettings,
+  LOCAL_AI_POLL_MS, LocalAiError, askLocalAi, checkLocalAiConnection,
+  deriveLocalAiIndicator, loadLocalAiSettings, normalizeLocalAiBaseUrl,
+  saveLocalAiSettings, shouldPollLocalAi, type LocalAiConnectionState,
+  type LocalAiSettings,
 } from './assistant/localAi';
 import { FALLBACKS } from './assistant/replies';
 import {
@@ -178,6 +180,10 @@ export default function App() {
     : 'IA locale spenta. Avvia llama-server in Termux, poi prova la connessione.');
   const [localAiChecking, setLocalAiChecking] = useState(false);
   const [localAiBusy, setLocalAiBusy] = useState(false);
+  const [localAiConnection, setLocalAiConnection] =
+    useState<LocalAiConnectionState>('unchecked');
+  const [localAiLastSuccessAt, setLocalAiLastSuccessAt] = useState<number | null>(null);
+  const [localAiNow, setLocalAiNow] = useState(() => Date.now());
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
   const [avatarReloadKey, setAvatarReloadKey] = useState(0);
   const [activeMicroId, setActiveMicroId] = useState<string | null>(null);
@@ -255,6 +261,8 @@ export default function App() {
   const localAiSettingsRef = useRef(localAiSettings);
   const localAiAbortRef = useRef<AbortController | null>(null);
   const localAiCheckAbortRef = useRef<AbortController | null>(null);
+  const localAiCheckingRef = useRef(false);
+  const localAiConnectionRef = useRef<LocalAiConnectionState>('unchecked');
   const connectLocalAiRef = useRef<() => Promise<void>>(async () => {});
   const activeMicroRef = useRef<string | null>(null);
   const microTimerRef = useRef<number | undefined>(undefined);
@@ -815,6 +823,40 @@ export default function App() {
 
   useEffect(() => { thinkingRef.current = thinking; }, [thinking]);
   useEffect(() => { localAiBusyRef.current = localAiBusy; }, [localAiBusy]);
+  useEffect(() => { localAiCheckingRef.current = localAiChecking; }, [localAiChecking]);
+  useEffect(() => { localAiConnectionRef.current = localAiConnection; }, [localAiConnection]);
+
+  // Indicatore IA locale: orologio leggero per non lasciare il verde oltre
+  // 60 s senza conferma; polling /health ogni 25 s solo dopo un primo
+  // controllo esplicito, con IA attiva e pagina visibile.
+  useEffect(() => {
+    if (!localAiSettings.enabled) return undefined;
+    const tick = window.setInterval(() => setLocalAiNow(Date.now()), 5_000);
+    return () => window.clearInterval(tick);
+  }, [localAiSettings.enabled]);
+
+  useEffect(() => {
+    if (!shouldPollLocalAi({
+      enabled: localAiSettings.enabled,
+      visible: !document.hidden,
+      checking: localAiChecking,
+      busy: localAiBusy,
+      connection: localAiConnection,
+    })) return undefined;
+    const poll = window.setInterval(() => {
+      if (!shouldPollLocalAi({
+        enabled: localAiSettingsRef.current.enabled,
+        visible: !document.hidden,
+        checking: localAiCheckingRef.current,
+        busy: localAiBusyRef.current,
+        connection: localAiConnectionRef.current,
+      })) return;
+      void checkLocalAi({ background: true });
+    }, LOCAL_AI_POLL_MS);
+    return () => window.clearInterval(poll);
+    // checkLocalAi legge refs per stato corrente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localAiSettings.enabled, localAiChecking, localAiBusy, localAiConnection]);
   useEffect(() => { panelRef.current = panel; }, [panel]);
   useEffect(() => { pendingProposalRef.current = pendingProposal; }, [pendingProposal]);
   useEffect(() => { dueAlertRef.current = dueAlert; }, [dueAlert]);
@@ -2014,47 +2056,72 @@ export default function App() {
     }
     const saved = saveLocalAiSettings({ enabled: next.enabled, baseUrl });
     const wasEnabled = localAiSettingsRef.current.enabled;
+    const addressChanged = localAiSettingsRef.current.baseUrl !== saved.baseUrl;
     localAiSettingsRef.current = saved;
     setLocalAiSettings(saved);
     if (!saved.enabled) {
       localAiAbortRef.current?.abort();
+      localAiCheckAbortRef.current?.abort();
+      setLocalAiConnection('unchecked');
+      setLocalAiLastSuccessAt(null);
       setLocalAiStatus('IA locale spenta. I comandi e le risposte locali restano attivi.');
-    } else if (!wasEnabled) {
-      setLocalAiStatus('IA locale accesa. Tocca “Connetti IA locale” per verificare llama-server.');
+    } else if (!wasEnabled || addressChanged) {
+      setLocalAiConnection('unchecked');
+      setLocalAiLastSuccessAt(null);
+      setLocalAiStatus('IA locale accesa, da verificare. Tocca “Connetti IA locale” per controllare llama-server.');
     } else {
       setLocalAiStatus(`Indirizzo IA locale salvato: ${saved.baseUrl}`);
     }
     return null;
   };
 
-  const checkLocalAi = async () => {
-    if (localAiChecking || localAiBusy) return;
+  const checkLocalAi = async (options: { background?: boolean } = {}) => {
+    if (localAiCheckingRef.current || localAiBusyRef.current) return;
+    if (options.background && !localAiSettingsRef.current.enabled) return;
     // Un solo tocco: accende Usa IA locale e prova solo /health sul
     // loopback salvato/default. Nessuna rete esterna, nessun dato inviato.
-    const enabledSettings = saveLocalAiSettings({
-      ...localAiSettingsRef.current, enabled: true,
-    });
+    // Il polling di fondo non accende nulla e non mostra micro/stati nuovi,
+    // aggiorna solo il badge in modo onesto.
+    const enabledSettings = options.background
+      ? localAiSettingsRef.current
+      : saveLocalAiSettings({ ...localAiSettingsRef.current, enabled: true });
     localAiSettingsRef.current = enabledSettings;
     setLocalAiSettings(enabledSettings);
     const controller = new AbortController();
     localAiCheckAbortRef.current = controller;
+    localAiCheckingRef.current = true;
     setLocalAiChecking(true);
-    setLocalAiStatus('Connessione IA locale in corso… provo /health su questo telefono. Chrome potrebbe chiedere il permesso.');
-    activateMicroById('search.analysis', true);
+    if (!options.background) {
+      setLocalAiStatus('Connessione IA locale in corso… provo /health su questo telefono. Chrome potrebbe chiedere il permesso.');
+      activateMicroById('search.analysis', true);
+    }
     try {
       const result = await checkLocalAiConnection(enabledSettings, {
         signal: controller.signal,
+        timeoutMs: options.background ? 3_000 : 6_000,
       });
-      setLocalAiStatus(`Connesso: IA locale pronta su ${enabledSettings.baseUrl} (${result.healthStatus}).`);
-      activateMicroById('answer.ready', true);
+      const now = Date.now();
+      setLocalAiConnection('connected');
+      setLocalAiLastSuccessAt(now);
+      setLocalAiNow(now);
+      setLocalAiStatus(`🟢 IA locale connessa: pronta su ${enabledSettings.baseUrl} (${result.healthStatus}).`);
+      if (!options.background) activateMicroById('answer.ready', true);
     } catch (error) {
       const cancelled = error instanceof LocalAiError && error.code === 'cancelled';
-      setLocalAiStatus(cancelled
-        ? 'Controllo connessione fermato. IA locale resta accesa nelle impostazioni.'
-        : `Non raggiungibile: ${error instanceof LocalAiError ? error.message : 'controlla Termux e riprova.'} Dal browser non posso avviare Termux: tocca il widget Home “Robottino IA” oppure apri Termux, scrivi robottino e poi riprova.`);
-      if (!cancelled) activateMicroById('ai.offline', true);
+      if (cancelled) {
+        if (!options.background) {
+          setLocalAiStatus('Controllo connessione fermato. IA locale resta da verificare.');
+        }
+      } else {
+        setLocalAiConnection('unreachable');
+        setLocalAiLastSuccessAt(null);
+        setLocalAiNow(Date.now());
+        setLocalAiStatus(`🔴 IA locale spenta/non raggiungibile: ${error instanceof LocalAiError ? error.message : 'controlla Termux e riprova.'} Dal browser non posso avviare Termux: tocca il widget Home “Robottino IA” oppure apri Termux, scrivi robottino e poi riprova.`);
+        if (!options.background) activateMicroById('ai.offline', true);
+      }
     } finally {
       if (localAiCheckAbortRef.current === controller) localAiCheckAbortRef.current = null;
+      localAiCheckingRef.current = false;
       setLocalAiChecking(false);
     }
   };
@@ -2802,7 +2869,11 @@ export default function App() {
       void askLocalAi(localAiSettingsRef.current, text, { signal: controller.signal })
         .then((reply) => {
           lastReplyRef.current = reply;
-          setLocalAiStatus('Risposta ricevuta dal modello locale.');
+          const now = Date.now();
+          setLocalAiConnection('connected');
+          setLocalAiLastSuccessAt(now);
+          setLocalAiNow(now);
+          setLocalAiStatus('🟢 IA locale connessa: risposta ricevuta dal modello locale.');
           deliverReply({
             reply,
             actions: [{ type: 'emotion', value: 'comprensione' }],
@@ -2815,7 +2886,14 @@ export default function App() {
           const detail = error instanceof LocalAiError
             ? error.message
             : 'Il modello locale non ha risposto.';
-          setLocalAiStatus(detail);
+          if (!cancelled) {
+            setLocalAiConnection('unreachable');
+            setLocalAiLastSuccessAt(null);
+            setLocalAiNow(Date.now());
+            setLocalAiStatus(`🔴 IA locale spenta/non raggiungibile: ${detail}`);
+          } else {
+            setLocalAiStatus(detail);
+          }
           deliverReply(cancelled ? {
             reply: 'Va bene, ho fermato la risposta del modello locale.',
             actions: [{ type: 'emotion', value: 'comprensione' }],
@@ -2857,9 +2935,26 @@ export default function App() {
   };
   sendChatRef.current = sendChat;
 
+  const localAiIndicator = deriveLocalAiIndicator({
+    enabled: localAiSettings.enabled,
+    checking: localAiChecking,
+    busy: localAiBusy,
+    connection: localAiConnection,
+    lastSuccessAt: localAiLastSuccessAt,
+    now: localAiNow,
+  });
+  const openLocalAiFromBadge = () => {
+    markActivity();
+    setPanel('chat');
+    setSheetUi(null);
+    if (!localAiCheckingRef.current && !localAiBusyRef.current) {
+      void checkLocalAi();
+    }
+  };
+
   return (
     <main
-      className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}${dockVisible ? '' : ' dock-hidden'}`}
+      className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}${dockVisible ? '' : ' dock-hidden'}${!pwaOnline || pwaUpdateReady ? ' pwa-alert' : ''}`}
       onPointerDown={handleOutsidePointer}
       onKeyDown={markActivity}
       onFocusCapture={markActivity}
@@ -2885,6 +2980,19 @@ export default function App() {
       </section>
 
       <PwaStatus mode="alerts" onOnlineChange={setPwaOnline} onUpdateReadyChange={setPwaUpdateReady} />
+
+      <button
+        type="button"
+        className={`local-ai-indicator is-${localAiIndicator.state}`}
+        data-local-ai-state={localAiIndicator.state}
+        aria-label={localAiIndicator.ariaLabel}
+        aria-live="polite"
+        title="Tocca per aprire Chat e controllare l’IA locale"
+        onClick={openLocalAiFromBadge}
+      >
+        <span aria-hidden="true">{localAiIndicator.icon}</span>
+        <span>{localAiIndicator.label}</span>
+      </button>
 
       {continuousDesired && !speaking && (
         <div className="continuous-listening-indicator" role="status" aria-live="polite">
