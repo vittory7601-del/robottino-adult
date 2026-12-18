@@ -656,6 +656,9 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     var costumeRoot = new THREE.Group();
     costumeRoot.name = 'CostumeLayerPrototype';
     rig.root.add(costumeRoot);
+    var torsoCostumeRoot = new THREE.Group();
+    torsoCostumeRoot.name = 'TorsoCostumeLayerPrototype';
+    rig.torso.add(torsoCostumeRoot);
     var activeCostume = 'gattino';
     var costumeNames = {
       gattino:'Gattino', orsetto:'Orsetto', coniglietto:'Coniglietto',
@@ -689,6 +692,14 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
           if(o.geometry) o.geometry.dispose();
           if(o.material && o.material.dispose) o.material.dispose();
         }
+      });
+    }
+    while(torsoCostumeRoot.children.length){
+      var torsoChild=torsoCostumeRoot.children.pop();
+      torsoCostumeRoot.remove(torsoChild);
+      torsoChild.traverse(function(o){
+        if(o.geometry) o.geometry.dispose();
+        if(o.material && o.material.dispose) o.material.dispose();
       });
     }
     function costumeMat(color){
@@ -753,7 +764,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
           });
         }
         // Pancia in tessuto, collocata sul torso originale senza sostituirlo.
-        costumeMesh(rig.torso,sphere,inner,'CostumeBelly',[0,-.56,.375],[.30,.36,.055]);
+        costumeMesh(torsoCostumeRoot,sphere,inner,'CostumeBelly',[0,-.56,.375],[.30,.36,.055]);
         // Coda laterale: un unico accessorio morbido solidale al busto.
         var tailCurve=new THREE.CatmullRomCurve3([
           new THREE.Vector3(.34,-.66,-.20),new THREE.Vector3(.62,-.54,-.27),
@@ -775,7 +786,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
         }
         if(id==='gattino'||id==='orsetto'||id==='coniglietto'||id==='cagnolino'){
           // Campanellino o medaglietta sul petto, come dettaglio del costume.
-          costumeMesh(rig.torso,new THREE.SphereGeometry(.10,16,12),accent,'CostumeBell',[0,.17,.42],[1,1,.65]);
+          costumeMesh(torsoCostumeRoot,new THREE.SphereGeometry(.10,16,12),accent,'CostumeBell',[0,.17,.42],[1,1,.65]);
         }
       }
       document.querySelectorAll('#costumePicker button').forEach(function(b){
