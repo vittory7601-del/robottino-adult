@@ -27,17 +27,18 @@ const check = (name, fn) => {
   }
 };
 
-check('registro contiene 126 stati unici: lotti A 30 + B 32 + C 32 + D 32', () => {
-  assert.equal(mod.MICRO_INTERACTIONS.length, 126);
-  assert.equal(new Set(mod.MICRO_IDS).size, 126);
+check('registro contiene 158 stati unici: lotti A 30 + B 32 + C 32 + D 32 + E 32', () => {
+  assert.equal(mod.MICRO_INTERACTIONS.length, 158);
+  assert.equal(new Set(mod.MICRO_IDS).size, 158);
   const counts = {};
   for (const item of mod.MICRO_INTERACTIONS) counts[item.category] = (counts[item.category] || 0) + 1;
   assert.deepEqual(counts, {
     'ascolto-ia': 8, 'espressioni-petto': 8, 'micro-gesti': 8, 'assistenza-sistema': 6,
     'scrivania-oggetti': 18, 'corpo-cooperazione': 14,
     'visiera-petto': 12, 'routine-assistenza': 20,
-    'ia-voce': 16, 'tocco-cooperazione': 16,
+    'ia-voce': 16, 'tocco-cooperazione': 16, 'diagnostica-sistema': 32,
   });
+  assert.deepEqual(mod.microArchiveCounts(), { A: 30, B: 32, C: 32, D: 32, E: 32 });
 });
 
 check('ogni stato è completo e compositivo', () => {
@@ -338,6 +339,135 @@ check('circostanze lotto D solo eventi reali o anteprime esplicite', () => {
 });
 
 
+check('comandi lotto E diagnostica e sistema', () => {
+  const cases = [
+    ['Mostra online', 'system.online'], ['Mostra offline sistema', 'system.offline-pose'],
+    ['Wi-Fi debole anteprima', 'system.wifi-weak'], ['Mostra connessione tornata', 'system.connection-returned'],
+    ['Mostra aggiornamento in corso', 'system.update-progress'],
+    ['Mostra aggiornamento completato', 'system.update-complete'],
+    ['Mostra riavvio posa', 'system.restart-pose'],
+    ['Manutenzione anteprima', 'system.maintenance-preview'],
+    ['Mostra controllo sistema', 'system.check'], ['Sensori anteprima', 'system.sensors-preview'],
+    ['Mostra fotocamera pronta', 'system.camera-ready'],
+    ['Mostra microfono permesso negato', 'system.microphone-denied'],
+    ['Batteria anteprima', 'system.battery-preview'],
+    ['Mostra risparmio energia', 'system.energy-saving'],
+    ['Mostra memoria locale', 'system.local-memory'], ['Mostra backup pronto', 'system.backup-ready'],
+    ['Mostra importazione', 'system.importing'], ['Mostra esportazione', 'system.exporting'],
+    ['Mostra spazio dati', 'system.storage-space'], ['Mostra errore rete', 'system.network-error'],
+    ['Mostra errore voce', 'system.voice-error'], ['Mostra riprova', 'system.retry'],
+    ['Mostra recupero completato', 'system.recovery-complete'],
+    ['Modalità aereo anteprima', 'system.airplane-preview'],
+    ['Mostra installazione app', 'system.app-install'],
+    ['Mostra sincronizzazione locale', 'system.local-sync'],
+    ['Mostra protezione privacy', 'system.privacy-shield'],
+    ['Mostra chiave sicura', 'system.secure-key'],
+    ['Mostra accesso negato dolce', 'system.access-denied'],
+    ['Mostra caricamento lungo', 'system.long-loading'],
+    ['Mostra attesa paziente', 'system.patient-wait'], ['Mostra sistema pronto', 'system.ready'],
+  ];
+  assert.equal(cases.length, 32);
+  for (const [text, id] of cases) {
+    assert.deepEqual(mod.parseVoiceControl(text).actions,
+      [{ id: 'micro.play', microId: id }], text);
+    const item = mod.MICRO_BY_ID.get(id);
+    assert.equal(item.category, 'diagnostica-sistema', text);
+    assert.equal(item.lot, 'E', text);
+    assert.ok(item.object !== 'none', text);
+  }
+  // Duplicati concettuali restano distinti e onesti.
+  assert.equal(mod.parseMicroInteraction('Mostra offline').interaction.id, 'ai.offline');
+  assert.equal(mod.parseMicroInteraction('Mostra aggiornamento').interaction.id, 'system.update');
+  assert.equal(mod.parseMicroInteraction('Anteprima sincronizzazione').interaction.id, 'ai.sync-preview');
+  assert.match(mod.MICRO_BY_ID.get('system.battery-preview').description, /nessuna percentuale/);
+  assert.match(mod.MICRO_BY_ID.get('system.wifi-weak').description, /non misura/);
+  assert.match(mod.MICRO_BY_ID.get('system.sensors-preview').description, /non legge sensori/);
+  assert.match(mod.MICRO_BY_ID.get('system.camera-ready').description, /non accende mai/);
+  assert.match(mod.MICRO_BY_ID.get('system.secure-key').description, /non crea, legge o salva/);
+});
+
+check('lotto E negazioni ambiguità sequenza e annulla', () => {
+  for (const text of ['Non mostra sistema pronto', 'Non batteria anteprima', 'Mai mostra errore rete']) {
+    assert.equal(mod.parseVoiceControl(text).status, 'negated', text);
+  }
+  assert.match(mod.parseVoiceControl('Aggiornamento').reply, /pronto, in corso o completato/);
+  assert.match(mod.parseVoiceControl('Batteria').reply, /anteprime oneste/);
+  assert.match(mod.parseVoiceControl('Errore').reply, /recuperabile, rete o voce/);
+  assert.match(mod.parseVoiceControl('Backup').reply, /posa backup pronto.*aprire Dati/);
+  assert.match(mod.parseVoiceControl('Diagnostica').reply, /controllo sistema.*archivio diagnostica/);
+  const seq = mod.parseVoiceControl('Tuta rossa, mostra sistema pronto e balla');
+  assert.equal(seq.status, 'actions', JSON.stringify(seq));
+  assert.deepEqual(seq.actions.map((a) => a.id),
+    ['personalization.color', 'micro.play', 'motion.play']);
+  assert.deepEqual(mod.parseVoiceControl('Annulla', { hasUndo: true }).actions,
+    [{ id: 'context.undo' }]);
+  const bad = mod.parseVoiceControl('Mostra sistema pronto, fai una cosa impossibile');
+  assert.equal(bad.status, 'clarify');
+  assert.match(bad.reply, /non eseguo/);
+});
+
+check('circostanze lotto E solo eventi reali o anteprime esplicite', () => {
+  assert.equal(mod.microForCircumstances({ online: true }).id, 'system.online');
+  assert.equal(mod.microForCircumstances({ offline: true }).id, 'system.offline-pose');
+  assert.equal(mod.microForCircumstances({ connectionReturned: true }).id, 'system.connection-returned');
+  assert.equal(mod.microForCircumstances({ updateInProgress: true }).id, 'system.update-progress');
+  assert.equal(mod.microForCircumstances({ updateCompleted: true }).id, 'system.update-complete');
+  assert.equal(mod.microForCircumstances({ systemCheckChosen: true }).id, 'system.check');
+  assert.equal(mod.microForCircumstances({ cameraReady: true }).id, 'system.camera-ready');
+  assert.equal(mod.microForCircumstances({ microphoneDenied: true }).id, 'system.microphone-denied');
+  assert.equal(mod.microForCircumstances({ localMemorySaved: true }).id, 'system.local-memory');
+  assert.equal(mod.microForCircumstances({ backupReady: true }).id, 'system.backup-ready');
+  assert.equal(mod.microForCircumstances({ importing: true }).id, 'system.importing');
+  assert.equal(mod.microForCircumstances({ exporting: true }).id, 'system.exporting');
+  assert.equal(mod.microForCircumstances({ storageSpace: true }).id, 'system.storage-space');
+  assert.equal(mod.microForCircumstances({ networkError: true }).id, 'system.network-error');
+  assert.equal(mod.microForCircumstances({ voiceError: true }).id, 'system.voice-error');
+  assert.equal(mod.microForCircumstances({ retryAvailable: true }).id, 'system.retry');
+  assert.equal(mod.microForCircumstances({ recoveryComplete: true }).id, 'system.recovery-complete');
+  assert.equal(mod.microForCircumstances({ appInstallAvailable: true }).id, 'system.app-install');
+  assert.equal(mod.microForCircumstances({ localSyncComplete: true }).id, 'system.local-sync');
+  assert.equal(mod.microForCircumstances({ accessDenied: true }).id, 'system.access-denied');
+  assert.equal(mod.microForCircumstances({ longLoading: true }).id, 'system.long-loading');
+  assert.equal(mod.microForCircumstances({ systemReady: true }).id, 'system.ready');
+  assert.equal(mod.microForCircumstances({ speaking: true, offline: true }), null);
+});
+
+check('archivio F filtri ricerca preferiti recenti e comandi', () => {
+  assert.equal(mod.filterMicroArchive().length, 158);
+  assert.equal(mod.filterMicroArchive({ lot: 'E' }).length, 32);
+  assert.equal(mod.filterMicroArchive({ category: 'diagnostica-sistema' }).length, 32);
+  assert.equal(mod.filterMicroArchive({ category: 'ia-voce', lot: 'D' }).length, 16);
+  assert.equal(mod.filterMicroArchive({ query: 'sistema pronto' })[0].id, 'system.ready');
+  assert.ok(mod.filterMicroArchive({ query: 'lotto e' }).length >= 32);
+  assert.deepEqual(
+    mod.filterMicroArchive({ view: 'favorites', favorites: ['system.ready', 'sleep.lying'] })
+      .map((item) => item.id),
+    ['sleep.lying', 'system.ready'],
+  );
+  assert.deepEqual(
+    mod.filterMicroArchive({ view: 'recent', recent: ['system.ready', 'sleep.lying'] })
+      .map((item) => item.id),
+    ['system.ready', 'sleep.lying'],
+  );
+  assert.deepEqual(mod.parseVoiceControl('Apri archivio movimenti').actions,
+    [{ id: 'micro.archive', category: 'all', lot: 'all', view: 'all' }]);
+  assert.deepEqual(mod.parseVoiceControl('Filtra diagnostica').actions,
+    [{ id: 'micro.archive', category: 'diagnostica-sistema', lot: 'all', view: 'all' }]);
+  assert.deepEqual(mod.parseVoiceControl('Mostra lotto E').actions,
+    [{ id: 'micro.archive', category: 'all', lot: 'E', view: 'all' }]);
+  assert.deepEqual(mod.parseVoiceControl('Mostra preferiti movimenti').actions,
+    [{ id: 'micro.archive', view: 'favorites' }]);
+  assert.deepEqual(mod.parseVoiceControl('Mostra recenti movimenti').actions,
+    [{ id: 'micro.archive', view: 'recent' }]);
+  assert.equal(mod.validateVoiceAction({ id: 'micro.archive', lot: 'E', view: 'recent' }).ok, true);
+  assert.equal(mod.validateVoiceAction({ id: 'micro.archive', lot: 'Z' }).ok, false);
+  assert.equal(mod.parseVoiceControl('Non apri archivio movimenti').status, 'negated');
+  const seq = mod.parseVoiceControl('Apri archivio movimenti e mostra sistema pronto');
+  assert.equal(seq.status, 'actions', JSON.stringify(seq));
+  assert.deepEqual(seq.actions.map((a) => a.id), ['micro.archive', 'micro.play']);
+});
+
+
 check('negazioni non eseguono', () => {
   for (const text of ['Non dormi sdraiato', 'Non inclina la testa', 'Mai sbadiglia']) {
     assert.equal(mod.parseVoiceControl(text).status, 'negated', text);
@@ -389,7 +519,7 @@ check('interruzione e regressioni Fase 12A', () => {
   assert.equal(mod.canInterruptMicro('assist.timer-done', 'face.happy'), false);
   assert.equal(mod.parseVoiceControl('Cambia il colore della tuta in rosso').status, 'actions');
   assert.equal(mod.parseVoiceControl('Balla').status, 'actions');
-  assert.match(mod.parseVoiceControl('Cosa posso dire qui?', { currentTopic: 'movimenti' }).reply, /126 stati/);
+  assert.match(mod.parseVoiceControl('Cosa posso dire qui?', { currentTopic: 'movimenti' }).reply, /158 stati/);
 });
 
 const failed = results.filter((item) => !item.ok);
