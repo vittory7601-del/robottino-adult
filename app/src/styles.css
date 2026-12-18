@@ -721,3 +721,19 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 
 .voice-settings-body label.memory-toggle{display:flex;align-items:center}
 .chat-panel:has(.voice-settings[open]) .voice-privacy.tone-privacy{display:block}
+
+
+/* Micro-interazioni: catalogo discreto, scorrevole solo nel pannello basso. */
+.micro-panel{max-height:46dvh;display:flex;flex-direction:column;gap:6px}
+.micro-heading{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-top:2px}
+.micro-heading strong{font-size:.98rem}.micro-heading span{font-size:.8rem;opacity:.78}
+.micro-search{width:100%;min-height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;padding:9px 12px;font:inherit}
+.micro-groups{overflow-y:auto;min-height:0;padding-right:2px;scrollbar-width:thin}
+.micro-group h3{margin:9px 0 5px;font-size:.82rem;letter-spacing:.02em;opacity:.82}
+.micro-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:6px}
+.micro-grid button{min-height:44px;padding:7px 9px;border-radius:13px;font-size:.86rem;line-height:1.15}
+.micro-grid button.on{outline:2px solid #22d3ee;outline-offset:1px}
+@media (orientation:landscape) and (max-height:540px){.micro-panel{max-height:58dvh}.micro-grid{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}}
+@media (prefers-reduced-motion:reduce){.micro-panel{animation:none}}
+
+.local-ai-quick{white-space:nowrap}

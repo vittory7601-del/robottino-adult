@@ -47,6 +47,10 @@ import {
   type PersonalizationSection, type VoiceAction,
 } from './assistant/action-registry';
 import {
+  MICRO_BY_ID, MICRO_CATEGORIES, MICRO_INTERACTIONS, canInterruptMicro,
+  microForCircumstances, normalizeMicroText, type MicroInteraction,
+} from './assistant/micro-interactions';
+import {
   selectTone, type ToneOutcome, type ToneResponseKind, type ToneSelection,
 } from './assistant/tone';
 import { applyToneToText } from './assistant/tone-phrases';
@@ -176,6 +180,10 @@ export default function App() {
   const [localAiBusy, setLocalAiBusy] = useState(false);
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
   const [avatarReloadKey, setAvatarReloadKey] = useState(0);
+  const [activeMicroId, setActiveMicroId] = useState<string | null>(null);
+  const [microSearch, setMicroSearch] = useState('');
+  const [pwaOnline, setPwaOnline] = useState(() => navigator.onLine);
+  const [pwaUpdateReady, setPwaUpdateReady] = useState(false);
   const cameraPhotoPresentRef = useRef(false);
   const messageId = useRef(0);
   const timers = useRef<number[]>([]);
@@ -247,6 +255,64 @@ export default function App() {
   const localAiSettingsRef = useRef(localAiSettings);
   const localAiAbortRef = useRef<AbortController | null>(null);
   const localAiCheckAbortRef = useRef<AbortController | null>(null);
+  const connectLocalAiRef = useRef<() => Promise<void>>(async () => {});
+  const activeMicroRef = useRef<string | null>(null);
+  const microTimerRef = useRef<number | undefined>(undefined);
+  const thinkingStartedRef = useRef(0);
+
+  const clearMicroInteraction = (restoreExpression = true) => {
+    if (microTimerRef.current !== undefined) {
+      window.clearTimeout(microTimerRef.current);
+      microTimerRef.current = undefined;
+    }
+    activeMicroRef.current = null;
+    setActiveMicroId(null);
+    avatarRef.current?.sendAssistantCommand({ type: 'micro-clear' });
+    if (restoreExpression && !speakingRef.current && !listeningRef.current) {
+      avatarRef.current?.sendExpression(finalExpressionRef.current);
+      avatarRef.current?.sendMotion('idle');
+    }
+  };
+  const activateMicroInteraction = (
+    interaction: MicroInteraction,
+    options: { force?: boolean; durationMs?: number; allowWhileSpeaking?: boolean } = {},
+  ): boolean => {
+    if (speakingRef.current && !options.force && !options.allowWhileSpeaking && interaction.circumstance !== 'comando') return false;
+    if (!options.force && !canInterruptMicro(activeMicroRef.current, interaction.id)) return false;
+    if (microTimerRef.current !== undefined) window.clearTimeout(microTimerRef.current);
+    activeMicroRef.current = interaction.id;
+    setActiveMicroId(interaction.id);
+    finalExpressionRef.current = interaction.expression;
+    avatarRef.current?.sendMotion(interaction.motion);
+    avatarRef.current?.sendExpression(interaction.expression);
+    avatarRef.current?.sendAssistantCommand({
+      type: 'micro-interaction', microId: interaction.id,
+      pose: interaction.pose, symbol: interaction.symbol, chest: interaction.chest,
+    });
+    if (view === 'personalizzazione') {
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: interaction.emotion });
+    }
+    const duration = options.durationMs ?? interaction.durationMs;
+    if (duration > 0) {
+      microTimerRef.current = window.setTimeout(() => {
+        if (activeMicroRef.current === interaction.id) clearMicroInteraction();
+      }, duration);
+    }
+    return true;
+  };
+  const activateMicroById = (id: string, force = false) => {
+    const interaction = MICRO_BY_ID.get(id);
+    return interaction ? activateMicroInteraction(interaction, { force }) : false;
+  };
+  const clearMicroForSpeech = () => {
+    const id = activeMicroRef.current;
+    // Ascolto/pensiero finiscono quando Robottino parla (anti-eco), ma una
+    // posa richiesta o un avviso devono restare visibili durante la voce:
+    // spariscono le finestre, non Robottino né il suo stato.
+    if (id && (id.startsWith('listen.') || id.startsWith('think.') || id === 'search.analysis')) {
+      clearMicroInteraction(false);
+    }
+  };
 
   const speechRef = useRef<SpeechController | null>(null);
   if (!speechRef.current) {
@@ -255,6 +321,7 @@ export default function App() {
         speakingRef.current = true;
         setSpeaking(true);
         setVoiceStatus('Robottino sta parlando…');
+        clearMicroForSpeech();
         avatarRef.current?.sendExpression('parla');
       },
       onEnd: (reason) => {
@@ -283,8 +350,8 @@ export default function App() {
           : 'Sto ascoltando una frase…');
         setView('personalizzazione');
         setSheetUi(null);
-        avatarRef.current?.sendExpression('ascolta');
-        avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'ascolto' });
+        activateMicroById(recognitionModeRef.current === 'continuous'
+          ? 'listen.continuous' : 'listen.active', true);
       },
       onInterim: (text) => {
         setDraft(text);
@@ -581,10 +648,7 @@ export default function App() {
     setDueAlert(alert);
     setView('personalizzazione');
     setSheetUi(null);
-    finalExpressionRef.current = 'felice';
-    avatarRef.current?.sendMotion(alert.kind === 'timer' ? 'jump' : 'bravo');
-    avatarRef.current?.sendExpression('sorpreso');
-    avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'sorpresa' });
+    activateMicroById(alert.kind === 'timer' ? 'assist.timer-done' : 'assist.reminder', true);
     const dueTone = toneFor('due-alert', 'due');
     const dueText = applyToneToText(
       `${alert.title}. ${alert.text}`,
@@ -794,6 +858,44 @@ export default function App() {
   // handle after 6 s. Writing/focus, confirmations, camera, voice and
   // running operations block auto-hide. Panels stay mounted once visited,
   // so drafts and internal state survive hiding.
+  useEffect(() => {
+    if (!thinking && !localAiBusy) return undefined;
+    const timer = window.setTimeout(() => {
+      activateMicroById('think.deep', true);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thinking, localAiBusy]);
+
+  useEffect(() => {
+    if (speaking) {
+      clearMicroForSpeech();
+      return;
+    }
+    if (listening) {
+      activateMicroById(continuousDesired ? 'listen.continuous' : 'listen.active', true);
+    } else if (activeMicroRef.current === 'listen.active'
+      || activeMicroRef.current === 'listen.continuous') {
+      clearMicroInteraction(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speaking, listening, continuousDesired]);
+
+  useEffect(() => {
+    if (!pwaOnline) activateMicroById('ai.offline', true);
+    else if (pwaUpdateReady) activateMicroById('system.update', true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pwaOnline, pwaUpdateReady]);
+
+  useEffect(() => {
+    const hasTimer = organizerItems.some((item) => item.kind === 'timer'
+      && !item.done && !item.notifiedAt && item.dueAt && item.dueAt > Date.now());
+    if (hasTimer && !speaking && !listening && !thinking) {
+      activateMicroById('assist.timer-running');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organizerItems]);
+
   useEffect(() => {
     if (speaking) {
       setDockVisible(false);
@@ -1120,6 +1222,7 @@ export default function App() {
 
     const patch: PersonalizationPatch = {};
     const motions: Motion[] = [];
+    const microIds: string[] = [];
     let studioPreset = false;
     let navigationReply: string | null = null;
     const colorKeys: Record<ColorPart, string> = {
@@ -1308,6 +1411,12 @@ export default function App() {
           voiceContextRef.current.lastColorHex = nextHex;
           break;
         }
+        case 'local-ai.connect':
+          void connectLocalAiRef.current();
+          break;
+        case 'micro.play':
+          microIds.push(action.microId);
+          break;
         case 'motion.play': {
           const map: Record<string, Motion> = {
             idle: 'idle', wave: 'wave', walk: 'walking', dance: 'dance',
@@ -1322,7 +1431,7 @@ export default function App() {
       }
     }
 
-    const repeatable = safeActions.filter((a) => a.id === 'motion.play'
+    const repeatable = safeActions.filter((a) => a.id === 'motion.play' || a.id === 'micro.play'
       || a.id === 'context.adjust-color'
       || (a.id === 'personalization.proportion' && a.delta !== undefined));
     if (repeatable.length) voiceContextRef.current.lastRepeatable = repeatable;
@@ -1334,15 +1443,24 @@ export default function App() {
       window.setTimeout(() => {
         if (Object.keys(delayedPatch).length) applyPersonalizationPatch(delayedPatch);
         delayedMotions.forEach((motion) => avatarRef.current?.sendMotion(motion));
+        microIds.forEach((id, index) => window.setTimeout(
+          () => activateMicroById(id, true), index * 650));
       }, 950);
     } else {
       if (Object.keys(patch).length) applyPersonalizationPatch(patch);
-      motions.forEach((motion) => avatarRef.current?.sendMotion(motion));
+      microIds.forEach((id, index) => {
+        if (index === 0) activateMicroById(id, true);
+        else window.setTimeout(() => activateMicroById(id, true), 650 * index);
+      });
+      motions.forEach((motion) => {
+        if (microIds.length) window.setTimeout(() => avatarRef.current?.sendMotion(motion), 900);
+        else avatarRef.current?.sendMotion(motion);
+      });
     }
     if (navigationReply) return { reply: navigationReply, toneKind: 'error' };
     return {
       reply: fallbackReply,
-      toneKind: safeActions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play')
+      toneKind: safeActions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play' || a.id === 'micro.play')
         ? 'completed' : 'neutral',
     };
   };
@@ -1409,6 +1527,7 @@ export default function App() {
   };
 
   const stopVoice = () => {
+    clearMicroInteraction();
     if (speakingRef.current) speechRef.current?.stop();
     else if (continuousDesiredRef.current) stopContinuousListening('Ascolto continuo fermato.', true);
     else if (listeningRef.current) toggleListening();
@@ -1901,7 +2020,7 @@ export default function App() {
       localAiAbortRef.current?.abort();
       setLocalAiStatus('IA locale spenta. I comandi e le risposte locali restano attivi.');
     } else if (!wasEnabled) {
-      setLocalAiStatus('IA locale accesa. Tocca “Prova connessione” per verificare llama-server.');
+      setLocalAiStatus('IA locale accesa. Tocca “Connetti IA locale” per verificare llama-server.');
     } else {
       setLocalAiStatus(`Indirizzo IA locale salvato: ${saved.baseUrl}`);
     }
@@ -1910,23 +2029,39 @@ export default function App() {
 
   const checkLocalAi = async () => {
     if (localAiChecking || localAiBusy) return;
+    // Un solo tocco: accende Usa IA locale e prova solo /health sul
+    // loopback salvato/default. Nessuna rete esterna, nessun dato inviato.
+    const enabledSettings = saveLocalAiSettings({
+      ...localAiSettingsRef.current, enabled: true,
+    });
+    localAiSettingsRef.current = enabledSettings;
+    setLocalAiSettings(enabledSettings);
     const controller = new AbortController();
     localAiCheckAbortRef.current = controller;
     setLocalAiChecking(true);
-    setLocalAiStatus('Provo la connessione locale… Chrome potrebbe chiedere il permesso.');
+    setLocalAiStatus('Connessione IA locale in corso… provo /health su questo telefono. Chrome potrebbe chiedere il permesso.');
+    activateMicroById('search.analysis', true);
     try {
-      const result = await checkLocalAiConnection(localAiSettingsRef.current, {
+      const result = await checkLocalAiConnection(enabledSettings, {
         signal: controller.signal,
       });
-      setLocalAiStatus(`Connessione riuscita: ${result.model} è pronto su ${localAiSettingsRef.current.baseUrl}.`);
+      setLocalAiStatus(`Connesso: IA locale pronta su ${enabledSettings.baseUrl} (${result.healthStatus}).`);
+      activateMicroById('answer.ready', true);
     } catch (error) {
-      setLocalAiStatus(error instanceof LocalAiError
-        ? error.message
-        : 'Connessione locale non riuscita. Controlla Termux e riprova.');
+      const cancelled = error instanceof LocalAiError && error.code === 'cancelled';
+      setLocalAiStatus(cancelled
+        ? 'Controllo connessione fermato. IA locale resta accesa nelle impostazioni.'
+        : `Non raggiungibile: ${error instanceof LocalAiError ? error.message : 'controlla Termux e riprova.'} Dal browser non posso avviare Termux: tocca il widget Home “Robottino IA” oppure apri Termux, scrivi robottino e poi riprova.`);
+      if (!cancelled) activateMicroById('ai.offline', true);
     } finally {
       if (localAiCheckAbortRef.current === controller) localAiCheckAbortRef.current = null;
       setLocalAiChecking(false);
     }
+  };
+  connectLocalAiRef.current = checkLocalAi;
+
+  const stopLocalAiCheck = () => {
+    localAiCheckAbortRef.current?.abort();
   };
 
   const stopLocalAi = () => {
@@ -2262,6 +2397,7 @@ export default function App() {
               `Promemoria salvato: ${candidate.text}, ${formatDueAt(candidate.dueAt!)}. Resta solo su questo dispositivo.`,
             );
           } else if (candidate.kind === 'timer') {
+            window.setTimeout(() => activateMicroById('assist.timer-running', true), 700);
             memoryResult = orgReply(
               `Timer avviato: ${candidate.text}, ${formatDuration(candidate.durationSec!)}. Ti avviso in app${organizerSettingsRef.current.notificationsEnabled ? ' e con notifica se il sistema lo permette' : ''}.`,
               'sorpreso',
@@ -2310,6 +2446,9 @@ export default function App() {
             item.id === target.id
               ? { ...item, done: orgCommand.type === 'complete', updatedAt: Date.now() }
               : item));
+          if (orgCommand.type === 'complete') {
+            window.setTimeout(() => activateMicroById('assist.goal', true), 700);
+          }
           memoryResult = orgCommand.type === 'complete'
             ? orgReply(`Fatto: ${target.text}. Bravo!`, 'felice', [
               { type: 'motion', value: 'bravo' },
@@ -2570,7 +2709,9 @@ export default function App() {
       return next;
     });
     thinkingRef.current = true;
+    thinkingStartedRef.current = Date.now();
     setThinking(true);
+    if (!voiceHandled) activateMicroById('think.brief', true);
     const shouldSpeak = voiceSettingsRef.current.enabled && !suppressSpeech;
     if ((result.needsPersonalisation || shouldSpeak) && !voiceHandled) {
       // Backgrounds/comic/symbols live in Personalizzazione; switch there
@@ -2612,6 +2753,25 @@ export default function App() {
       setLocalAiBusy(false);
       continuousProcessingRef.current = false;
       finalExpressionRef.current = finalResult.expression;
+      if (voiceHandled && voiceToneOverride?.kind === 'error') {
+        activateMicroById('understand.no', true);
+      }
+      const circumstance = microForCircumstances({
+        speaking: false,
+        notUnderstood: finalToneKind === 'error' && /non ho capito|quale|intendi|dimmi/i.test(finalResult.reply),
+        aiOffline: /modello locale non|connessione non riuscita|non ha risposto/i.test(finalResult.reply),
+        recoverableError: finalToneKind === 'error',
+        completed: finalToneKind === 'completed',
+        answerReady: !voiceHandled,
+      });
+      if (circumstance && !voiceHandled) {
+        const immediate = circumstance.id === 'understand.no'
+          || circumstance.id === 'ai.offline' || circumstance.id === 'system.error';
+        if (immediate) activateMicroInteraction(circumstance, { force: true });
+        else window.setTimeout(() => activateMicroInteraction(circumstance,
+          { allowWhileSpeaking: true }),
+          shouldSpeak ? Math.min(6500, 900 + finalReply.length * 45) : 80);
+      }
       finalResult.actions.forEach(runAction);
       if (!finalResult.actions.some((action) => action.type === 'emotion')) {
         avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
@@ -2638,7 +2798,7 @@ export default function App() {
       localAiBusyRef.current = true;
       setLocalAiBusy(true);
       setLocalAiStatus('Chiedo al modello locale sul telefono…');
-      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'pensiero' });
+      activateMicroById('search.analysis', true);
       void askLocalAi(localAiSettingsRef.current, text, { signal: controller.signal })
         .then((reply) => {
           lastReplyRef.current = reply;
@@ -2724,7 +2884,7 @@ export default function App() {
         />
       </section>
 
-      <PwaStatus mode="alerts" />
+      <PwaStatus mode="alerts" onOnlineChange={setPwaOnline} onUpdateReadyChange={setPwaUpdateReady} />
 
       {continuousDesired && !speaking && (
         <div className="continuous-listening-indicator" role="status" aria-live="polite">
@@ -2794,28 +2954,52 @@ export default function App() {
       )}
 
       {panel === 'movimenti' && (
-        <section className="panel" aria-label="Movimenti ed espressioni">
-          <div className="panel-row">
+        <section className="panel micro-panel" aria-label="Movimenti, espressioni e micro-interazioni">
+          <div className="panel-row" aria-label="Movimenti base">
             {MOTION_BUTTONS.map(({ motion, label }) => (
-              <button
-                key={motion}
-                type="button"
-                onClick={() => avatarRef.current?.sendMotion(motion)}
-              >
+              <button key={motion} type="button"
+                onClick={() => { clearMicroInteraction(false); avatarRef.current?.sendMotion(motion); markActivity(); }}>
                 {label}
               </button>
             ))}
           </div>
-          <div className="panel-row">
+          <div className="panel-row" aria-label="Espressioni base">
             {EXPRESSION_BUTTONS.map(({ expression, label }) => (
-              <button
-                key={expression}
-                type="button"
-                onClick={() => avatarRef.current?.sendExpression(expression)}
-              >
+              <button key={expression} type="button"
+                onClick={() => { clearMicroInteraction(false); finalExpressionRef.current = expression; avatarRef.current?.sendExpression(expression); markActivity(); }}>
                 {label}
               </button>
             ))}
+          </div>
+          <div className="micro-heading">
+            <strong>Micro-interazioni</strong><span>30 stati · anteprima intera</span>
+          </div>
+          <input className="micro-search" type="search" value={microSearch}
+            onChange={(event) => { setMicroSearch(event.target.value); markActivity(); }}
+            placeholder="Cerca: pensa, dormi, timer…" aria-label="Cerca micro-interazione" />
+          <div className="micro-groups">
+            {MICRO_CATEGORIES.map((category) => {
+              const query = normalizeMicroText(microSearch);
+              const items = MICRO_INTERACTIONS.filter((item) => item.category === category.id
+                && (!query || normalizeMicroText(`${item.name} ${item.description} ${item.commands.join(' ')}`).includes(query)));
+              if (!items.length) return null;
+              return (
+                <div key={category.id} className="micro-group">
+                  <h3>{category.label}</h3>
+                  <div className="micro-grid">
+                    {items.map((item) => (
+                      <button key={item.id} type="button" data-micro-id={item.id}
+                        className={activeMicroId === item.id ? 'on' : ''}
+                        aria-pressed={activeMicroId === item.id}
+                        title={`${item.description} Comando: “${item.commands[0]}”`}
+                        onClick={() => { activateMicroInteraction(item, { force: true }); markActivity(); window.setTimeout(() => setPanel(null), 320); }}>
+                        {item.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
@@ -2904,6 +3088,7 @@ export default function App() {
           localAiBusy={localAiBusy}
           onLocalAiSettingsChange={updateLocalAiSettings}
           onCheckLocalAi={() => { void checkLocalAi(); }}
+          onStopLocalAiCheck={stopLocalAiCheck}
           onStopLocalAi={stopLocalAi}
         />
           </Suspense>
