@@ -3080,11 +3080,11 @@ export default function App() {
             ))}
           </div>
           <div className="micro-heading">
-            <strong>Micro-interazioni</strong><span>30 stati · anteprima intera</span>
+            <strong>Micro-interazioni</strong><span>{MICRO_INTERACTIONS.length} stati · anteprima intera</span>
           </div>
           <input className="micro-search" type="search" value={microSearch}
             onChange={(event) => { setMicroSearch(event.target.value); markActivity(); }}
-            placeholder="Cerca: pensa, dormi, timer…" aria-label="Cerca micro-interazione" />
+            placeholder="Cerca: libro, caffè, cinque, dormi…" aria-label="Cerca micro-interazione" />
           <div className="micro-groups">
             {MICRO_CATEGORIES.map((category) => {
               const query = normalizeMicroText(microSearch);
