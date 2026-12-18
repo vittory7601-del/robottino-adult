@@ -7,7 +7,7 @@ import {
 } from './wellbeing';
 
 type Tab = 'personalita' | 'routine' | 'benessere' | 'giochi' | 'diario';
-export type WellbeingAvatarCue = 'calm' | 'happy' | 'win' | 'think' | 'stretch' | 'love';
+export type WellbeingAvatarCue = 'calm' | 'happy' | 'win' | 'think' | 'stretch' | 'love' | 'breathing' | 'eye-pause' | 'movement-break';
 
 interface Props {
   state: WellbeingState;
@@ -74,7 +74,7 @@ export default function WellbeingPanel({
     const runPhase = (phase: number) => {
       const current = BREATHING_PHASES[phase];
       setBreathing({ phase, cycle, left: current.seconds });
-      onAvatarCue('calm', current.label);
+      onAvatarCue('breathing', current.label);
       if (settings.breathingVoice && voiceEnabled) onSpeak(current.label);
       let left = current.seconds;
       const tick = () => {
@@ -104,7 +104,7 @@ export default function WellbeingPanel({
     setBreathing(null); setStretchStep(null);
     let left = 20;
     setEyeLeft(left);
-    onAvatarCue('calm', 'Guarda lontano per 20 secondi…');
+    onAvatarCue('eye-pause', 'Guarda lontano per 20 secondi…');
     const tick = () => {
       left -= 1;
       if (left > 0) {
@@ -123,7 +123,7 @@ export default function WellbeingPanel({
     clearTimers();
     setBreathing(null); setEyeLeft(null);
     setStretchStep(0);
-    onAvatarCue('stretch', STRETCH_STEPS[0]);
+    onAvatarCue('movement-break', STRETCH_STEPS[0]);
   };
   const nextStretch = () => {
     if (stretchStep === null) return;
@@ -135,7 +135,7 @@ export default function WellbeingPanel({
     }
     const next = stretchStep + 1;
     setStretchStep(next);
-    onAvatarCue('stretch', STRETCH_STEPS[next]);
+    onAvatarCue('movement-break', STRETCH_STEPS[next]);
   };
 
   const addRoutine = (when: 'morning' | 'evening') => {

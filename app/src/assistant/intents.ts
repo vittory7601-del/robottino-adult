@@ -27,6 +27,7 @@ const MOTIONS: [Motion, string, string[]][] = [
 ];
 
 const BACKGROUNDS: [BackgroundId, string, string[]][] = [
+  ['studio-moderno', 'Studio moderno', ['studio moderno']],
   ['salotto-moderno', 'Salotto moderno', ['salotto', 'soggiorno']],
   ['studio-domestico', 'Studio domestico', ['studio']],
   ['camera-letto', 'Camera da letto', ['camera da letto', 'camera']],

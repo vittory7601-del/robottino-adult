@@ -17,8 +17,9 @@
     "dev": "vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "icons": "python3 scripts/generate-icons.py"
+    "icons": "python3 scripts/generate-icons.py",
+    "test": "node tests/tone.test.mjs && node tests/voice-control.test.mjs && node tests/micro-interactions.test.mjs && node tests/local-ai-connect.test.mjs"
   },
   "type": "module",
-  "version": "0.9.0"
+  "version": "0.17.0"
 }

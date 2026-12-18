@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from './types';
 import type { VoiceLike, VoiceSettings } from './speech';
 import MemoryPanel, { type PendingProposal } from './MemoryPanel';
 import type { MemoryRecord, MemorySettings } from './memory';
+import type { LocalAiSettings } from './localAi';
 
-const QUICK = ['Saluta', 'Balla', 'Oggi', 'Lista spesa', 'Spiaggia', 'Stanza', 'Fumetto', 'Aiuto'];
+const QUICK = ['Tuta rossa e balla', 'Inclina la testa', 'Pensa profondamente', 'Dormi sdraiato', 'Studio moderno', 'Annulla', 'Cosa posso dire qui?', 'Aiuto'];
 
 interface Props {
   messages: ChatMessage[];
@@ -19,6 +20,9 @@ interface Props {
   italianVoices: VoiceLike[];
   speaking: boolean;
   listening: boolean;
+  continuousListening: boolean;
+  continuousNeedsTap: boolean;
+  onToggleContinuousListening: (enabled: boolean) => void;
   voiceStatus: string;
   onToggleListening: () => void;
   onStopVoice: () => void;
@@ -35,6 +39,14 @@ interface Props {
   onClearAllMemory: () => void;
   onExportMemory: () => void;
   onImportMemory: (file: File) => Promise<string>;
+  localAiSettings: LocalAiSettings;
+  localAiStatus: string;
+  localAiChecking: boolean;
+  localAiBusy: boolean;
+  onLocalAiSettingsChange: (settings: LocalAiSettings) => string | null;
+  onCheckLocalAi: () => void;
+  onStopLocalAiCheck?: () => void;
+  onStopLocalAi: () => void;
 }
 
 export default function AssistantPanel({
@@ -50,14 +62,25 @@ export default function AssistantPanel({
   italianVoices,
   speaking,
   listening,
+  continuousListening,
+  continuousNeedsTap,
+  onToggleContinuousListening,
   voiceStatus,
   onToggleListening,
   onStopVoice,
   memories, memorySettings, memoryBackend, pendingProposal,
   onConfirmProposal, onCancelProposal, onToggleHistory, onEditMemory,
   onDeleteMemory, onClearHistory, onClearAllMemory, onExportMemory, onImportMemory,
+  localAiSettings, localAiStatus, localAiChecking, localAiBusy,
+  onLocalAiSettingsChange, onCheckLocalAi, onStopLocalAi, onStopLocalAiCheck,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
+  const [localAiUrlDraft, setLocalAiUrlDraft] = useState(localAiSettings.baseUrl);
+  const [localAiUrlError, setLocalAiUrlError] = useState('');
+
+  useEffect(() => {
+    setLocalAiUrlDraft(localAiSettings.baseUrl);
+  }, [localAiSettings.baseUrl]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -90,15 +113,30 @@ export default function AssistantPanel({
           type="button"
           className={listening ? 'on listening' : ''}
           aria-pressed={listening}
-          disabled={!recognitionSupported || thinking || speaking}
-          title={speaking ? 'Aspetta che Robottino finisca di parlare' : undefined}
+          disabled={!recognitionSupported || thinking || speaking || continuousListening}
+          title={continuousListening
+            ? 'Ascolto continuo attivo: usa Ferma ascolto'
+            : speaking ? 'Aspetta che Robottino finisca di parlare' : undefined}
           onClick={onToggleListening}
         >
-          {listening ? '● Ascolto… ferma' : '🎙 Parla'}
+          {continuousListening ? '🎙 Parla' : listening ? '● Ascolto… ferma' : '🎙 Parla'}
         </button>
+        <label className={`continuous-toggle${continuousListening ? ' on' : ''}`}>
+          <input
+            type="checkbox"
+            checked={continuousListening}
+            disabled={!recognitionSupported}
+            onChange={(event) => onToggleContinuousListening(event.target.checked)}
+          />
+          <span>{continuousNeedsTap ? 'Ascolto continuo in pausa' : 'Ascolto continuo'}</span>
+        </label>
         {speaking && (
           <button type="button" onClick={onStopVoice}>Ferma voce</button>
         )}
+        <button type="button" className="local-ai-quick" disabled={localAiChecking || localAiBusy}
+          onClick={onCheckLocalAi} title="Accende Usa IA locale e prova /health su questo telefono">
+          {localAiChecking ? 'Connessione IA…' : 'Connetti IA locale'}
+        </button>
         <details className="voice-settings">
           <summary>Voce</summary>
           <div className="voice-settings-body">
@@ -128,6 +166,25 @@ export default function AssistantPanel({
                 onChange={(event) => updateVoice({ rate: Number(event.target.value) })}
               />
             </label>
+            <label className="memory-toggle">
+              <input
+                type="checkbox"
+                checked={voiceSettings.adaptiveTone}
+                onChange={(event) => updateVoice({ adaptiveTone: event.target.checked })}
+              />
+              <span>Adatta il tono alle circostanze</span>
+            </label>
+            <p className="voice-privacy tone-privacy">
+              Il tono cambia solo parole, velocità, altezza e volume in base a
+              ora, tipo di risposta ed esito. Non è un’emozione reale e non
+              rileva il tuo stato d’animo; il tono calcolato non viene salvato.
+            </p>
+            <p className="voice-privacy">
+              “Parla” ascolta una frase. “Ascolto continuo” resta acceso finché
+              non lo fermi e a ogni apertura richiede comunque il tuo tocco.
+              Il riconoscimento del browser può usare internet; l’app non salva
+              l’audio. Può consumare batteria e sentire voci o TV vicine.
+            </p>
             <label>
               Tono {voiceSettings.pitch.toFixed(2)}
               <input
@@ -142,11 +199,74 @@ export default function AssistantPanel({
       </div>
 
       <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>
-      <p className="voice-privacy">
-        Il microfono parte solo quando tocchi “Parla” e ascolta una frase.
-        Il riconoscimento del browser può usare un servizio online, quindi non
-        è garantito offline; l’app non salva l’audio.
-      </p>
+      {continuousListening && (
+        <p className="continuous-privacy">
+          Microfono acceso finché non tocchi “Ferma ascolto”. Il riconoscimento
+          può usare internet e consumare batteria; l’app non salva l’audio.
+        </p>
+      )}
+
+      <details className="local-ai-panel">
+        <summary>IA locale {localAiSettings.enabled ? 'accesa' : 'spenta'}</summary>
+        <div className="local-ai-body">
+          <label className="memory-toggle">
+            <input
+              type="checkbox"
+              checked={localAiSettings.enabled}
+              onChange={(event) => {
+                setLocalAiUrlError(onLocalAiSettingsChange({
+                  ...localAiSettings,
+                  enabled: event.target.checked,
+                }) ?? '');
+              }}
+            />
+            <span>
+              Usa il modello sul telefono per le domande conversazionali non gestite dai comandi locali.
+              È spenta di default.
+            </span>
+          </label>
+          <label className="local-ai-url">
+            Indirizzo llama-server (solo questo telefono)
+            <input
+              value={localAiUrlDraft}
+              onChange={(event) => setLocalAiUrlDraft(event.target.value)}
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby="local-ai-privacy"
+            />
+          </label>
+          <div className="memory-actions wrap">
+            <button
+              type="button"
+              onClick={() => setLocalAiUrlError(onLocalAiSettingsChange({
+                ...localAiSettings,
+                baseUrl: localAiUrlDraft,
+              }) ?? '')}
+            >
+              Salva indirizzo
+            </button>
+            <button type="button" disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}>
+              {localAiChecking ? 'Connessione in corso…' : 'Connetti IA locale'}
+            </button>
+            {localAiChecking && onStopLocalAiCheck && (
+              <button type="button" onClick={onStopLocalAiCheck}>Ferma controllo</button>
+            )}
+            {localAiBusy && (
+              <button type="button" onClick={onStopLocalAi}>Ferma risposta</button>
+            )}
+          </div>
+          <p className="local-ai-status" role="status" aria-live="polite">
+            {localAiUrlError || localAiStatus}
+          </p>
+          <p className="memory-privacy" id="local-ai-privacy">
+            “Connetti IA locale” accende l’interruttore e prova solo GET /health. Accetta solo http://127.0.0.1 o http://localhost, senza API key. Dal browser non posso avviare Termux: se è spento, usa il widget Home o apri Termux e scrivi robottino.
+            Al modello invio solo la domanda corrente e un breve prompt di sistema:
+            niente memoria, cronologia, organizzatore, foto o allegati.
+            Chrome può chiedere il permesso di accesso alla rete locale.
+          </p>
+        </div>
+      </details>
 
       <MemoryPanel
         memories={memories}
@@ -168,7 +288,8 @@ export default function AssistantPanel({
         {QUICK.map((label) => (
           <button key={label} type="button" disabled={thinking}
             onClick={() => submit(
-              label === 'Fumetto' ? 'Mostra fumetto'
+              label === 'Studio moderno' ? 'Vai allo Studio moderno'
+                : label === 'Fumetto' ? 'Mostra fumetto'
                 : label === 'Oggi' ? 'Cosa devo fare oggi?'
                   : label === 'Lista spesa' ? 'Mostra lista spesa'
                     : label,
@@ -187,7 +308,16 @@ export default function AssistantPanel({
             <time>{message.time}</time>
           </div>
         ))}
-        {thinking && <div className="chat-bubble robot thinking">Robottino sta pensando…</div>}
+        {thinking && (
+          <div className="chat-bubble robot thinking">
+            {localAiBusy ? 'Il modello locale sta pensando…' : 'Robottino sta pensando…'}
+            {localAiBusy && (
+              <button type="button" className="thinking-stop" onClick={onStopLocalAi}>
+                Ferma
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <div className="chat-input-row">
         <input

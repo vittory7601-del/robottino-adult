@@ -14,7 +14,7 @@ import {
   type ImageAnalysis,
 } from './vision';
 
-export type CameraAvatarCue = 'look' | 'happy' | 'calm' | 'surprise';
+export type CameraAvatarCue = 'look' | 'happy' | 'calm' | 'surprise' | 'ready' | 'denied';
 
 interface SessionPhoto {
   url: string;
@@ -380,7 +380,7 @@ export default function CameraPanel({
           + 'si spegne dopo lo scatto, chiudendo il pannello o dopo 2 minuti.',
         );
       }
-      onAvatarCue('look', `Fotocamera ${cameraFacingLabel(effectiveFacing)} attiva solo per l’anteprima. Tocca Scatta quando sei pronta.`);
+      onAvatarCue('ready', `Fotocamera ${cameraFacingLabel(effectiveFacing)} attiva solo per l’anteprima. Tocca Scatta quando sei pronta.`);
       autoStopRef.current = window.setTimeout(() => {
         stopCamera('Fotocamera spenta automaticamente dopo 2 minuti.');
         onAvatarCue('calm', 'Ho spento la fotocamera per privacy.');
@@ -391,8 +391,10 @@ export default function CameraPanel({
         }
       });
     } catch (error) {
+      const denied = error instanceof DOMException
+        && ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error.name);
       stopCamera(cameraErrorMessage(error));
-      onAvatarCue('calm', cameraErrorMessage(error));
+      onAvatarCue(denied ? 'denied' : 'calm', cameraErrorMessage(error));
     } finally {
       setStarting(false);
     }

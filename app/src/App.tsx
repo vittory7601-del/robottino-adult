@@ -1,17 +1,20 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import AvatarFrame, {
   type AvatarHandle,
   type AvatarView,
   type Expression,
   type Motion,
 } from './avatar/AvatarFrame';
-import AssistantPanel from './assistant/AssistantPanel';
+const AssistantPanel = lazy(() => import('./assistant/AssistantPanel'));
 import PwaStatus from './pwa/PwaStatus';
 import { interpret, normalize } from './assistant/intents';
 import {
   RecognitionController,
   SpeechController,
+  isClearContinuousTranscript,
   isClearTranscript,
+  isStopListeningCommand,
+  isStopVoiceCommand,
   italianVoices,
   loadVoiceSettings,
   saveVoiceSettings,
@@ -25,7 +28,7 @@ import {
   type MemoryRecord, type MemorySettings,
 } from './assistant/memory';
 import type { PendingProposal } from './assistant/MemoryPanel';
-import OrganizerPanel from './assistant/OrganizerPanel';
+const OrganizerPanel = lazy(() => import('./assistant/OrganizerPanel'));
 import {
   MAX_ORGANIZER_ITEMS, OrganizerStore, buildOrganizerExport, describeDay,
   describeList, findItems, formatDueAt, formatDuration, itemLabel,
@@ -33,9 +36,32 @@ import {
   type OrganizerItem, type OrganizerKind, type OrganizerSettings,
 } from './assistant/organizer';
 import { knowledgeReply } from './assistant/knowledge';
+import {
+  LOCAL_AI_POLL_MS, LocalAiError, askLocalAi, checkLocalAiConnection,
+  deriveLocalAiIndicator, loadLocalAiSettings, normalizeLocalAiBaseUrl,
+  saveLocalAiSettings, shouldPollLocalAi, type LocalAiConnectionState,
+  type LocalAiSettings,
+} from './assistant/localAi';
 import { FALLBACKS } from './assistant/replies';
-import WellbeingPanel, { type WellbeingAvatarCue } from './assistant/WellbeingPanel';
-import CameraPanel, { type CameraAvatarCue } from './assistant/CameraPanel';
+import {
+  LOOKS, adjustColor, parseVoiceControl, validateVoiceSequence,
+  type AccessoryId, type ColorPart, type HelpTopic, type PersonalizationPatch,
+  type PersonalizationSection, type VoiceAction,
+} from './assistant/action-registry';
+import {
+  MICRO_BY_ID, MICRO_CATEGORIES, MICRO_INTERACTIONS, MICRO_LOTS,
+  canInterruptMicro, filterMicroArchive, microArchiveCounts,
+  microForCircumstances, type MicroArchiveView, type MicroCategory,
+  type MicroInteraction, type MicroLot,
+} from './assistant/micro-interactions';
+import {
+  selectTone, type ToneOutcome, type ToneResponseKind, type ToneSelection,
+} from './assistant/tone';
+import { applyToneToText } from './assistant/tone-phrases';
+import type { WellbeingAvatarCue } from './assistant/WellbeingPanel';
+import type { CameraAvatarCue } from './assistant/CameraPanel';
+const WellbeingPanel = lazy(() => import('./assistant/WellbeingPanel'));
+const CameraPanel = lazy(() => import('./assistant/CameraPanel'));
 import {
   buildUnifiedBackup, clearPersonalImage, clearPersonalization, jsonBytes,
   parseUnifiedBackup, readPersonalization, writePersonalization,
@@ -51,7 +77,7 @@ import {
   WATER_REMINDER_TEXT, WellbeingStore, addMood, buildWellbeingExport,
   dateKey, defaultState, describeMood, describeRoutine, describeScores,
   greetingFor, maskWord, parseWellbeingCommand, parseWellbeingImport,
-  pickAvoid, routineProgress,
+  pickAvoid,
   type ActiveGame, type WellbeingState,
 } from './assistant/wellbeing';
 
@@ -78,7 +104,41 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'parla', label: 'Parla' },
 ];
 
-type Panel = 'chat' | 'movimenti' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | null;
+type Panel = 'chat' | 'movimenti' | 'altro' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | null;
+type SecondaryPanel = 'chat' | 'organizza' | 'benessere' | 'fotocamera' | 'dati';
+
+const CHOICES_KEY = 'robottino-adult-personalizzazione-v1';
+const BACKGROUND_KEY = 'robottino-adult-sfondo-v1';
+const STUDIO_SNAPSHOT_KEY = 'robottino-adult-studio-moderno-snapshot-v1';
+const COMIC_KEY = 'robottino-adult-fumetto-v1';
+const MICRO_FAVORITES_KEY = 'robottino-adult-micro-preferiti-v1';
+const MICRO_RECENT_KEY = 'robottino-adult-micro-recenti-v1';
+const MICRO_ARCHIVE_PAGE = 60;
+const loadMicroIds = (key: string, max: number): string[] => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]') as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return [...new Set(parsed.filter((id): id is string =>
+      typeof id === 'string' && MICRO_BY_ID.has(id)))].slice(0, max);
+  } catch { return []; }
+};
+const saveMicroIds = (key: string, ids: string[]) => {
+  try { localStorage.setItem(key, JSON.stringify(ids)); } catch { /* archivio resta usabile */ }
+};
+// Fase 11 "Studio moderno": only existing personalisation controls.
+// Scene size "piccola" = 0.76 in the sheet; no accessory, classic mask,
+// subtle proportions only (head unchanged, nothing humanised/lengthened).
+const STUDIO_PRESET = {
+  bodyColor: '#e8f1fb', maskColor: '#07182e', borderColor: '#334155',
+  eyeColor: '#22d3ee', maskType: 'classica', roundEyes: false, maskFace: false,
+  headScale: 1, bodyScale: 0.98, armLength: 0.96,
+  legLength: 1, legWidth: 0.98, footSize: 0.96,
+  bow: false, cap: false, glasses: false, star: false, heart: false,
+  headphones: false, scarf: false,
+  backgroundMode: 'galleria', backgroundGallery: 'studio-moderno',
+  backgroundFit: 'cover', sceneSize: 'piccola',
+  emotionSymbol: 'nessuno', comicEnabled: false, comicUserEnabled: false,
+} as const;
 
 interface DueAlert {
   id: string;
@@ -93,6 +153,12 @@ export default function App() {
   const [view, setView] = useState<AvatarView>('animazioni');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
+  const [dockVisible, setDockVisible] = useState(true);
+  const [visitedPanels, setVisitedPanels] = useState<SecondaryPanel[]>([]);
+  const [studioSnapshot, setStudioSnapshot] = useState<boolean>(() => {
+    try { return localStorage.getItem(STUDIO_SNAPSHOT_KEY) !== null; } catch { return false; }
+  });
+  const lastActivityRef = useRef(Date.now());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [thinking, setThinking] = useState(false);
   const [draft, setDraft] = useState('');
@@ -100,6 +166,10 @@ export default function App() {
   const [voices, setVoices] = useState<VoiceLike[]>([]);
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
+  // Continuous listening is a remembered preference, never an auto-start:
+  // desired starts false on every opening/reload and needs Betty's tap.
+  const [continuousDesired, setContinuousDesired] = useState(false);
+  const [continuousNeedsTap, setContinuousNeedsTap] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('Voce spenta. Accendila se vuoi ascoltare le risposte.');
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
   const [memorySettings, setMemorySettings] = useState<MemorySettings>({ historyEnabled: false });
@@ -120,8 +190,31 @@ export default function App() {
   const [cameraRequestedFacingNonce, setCameraRequestedFacingNonce] = useState(0);
   const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
   const [historyCount, setHistoryCount] = useState(0);
+  const [localAiSettings, setLocalAiSettings] = useState<LocalAiSettings>(() => loadLocalAiSettings());
+  const [localAiStatus, setLocalAiStatus] = useState(() => loadLocalAiSettings().enabled
+    ? 'IA locale accesa, connessione non ancora provata.'
+    : 'IA locale spenta. Avvia llama-server in Termux, poi prova la connessione.');
+  const [localAiChecking, setLocalAiChecking] = useState(false);
+  const [localAiBusy, setLocalAiBusy] = useState(false);
+  const [localAiConnection, setLocalAiConnection] =
+    useState<LocalAiConnectionState>('unchecked');
+  const [localAiLastSuccessAt, setLocalAiLastSuccessAt] = useState<number | null>(null);
+  const [localAiNow, setLocalAiNow] = useState(() => Date.now());
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
   const [avatarReloadKey, setAvatarReloadKey] = useState(0);
+  const [activeMicroId, setActiveMicroId] = useState<string | null>(null);
+  const [microSearch, setMicroSearch] = useState('');
+  const [microCategoryFilter, setMicroCategoryFilter] =
+    useState<MicroCategory | 'all'>('all');
+  const [microLotFilter, setMicroLotFilter] = useState<MicroLot | 'all'>('all');
+  const [microArchiveView, setMicroArchiveView] = useState<MicroArchiveView>('all');
+  const [microFavorites, setMicroFavorites] = useState<string[]>(() =>
+    loadMicroIds(MICRO_FAVORITES_KEY, MICRO_INTERACTIONS.length));
+  const [microRecent, setMicroRecent] = useState<string[]>(() =>
+    loadMicroIds(MICRO_RECENT_KEY, 12));
+  const [microVisibleCount, setMicroVisibleCount] = useState(MICRO_ARCHIVE_PAGE);
+  const [pwaOnline, setPwaOnline] = useState(() => navigator.onLine);
+  const [pwaUpdateReady, setPwaUpdateReady] = useState(false);
   const cameraPhotoPresentRef = useRef(false);
   const messageId = useRef(0);
   const timers = useRef<number[]>([]);
@@ -130,13 +223,56 @@ export default function App() {
   const listeningRef = useRef(false);
   const finalExpressionRef = useRef<Expression>('felice');
   const recognitionOutcomeRef = useRef<'none' | 'final' | 'error' | 'cancelled'>('none');
+  const continuousDesiredRef = useRef(false);
+  const continuousNeedsTapRef = useRef(false);
+  const recognitionModeRef = useRef<'single' | 'continuous' | null>(null);
+  const continuousRestartTimerRef = useRef<number | undefined>(undefined);
+  const continuousRestartAttemptsRef = useRef(0);
+  const continuousRapidEndsRef = useRef(0);
+  const continuousProcessingRef = useRef(false);
+  const continuousExplicitStartRef = useRef(false);
+  const continuousVisibilityResumeRef = useRef(false);
+  const continuousLastNoticeRef = useRef(0);
+  const thinkingRef = useRef(false);
+  const localAiBusyRef = useRef(false);
+  const panelRef = useRef<Panel>(null);
+  const continuousEventRef = useRef<{
+    final: (text: string, confidence: number) => void;
+    error: (message: string, code: string) => void;
+    end: (info: { continuous: boolean; cancelled: boolean; errorCode: string; sessionMs: number }) => void;
+    resume: () => void;
+  }>({
+    final: (_text: string, _confidence: number) => undefined,
+    error: (_message: string, _code: string) => undefined,
+    end: (_info: { continuous: boolean; cancelled: boolean; errorCode: string; sessionMs: number }) => undefined,
+    resume: () => undefined,
+  });
   const sendChatRef = useRef<(text: string, fromVoice?: boolean) => void>(() => undefined);
   const memoryStoreRef = useRef<MemoryStore | null>(null);
   if (!memoryStoreRef.current) memoryStoreRef.current = new MemoryStore();
   const memoriesRef = useRef<MemoryRecord[]>([]);
   const memorySettingsRef = useRef<MemorySettings>({ historyEnabled: false });
   const pendingProposalRef = useRef<PendingProposal | null>(null);
-  const pendingConfirmRef = useRef<{ label: string; run: () => Promise<string> } | null>(null);
+  const pendingConfirmRef = useRef<{
+    label: string; run: () => Promise<string>; doneReply?: string;
+  } | null>(null);
+  // Fase 12A contesto breve: solo ultima modifica sicura, mai dati/cancellazioni.
+  const voiceUndoRef = useRef<{
+    choices: string | null; background: string | null; comic: string | null;
+    studio: string | null; panel: Panel; view: AvatarView; sheetUi: SheetUi;
+    section: PersonalizationSection | null; label: string;
+    microSearch: string; microCategory: MicroCategory | 'all';
+    microLot: MicroLot | 'all'; microView: MicroArchiveView;
+  } | null>(null);
+  const voiceContextRef = useRef<{
+    lastColorPart?: ColorPart | AccessoryId | 'iris' | 'hair';
+    lastColorHex?: string; lastColorLabel?: string;
+    lastRepeatable?: VoiceAction[]; section: PersonalizationSection | null;
+  }>({ section: null });
+  const voiceNavHistoryRef = useRef<Array<{
+    panel: Panel; view: AvatarView; sheetUi: SheetUi;
+    section: PersonalizationSection | null;
+  }>>([]);
   const storedMessagesRef = useRef<ChatMessage[]>([]);
   const organizerStoreRef = useRef<OrganizerStore | null>(null);
   if (!organizerStoreRef.current) organizerStoreRef.current = new OrganizerStore();
@@ -149,6 +285,91 @@ export default function App() {
   const gameRef = useRef<ActiveGame>(null);
   const lastTopicRef = useRef<string>('');
   const lastReplyRef = useRef<string>('');
+  const localAiSettingsRef = useRef(localAiSettings);
+  const localAiAbortRef = useRef<AbortController | null>(null);
+  const localAiCheckAbortRef = useRef<AbortController | null>(null);
+  const localAiCheckingRef = useRef(false);
+  const localAiConnectionRef = useRef<LocalAiConnectionState>('unchecked');
+  const connectLocalAiRef = useRef<() => Promise<void>>(async () => {});
+  const activeMicroRef = useRef<string | null>(null);
+  const pendingCircumstanceMicroRef = useRef<string | null>(null);
+  const microTimerRef = useRef<number | undefined>(undefined);
+  const thinkingStartedRef = useRef(0);
+  const pwaOnlineRef = useRef(navigator.onLine);
+  const pwaOnlineInitializedRef = useRef(false);
+
+  const clearMicroInteraction = (restoreExpression = true) => {
+    if (microTimerRef.current !== undefined) {
+      window.clearTimeout(microTimerRef.current);
+      microTimerRef.current = undefined;
+    }
+    activeMicroRef.current = null;
+    setActiveMicroId(null);
+    avatarRef.current?.sendAssistantCommand({ type: 'micro-clear' });
+    if (restoreExpression && !speakingRef.current && !listeningRef.current) {
+      avatarRef.current?.sendExpression(finalExpressionRef.current);
+      avatarRef.current?.sendMotion('idle');
+    }
+  };
+  const activateMicroInteraction = (
+    interaction: MicroInteraction,
+    options: { force?: boolean; durationMs?: number; allowWhileSpeaking?: boolean; recordRecent?: boolean } = {},
+  ): boolean => {
+    if (speakingRef.current && !options.force && !options.allowWhileSpeaking && interaction.circumstance !== 'comando') return false;
+    if (!options.force && !canInterruptMicro(activeMicroRef.current, interaction.id)) return false;
+    if (options.recordRecent) {
+      setMicroRecent((current) => {
+        const next = [interaction.id, ...current.filter((id) => id !== interaction.id)].slice(0, 12);
+        saveMicroIds(MICRO_RECENT_KEY, next);
+        return next;
+      });
+    }
+    if (microTimerRef.current !== undefined) window.clearTimeout(microTimerRef.current);
+    activeMicroRef.current = interaction.id;
+    setActiveMicroId(interaction.id);
+    finalExpressionRef.current = interaction.expression;
+    avatarRef.current?.sendMotion(interaction.motion);
+    avatarRef.current?.sendExpression(interaction.expression);
+    avatarRef.current?.sendAssistantCommand({
+      type: 'micro-interaction', microId: interaction.id,
+      pose: interaction.pose, symbol: interaction.symbol, chest: interaction.chest,
+    });
+    if (view === 'personalizzazione') {
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: interaction.emotion });
+    }
+    const duration = options.durationMs ?? interaction.durationMs;
+    if (duration > 0) {
+      microTimerRef.current = window.setTimeout(() => {
+        if (activeMicroRef.current === interaction.id) clearMicroInteraction();
+      }, duration);
+    }
+    return true;
+  };
+  const activateMicroById = (id: string, force = false, recordRecent = false) => {
+    const interaction = MICRO_BY_ID.get(id);
+    return interaction
+      ? activateMicroInteraction(interaction, { force, recordRecent }) : false;
+  };
+  const toggleMicroFavorite = (id: string) => {
+    if (!MICRO_BY_ID.has(id)) return;
+    setMicroFavorites((current) => {
+      const next = current.includes(id)
+        ? current.filter((item) => item !== id) : [...current, id];
+      saveMicroIds(MICRO_FAVORITES_KEY, next);
+      return next;
+    });
+    markActivity();
+  };
+  const resetMicroArchivePage = () => setMicroVisibleCount(MICRO_ARCHIVE_PAGE);
+  const clearMicroForSpeech = () => {
+    const id = activeMicroRef.current;
+    // Ascolto/pensiero finiscono quando Robottino parla (anti-eco), ma una
+    // posa richiesta o un avviso devono restare visibili durante la voce:
+    // spariscono le finestre, non Robottino né il suo stato.
+    if (id && (id.startsWith('listen.') || id.startsWith('think.') || id === 'search.analysis' || id === 'ai.audio-waves')) {
+      clearMicroInteraction(false);
+    }
+  };
 
   const speechRef = useRef<SpeechController | null>(null);
   if (!speechRef.current) {
@@ -157,6 +378,7 @@ export default function App() {
         speakingRef.current = true;
         setSpeaking(true);
         setVoiceStatus('Robottino sta parlando…');
+        clearMicroForSpeech();
         avatarRef.current?.sendExpression('parla');
       },
       onEnd: (reason) => {
@@ -166,8 +388,12 @@ export default function App() {
         if (reason === 'stopped') setVoiceStatus('Voce fermata.');
         else if (reason === 'timeout') setVoiceStatus('Voce fermata per sicurezza: il browser non ha segnalato la fine.');
         else if (reason === 'ended') setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
+        continuousEventRef.current.resume();
       },
-      onError: (message) => setVoiceStatus(message),
+      onError: (message) => {
+        setVoiceStatus(message);
+        activateMicroById('system.voice-error', true);
+      },
       onVoices: (nextVoices) => setVoices(nextVoices),
     });
   }
@@ -178,42 +404,294 @@ export default function App() {
       onStart: () => {
         listeningRef.current = true;
         setListening(true);
-        setVoiceStatus('Sto ascoltando una frase…');
+        continuousVisibilityResumeRef.current = false;
+        setVoiceStatus(recognitionModeRef.current === 'continuous'
+          ? 'Ascolto continuo attivo. Puoi parlare.'
+          : 'Sto ascoltando una frase…');
         setView('personalizzazione');
         setSheetUi(null);
-        avatarRef.current?.sendExpression('ascolta');
-        avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'ascolto' });
+        activateMicroById(recognitionModeRef.current === 'continuous'
+          ? 'listen.continuous' : 'listen.active', true);
       },
       onInterim: (text) => {
         setDraft(text);
-        setVoiceStatus('Sto ascoltando…');
+        if (text.trim()) activateMicroById('ai.audio-waves', true);
+        setVoiceStatus(recognitionModeRef.current === 'continuous'
+          ? 'Ascolto continuo attivo. Puoi parlare.'
+          : 'Sto ascoltando…');
       },
-      onFinal: (text, confidence) => {
+      onFinal: (text, confidence) => continuousEventRef.current.final(text, confidence),
+      onError: (message, code) => continuousEventRef.current.error(message, code),
+      onEnd: (info) => continuousEventRef.current.end(info),
+    });
+  }
+
+  // Hide every window as soon as speech is requested, not only when the
+  // browser eventually fires utterance.onstart. Panels stay mounted (CSS
+  // only), so drafts, open sections and settings are restored unchanged
+  // when SpeechController reports end/stop/error/timeout.
+  const speakReply = (
+    text: string,
+    settings: VoiceSettings = voiceSettingsRef.current,
+    toneSelection?: ToneSelection | null,
+  ) => {
+    if (!speechRef.current?.supported) {
+      return speechRef.current?.speak(text, settings, toneSelection) ?? false;
+    }
+    speakingRef.current = true;
+    setSpeaking(true);
+    setVoiceStatus('Robottino sta parlando…');
+    const activeBeforeSpeech = activeMicroRef.current;
+    const started = speechRef.current.speak(text, settings, toneSelection);
+    if (started && (!activeBeforeSpeech
+      || ['ai.answer-progress', 'listen.active', 'listen.continuous', 'think.brief', 'think.deep', 'search.analysis', 'ai.audio-waves'].includes(activeBeforeSpeech))) {
+      activateMicroInteraction(MICRO_BY_ID.get('ai.voice-output')!,
+        { force: true, allowWhileSpeaking: true });
+    }
+    if (!started) {
+      speakingRef.current = false;
+      setSpeaking(false);
+    }
+    return started;
+  };
+
+
+  const toneFor = (
+    kind: ToneResponseKind,
+    outcome: ToneOutcome = 'normal',
+    settings: VoiceSettings = voiceSettingsRef.current,
+  ): ToneSelection => selectTone({
+    enabled: settings.adaptiveTone,
+    hour: new Date().getHours(),
+    kind,
+    outcome,
+  });
+
+  const clearContinuousRestart = () => {
+    if (continuousRestartTimerRef.current !== undefined) {
+      window.clearTimeout(continuousRestartTimerRef.current);
+      continuousRestartTimerRef.current = undefined;
+    }
+  };
+
+  const continuousBlocker = () => (
+    speakingRef.current
+    || thinkingRef.current
+    || localAiBusyRef.current
+    || continuousProcessingRef.current
+    || document.hidden
+    || panelRef.current === 'fotocamera'
+    || Boolean(pendingProposalRef.current)
+    || Boolean(pendingConfirmRef.current)
+    || Boolean(dueAlertRef.current)
+  );
+
+  const pauseContinuousRecognition = () => {
+    clearContinuousRestart();
+    if (recognitionModeRef.current === 'continuous' && recognitionRef.current?.listening) {
+      recognitionRef.current.cancel();
+    }
+    listeningRef.current = false;
+    setListening(false);
+  };
+
+  const scheduleContinuousRestart = (delay = 350) => {
+    if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+    clearContinuousRestart();
+    continuousRestartTimerRef.current = window.setTimeout(() => {
+      continuousRestartTimerRef.current = undefined;
+      if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+      if (continuousBlocker()) return;
+      if (recognitionRef.current?.listening) {
+        scheduleContinuousRestart(350);
+        return;
+      }
+      recognitionModeRef.current = 'continuous';
+      const started = recognitionRef.current?.start({ continuous: true }) ?? false;
+      if (!started && continuousDesiredRef.current) {
+        continuousNeedsTapRef.current = true;
+        setContinuousNeedsTap(true);
+        setVoiceStatus('Ascolto continuo in pausa. Tocca “Riprendi ascolto” per continuare.');
+      }
+    }, delay);
+  };
+
+  const stopContinuousListening = (message = 'Ascolto continuo fermato.', savePreference = false) => {
+    continuousDesiredRef.current = false;
+    setContinuousDesired(false);
+    continuousNeedsTapRef.current = false;
+    setContinuousNeedsTap(false);
+    continuousProcessingRef.current = false;
+    clearContinuousRestart();
+    if (recognitionModeRef.current === 'continuous') {
+      recognitionModeRef.current = null;
+      recognitionRef.current?.cancel();
+    }
+    listeningRef.current = false;
+    setListening(false);
+    if (savePreference && voiceSettingsRef.current.continuousListening) {
+      const saved = saveVoiceSettings({ ...voiceSettingsRef.current, continuousListening: false });
+      voiceSettingsRef.current = saved;
+      setVoiceSettings(saved);
+    }
+    setVoiceStatus(message);
+    if (!speakingRef.current) avatarRef.current?.sendExpression('calmo');
+    if (savePreference && !speakingRef.current) activateMicroById('ai.microphone-off', true);
+  };
+
+  const startContinuousListening = () => {
+    const saved = saveVoiceSettings({ ...voiceSettingsRef.current, continuousListening: true });
+    voiceSettingsRef.current = saved;
+    setVoiceSettings(saved);
+    continuousDesiredRef.current = true;
+    setContinuousDesired(true);
+    continuousNeedsTapRef.current = false;
+    setContinuousNeedsTap(false);
+    continuousRestartAttemptsRef.current = 0;
+    continuousRapidEndsRef.current = 0;
+    if (continuousBlocker()) {
+      setVoiceStatus('Ascolto continuo pronto: partirà appena Robottino ha finito.');
+      return;
+    }
+    if (recognitionRef.current?.listening && recognitionModeRef.current === 'continuous') return;
+    if (recognitionRef.current?.listening) recognitionRef.current.cancel();
+    recognitionModeRef.current = 'continuous';
+    continuousExplicitStartRef.current = true;
+    const started = recognitionRef.current?.start({ continuous: true }) ?? false;
+    continuousExplicitStartRef.current = false;
+    if (!started && continuousDesiredRef.current) {
+      continuousNeedsTapRef.current = true;
+      setContinuousNeedsTap(true);
+      setVoiceStatus('Ascolto continuo in pausa. Tocca “Riprendi ascolto” per continuare.');
+    }
+  };
+
+  const toggleContinuousListening = (enabled: boolean) => {
+    if (enabled) startContinuousListening();
+    else stopContinuousListening('Ascolto continuo fermato.', true);
+  };
+
+  const resumeContinuousListening = () => {
+    if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+    if (continuousBlocker()) {
+      pauseContinuousRecognition();
+      return;
+    }
+    if (!recognitionRef.current?.listening) scheduleContinuousRestart(450);
+  };
+
+  continuousEventRef.current = {
+    resume: resumeContinuousListening,
+    final: (text, confidence) => {
+      if (recognitionModeRef.current === 'continuous') {
+        if (isStopListeningCommand(text)) {
+          setDraft('');
+          stopContinuousListening('Ascolto continuo fermato.', true);
+          return;
+        }
+        if (isStopVoiceCommand(text)) {
+          speechRef.current?.stop();
+          speakingRef.current = false;
+          setSpeaking(false);
+          setDraft('');
+          setVoiceStatus('Voce fermata. Ascolto continuo attivo.');
+          scheduleContinuousRestart(500);
+          return;
+        }
+        if (!isClearContinuousTranscript(text, confidence)) {
+          setDraft('');
+          setVoiceStatus('Non ho capito bene. Continuo ad ascoltare.');
+          return;
+        }
         recognitionOutcomeRef.current = 'final';
+        continuousProcessingRef.current = true;
+        continuousRestartAttemptsRef.current = 0;
+        continuousRapidEndsRef.current = 0;
+        pauseContinuousRecognition();
         setDraft(text);
         avatarRef.current?.sendExpression('felice');
         avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
-        if (isClearTranscript(text, confidence)) {
-          setVoiceStatus('Ho capito. Invio la frase…');
-          sendChatRef.current(text, true);
-        } else {
-          setVoiceStatus('Ho sentito questa frase, ma non sono sicuro: controllala e premi Invia.');
+        setVoiceStatus('Ho capito. Ascolto in pausa mentre rispondo…');
+        sendChatRef.current(text, true);
+        return;
+      }
+      recognitionOutcomeRef.current = 'final';
+      setDraft(text);
+      avatarRef.current?.sendExpression('felice');
+      avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
+      if (isClearTranscript(text, confidence)) {
+        setVoiceStatus('Ho capito. Invio la frase…');
+        sendChatRef.current(text, true);
+      } else {
+        setVoiceStatus('Ho sentito questa frase, ma non sono sicuro: controllala e premi Invia.');
+      }
+    },
+    error: (message, code) => {
+      if (['not-allowed', 'service-not-allowed'].includes(code)) {
+        activateMicroById('system.microphone-denied', true);
+      } else if (code === 'network'
+        && Date.now() - continuousLastNoticeRef.current > 20_000) {
+        activateMicroById('system.network-error', true);
+      } else if (['audio-capture', 'language-not-supported', 'unsupported'].includes(code)) {
+        activateMicroById('system.voice-error', true);
+      }
+      if (recognitionModeRef.current === 'continuous') {
+        const fatal = ['not-allowed', 'service-not-allowed', 'audio-capture',
+          'language-not-supported', 'unsupported'].includes(code)
+          || (code === 'start-failed' && continuousExplicitStartRef.current);
+        if (fatal) {
+          stopContinuousListening(message, false);
+          return;
         }
-      },
-      onError: (message) => {
-        recognitionOutcomeRef.current = 'error';
-        setVoiceStatus(message);
-        if (!speakingRef.current) avatarRef.current?.sendExpression('calmo');
-      },
-      onEnd: () => {
-        listeningRef.current = false;
-        setListening(false);
-        if (recognitionOutcomeRef.current === 'none') {
-          setVoiceStatus('Ascolto terminato. Puoi riprovare o scrivere.');
+        if (code === 'start-failed' && continuousVisibilityResumeRef.current) {
+          continuousNeedsTapRef.current = true;
+          setContinuousNeedsTap(true);
+          setVoiceStatus('Ascolto continuo in pausa. Tocca “Riprendi ascolto” per continuare.');
+          return;
         }
-      },
-    });
-  }
+        // no-speech/aborted/network are transient in continuous mode. The
+        // following onEnd schedules a backed-off restart; avoid repeated
+        // spoken/status noise, especially for ordinary silence.
+        if (code === 'network' && Date.now() - continuousLastNoticeRef.current > 20_000) {
+          continuousLastNoticeRef.current = Date.now();
+          setVoiceStatus('Connessione del riconoscimento instabile: riprovo ad ascoltare.');
+        }
+        return;
+      }
+      recognitionOutcomeRef.current = 'error';
+      setVoiceStatus(message);
+      if (!speakingRef.current) avatarRef.current?.sendExpression('calmo');
+    },
+    end: (info) => {
+      listeningRef.current = false;
+      setListening(false);
+      if (recognitionModeRef.current === 'continuous' || info.continuous) {
+        if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+        if (continuousBlocker()) return;
+        if (info.sessionMs > 10_000) {
+          continuousRestartAttemptsRef.current = 0;
+          continuousRapidEndsRef.current = 0;
+        } else if (info.sessionMs < 1_500 && !continuousProcessingRef.current) {
+          continuousRapidEndsRef.current += 1;
+          if (continuousRapidEndsRef.current > 5) {
+            continuousNeedsTapRef.current = true;
+            setContinuousNeedsTap(true);
+            setVoiceStatus('Ascolto continuo interrotto per evitare riavvii continui. Tocca “Riprendi ascolto”.');
+            return;
+          }
+        }
+        const delays = [600, 1200, 2400, 4800, 8000];
+        const delay = delays[Math.min(continuousRestartAttemptsRef.current, delays.length - 1)];
+        continuousRestartAttemptsRef.current += 1;
+        scheduleContinuousRestart(delay);
+        return;
+      }
+      recognitionModeRef.current = null;
+      if (recognitionOutcomeRef.current === 'none') {
+        setVoiceStatus('Ascolto terminato. Puoi riprovare o scrivere.');
+      }
+    },
+  };
 
   const applyOrganizerItems = async (next: OrganizerItem[]) => {
     const clean = await organizerStoreRef.current!.saveItems(next);
@@ -246,16 +724,26 @@ export default function App() {
     setDueAlert(alert);
     setView('personalizzazione');
     setSheetUi(null);
-    finalExpressionRef.current = 'felice';
-    avatarRef.current?.sendMotion(alert.kind === 'timer' ? 'jump' : 'bravo');
-    avatarRef.current?.sendExpression('sorpreso');
-    avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'sorpresa' });
+    activateMicroById(
+      alert.kind === 'timer' ? 'assist.timer-done'
+        : alert.text.startsWith(WATER_REMINDER_TEXT) ? 'routine.water-reminder'
+        : alert.text.startsWith(MOVEMENT_REMINDER_TEXT) ? 'routine.movement-break'
+        : 'assist.reminder',
+      true,
+    );
+    const dueTone = toneFor('due-alert', 'due');
+    const dueText = applyToneToText(
+      `${alert.title}. ${alert.text}`,
+      dueTone,
+      'due-alert',
+      { enabled: voiceSettingsRef.current.adaptiveTone, seed: alert.id },
+    );
     avatarRef.current?.sendAssistantCommand({
-      type: 'comic-text', robot: `${alert.title}: ${alert.text}`, user: '',
+      type: 'comic-text', robot: dueText, user: '',
     });
     void showSystemNotification(alert);
     if (voiceSettingsRef.current.enabled) {
-      speechRef.current?.speak(`${alert.title}. ${alert.text}`, voiceSettingsRef.current);
+      speakReply(dueText, voiceSettingsRef.current, dueTone);
     }
   };
 
@@ -340,12 +828,15 @@ export default function App() {
       setVoiceStatus('Sintesi vocale non supportata da questo browser: le risposte restano scritte.');
     } else if (!recognitionRef.current?.supported) {
       setVoiceStatus('Puoi ascoltare le risposte; il riconoscimento vocale non è supportato qui, usa la tastiera.');
+    } else if (voiceSettingsRef.current.continuousListening) {
+      setVoiceStatus('Ascolto continuo ricordato: tocca l’interruttore per iniziare in questa apertura.');
     } else if (voiceSettingsRef.current.enabled) {
       setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
     }
     return () => {
       window.clearInterval(dueTimer);
       timers.current.forEach((timer) => window.clearTimeout(timer));
+      clearContinuousRestart();
       speechRef.current?.dispose();
       recognitionRef.current?.cancel();
     };
@@ -355,7 +846,9 @@ export default function App() {
 
   const stopVoiceAndListening = () => {
     speechRef.current?.stop();
-    if (listeningRef.current) {
+    // Closing a window never switches continuous listening off. Only the
+    // one-phrase microphone is cancelled with its panel.
+    if (!continuousDesiredRef.current && listeningRef.current) {
       recognitionOutcomeRef.current = 'cancelled';
       recognitionRef.current?.cancel();
     }
@@ -385,10 +878,746 @@ export default function App() {
     setSheetUi(next);
   };
 
+  const markActivity = () => {
+    lastActivityRef.current = Date.now();
+    if (!speakingRef.current) setDockVisible(true);
+  };
+
+  const autoHideBlocked = () => {
+    if (speakingRef.current || (listeningRef.current && !continuousDesiredRef.current) || thinking || localAiBusy
+      || localAiChecking || pendingProposal || dueAlert || panel === 'fotocamera') return true;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
+    // Confirmation/editing surfaces and open detail sections stay put.
+    return Boolean(document.querySelector(
+      '.panel:not([hidden]) [role="alertdialog"], .panel:not([hidden]) .data-preview, '
+      + '.panel:not([hidden]) button.danger, .panel:not([hidden]) details[open]',
+    ));
+  };
+
+  useEffect(() => { thinkingRef.current = thinking; }, [thinking]);
+  useEffect(() => { localAiBusyRef.current = localAiBusy; }, [localAiBusy]);
+  useEffect(() => { localAiCheckingRef.current = localAiChecking; }, [localAiChecking]);
+  useEffect(() => { localAiConnectionRef.current = localAiConnection; }, [localAiConnection]);
+
+  // Indicatore IA locale: orologio leggero per non lasciare il verde oltre
+  // 60 s senza conferma; polling /health ogni 25 s solo dopo un primo
+  // controllo esplicito, con IA attiva e pagina visibile.
+  useEffect(() => {
+    if (!localAiSettings.enabled) return undefined;
+    const tick = window.setInterval(() => setLocalAiNow(Date.now()), 5_000);
+    return () => window.clearInterval(tick);
+  }, [localAiSettings.enabled]);
+
+  useEffect(() => {
+    if (!shouldPollLocalAi({
+      enabled: localAiSettings.enabled,
+      visible: !document.hidden,
+      checking: localAiChecking,
+      busy: localAiBusy,
+      connection: localAiConnection,
+    })) return undefined;
+    const poll = window.setInterval(() => {
+      if (!shouldPollLocalAi({
+        enabled: localAiSettingsRef.current.enabled,
+        visible: !document.hidden,
+        checking: localAiCheckingRef.current,
+        busy: localAiBusyRef.current,
+        connection: localAiConnectionRef.current,
+      })) return;
+      void checkLocalAi({ background: true });
+    }, LOCAL_AI_POLL_MS);
+    return () => window.clearInterval(poll);
+    // checkLocalAi legge refs per stato corrente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localAiSettings.enabled, localAiChecking, localAiBusy, localAiConnection]);
+  useEffect(() => { panelRef.current = panel; }, [panel]);
+  useEffect(() => { pendingProposalRef.current = pendingProposal; }, [pendingProposal]);
+  useEffect(() => { dueAlertRef.current = dueAlert; }, [dueAlert]);
+
+  // Pause continuous recognition for thinking/local AI/speech/camera and
+  // important confirmations; resume hands-free when the blocker clears.
+  useEffect(() => {
+    if (!continuousDesired) return undefined;
+    if (continuousBlocker()) pauseContinuousRecognition();
+    else resumeContinuousListening();
+    const poll = window.setInterval(() => {
+      if (!continuousDesiredRef.current || continuousNeedsTapRef.current) return;
+      if (continuousBlocker()) pauseContinuousRecognition();
+      else if (!recognitionRef.current?.listening
+        && continuousRestartTimerRef.current === undefined) {
+        scheduleContinuousRestart(250);
+      }
+    }, 1000);
+    return () => window.clearInterval(poll);
+    // Helpers read refs for current blockers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [continuousDesired, speaking, thinking, localAiBusy, panel, pendingProposal, dueAlert]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (continuousDesiredRef.current) pauseContinuousRecognition();
+      } else if (continuousDesiredRef.current && !continuousNeedsTapRef.current) {
+        continuousVisibilityResumeRef.current = true;
+        resumeContinuousListening();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+    // Helpers read refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Fase 11: windows and dock retract by themselves. A panel/sheet closes
+  // after 14 s without interaction; the dock then leaves only a discreet
+  // handle after 6 s. Writing/focus, confirmations, camera, voice and
+  // running operations block auto-hide. Panels stay mounted once visited,
+  // so drafts and internal state survive hiding.
+  useEffect(() => {
+    if (!thinking && !localAiBusy) return undefined;
+    const timer = window.setTimeout(() => {
+      activateMicroById(localAiBusyRef.current ? 'ai.thinking-symbol' : 'think.deep', true);
+    }, 3500);
+    const longTimer = window.setTimeout(() => {
+      if (thinkingRef.current || localAiBusyRef.current) {
+        activateMicroById('system.long-loading', true);
+      }
+    }, 9000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(longTimer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thinking, localAiBusy]);
+
+  useEffect(() => {
+    if (speaking) {
+      clearMicroForSpeech();
+      return;
+    }
+    if (listening) {
+      activateMicroById(continuousDesired ? 'listen.continuous' : 'listen.active', true);
+    } else if (activeMicroRef.current === 'listen.active'
+      || activeMicroRef.current === 'listen.continuous') {
+      clearMicroInteraction(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speaking, listening, continuousDesired]);
+
+  useEffect(() => {
+    const previous = pwaOnlineRef.current;
+    const initialized = pwaOnlineInitializedRef.current;
+    pwaOnlineRef.current = pwaOnline;
+    pwaOnlineInitializedRef.current = true;
+    if (!pwaOnline) activateMicroById('system.offline-pose', true);
+    else if (initialized && !previous) activateMicroById('system.connection-returned', true);
+    else if (pwaUpdateReady) activateMicroById('system.update', true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pwaOnline, pwaUpdateReady]);
+
+  useEffect(() => {
+    const hasTimer = organizerItems.some((item) => item.kind === 'timer'
+      && !item.done && !item.notifiedAt && item.dueAt && item.dueAt > Date.now());
+    if (hasTimer && !speaking && !listening && !thinking) {
+      activateMicroById('assist.timer-running');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organizerItems]);
+
+  useEffect(() => {
+    if (speaking) {
+      setDockVisible(false);
+      return undefined;
+    }
+    if (panel || sheetUi) {
+      // Restore the dock together with the panel/sheet after speech.
+      lastActivityRef.current = Date.now();
+      setDockVisible(true);
+    }
+    const timer = window.setInterval(() => {
+      const idle = Date.now() - lastActivityRef.current;
+      if ((panel || sheetUi) && idle >= 14_000 && !autoHideBlocked()) {
+        if (panel === 'chat') stopVoiceAndListening();
+        if (panel === 'benessere') speechRef.current?.stop();
+        setPanel(null);
+        setSheetUi(null);
+        lastActivityRef.current = Date.now();
+      } else if (!panel && !sheetUi && idle >= 6_000 && !autoHideBlocked()) {
+        setDockVisible(false);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+    // autoHideBlocked reads current render state; interval is refreshed
+    // whenever the relevant UI state changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel, sheetUi, speaking, listening, thinking, localAiBusy, localAiChecking, pendingProposal, dueAlert]);
+
+  useEffect(() => {
+    if (panel === 'dati') activateMicroById('system.storage-space', true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel]);
+
+  useEffect(() => {
+    if (panel && panel !== 'movimenti' && panel !== 'altro') {
+      const secondary = panel as SecondaryPanel;
+      setVisitedPanels((current) => (current.includes(secondary) ? current : [...current, secondary]));
+    }
+    if (panel || sheetUi) {
+      lastActivityRef.current = Date.now();
+      if (!speakingRef.current) setDockVisible(true);
+    }
+  }, [panel, sheetUi]);
+
+  const closeFromOutside = () => {
+    lastActivityRef.current = Date.now();
+    if (panel && panel !== 'fotocamera' && !autoHideBlocked()) {
+      if (panel === 'chat') stopVoiceAndListening();
+      if (panel === 'benessere') speechRef.current?.stop();
+      setPanel(null);
+      setDockVisible(true);
+    } else if (sheetUi && !autoHideBlocked()) {
+      setSheetUi(null);
+      setDockVisible(true);
+    }
+  };
+
+  const handleOutsidePointer = (event: ReactPointerEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('.panel, .bottom-bar, .dock-handle, .pwa-status, .due-alert, button, input, select, textarea, a, summary, label')) {
+      markActivity();
+      return;
+    }
+    closeFromOutside();
+  };
+
+  const applyStudioPreset = () => {
+    try {
+      if (localStorage.getItem(STUDIO_SNAPSHOT_KEY) === null) {
+        localStorage.setItem(STUDIO_SNAPSHOT_KEY, JSON.stringify({
+          choices: localStorage.getItem(CHOICES_KEY),
+          background: localStorage.getItem(BACKGROUND_KEY),
+          comic: localStorage.getItem(COMIC_KEY),
+        }));
+      }
+      let current: Record<string, unknown> = {};
+      try { current = JSON.parse(localStorage.getItem(CHOICES_KEY) || '{}') as Record<string, unknown>; } catch { current = {}; }
+      localStorage.setItem(CHOICES_KEY, JSON.stringify({ ...current, ...STUDIO_PRESET }));
+      localStorage.setItem(BACKGROUND_KEY, JSON.stringify({
+        backgroundPreset: current.backgroundPreset ?? 'azzurro',
+        backgroundMode: 'galleria', backgroundFit: 'cover',
+        backgroundGallery: 'studio-moderno', sceneSize: 'piccola',
+        roomLight: current.roomLight ?? 'giorno', roomVariant: current.roomVariant ?? 'azzurra',
+      }));
+      let comic: Record<string, unknown> = {};
+      try { comic = JSON.parse(localStorage.getItem(COMIC_KEY) || '{}') as Record<string, unknown>; } catch { comic = {}; }
+      localStorage.setItem(COMIC_KEY, JSON.stringify({
+        ...comic, comicEnabled: false, comicUserEnabled: false, emotionSymbol: 'nessuno',
+      }));
+      setStudioSnapshot(true);
+    } catch { /* storage unavailable: preset simply does not apply */ }
+    stopVoiceAndListening();
+    setPanel(null);
+    setSheetUi(null);
+    setView('personalizzazione');
+    setAvatarReloadKey((key) => key + 1);
+    markActivity();
+  };
+
+  const restoreStudioPreset = () => {
+    try {
+      const raw = localStorage.getItem(STUDIO_SNAPSHOT_KEY);
+      if (raw !== null) {
+        const snapshot = JSON.parse(raw) as { choices: string | null; background: string | null; comic?: string | null };
+        if (snapshot.choices === null) localStorage.removeItem(CHOICES_KEY);
+        else localStorage.setItem(CHOICES_KEY, snapshot.choices);
+        if (snapshot.background === null) localStorage.removeItem(BACKGROUND_KEY);
+        else localStorage.setItem(BACKGROUND_KEY, snapshot.background);
+        if (snapshot.comic === null) localStorage.removeItem(COMIC_KEY);
+        else if (typeof snapshot.comic === 'string') localStorage.setItem(COMIC_KEY, snapshot.comic);
+        localStorage.removeItem(STUDIO_SNAPSHOT_KEY);
+      }
+      setStudioSnapshot(false);
+    } catch { /* keep current choices if snapshot is unreadable */ }
+    stopVoiceAndListening();
+    setPanel(null);
+    setSheetUi(null);
+    setView('personalizzazione');
+    setAvatarReloadKey((key) => key + 1);
+    markActivity();
+  };
+
+  // Optional preview link: ?preset=studio-moderno applies the reversible
+  // preset once per browser session (snapshot still protects prior choices).
+  const studioPresetParamDone = useRef(false);
+  useEffect(() => {
+    if (studioPresetParamDone.current) return;
+    studioPresetParamDone.current = true;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('preset') === 'studio-moderno'
+        && sessionStorage.getItem('robottino-studio-param') !== 'done') {
+        sessionStorage.setItem('robottino-studio-param', 'done');
+        applyStudioPreset();
+      }
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const runAction = (action: AssistantAction) => {
     if (action.type === 'motion') avatarRef.current?.sendMotion(action.value);
     else if (action.type === 'expression') avatarRef.current?.sendExpression(action.value);
     else avatarRef.current?.sendAssistantCommand(action);
+  };
+
+
+  // --- Fase 12A: esecuzione azioni dal registro (voce e testo) ---
+  const readChoicesObject = (): Record<string, string | number | boolean> => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CHOICES_KEY) || '{}') as unknown;
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? parsed as Record<string, string | number | boolean> : {};
+    } catch { return {}; }
+  };
+  const writeChoicesPatch = (patch: PersonalizationPatch) => {
+    const next = { ...readChoicesObject(), ...patch };
+    try {
+      localStorage.setItem(CHOICES_KEY, JSON.stringify(next));
+      localStorage.setItem(BACKGROUND_KEY, JSON.stringify({
+        backgroundPreset: next.backgroundPreset ?? 'azzurro',
+        backgroundMode: next.backgroundMode ?? 'preset',
+        backgroundFit: next.backgroundFit ?? 'cover',
+        backgroundGallery: next.backgroundGallery ?? 'salotto-moderno',
+        roomLight: next.roomLight ?? 'giorno',
+        roomVariant: next.roomVariant ?? 'azzurra',
+        sceneSize: next.sceneSize ?? 'automatica',
+      }));
+      localStorage.setItem(COMIC_KEY, JSON.stringify({
+        comicEnabled: next.comicEnabled ?? false,
+        comicUserEnabled: next.comicUserEnabled ?? false,
+        comicSize: next.comicSize ?? 'media',
+        comicPosition: next.comicPosition ?? 'alto',
+        emotionSymbol: next.emotionSymbol ?? 'nessuno',
+      }));
+    } catch { /* bridge still applies visually; sheet autosave may persist */ }
+    return next;
+  };
+  const snapshotVoiceUndo = (label: string) => {
+    try {
+      voiceUndoRef.current = {
+        choices: localStorage.getItem(CHOICES_KEY),
+        background: localStorage.getItem(BACKGROUND_KEY),
+        comic: localStorage.getItem(COMIC_KEY),
+        studio: localStorage.getItem(STUDIO_SNAPSHOT_KEY),
+        panel, view, sheetUi,
+        section: voiceContextRef.current.section,
+        microSearch, microCategory: microCategoryFilter,
+        microLot: microLotFilter, microView: microArchiveView,
+        label,
+      };
+    } catch { voiceUndoRef.current = null; }
+  };
+  const restoreVoiceUndo = (): string => {
+    const snapshot = voiceUndoRef.current;
+    if (!snapshot) return 'Non ho una modifica recente da annullare.';
+    voiceUndoRef.current = null;
+    try {
+      const restore = (key: string, value: string | null) => {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      };
+      restore(CHOICES_KEY, snapshot.choices);
+      restore(BACKGROUND_KEY, snapshot.background);
+      restore(COMIC_KEY, snapshot.comic);
+      restore(STUDIO_SNAPSHOT_KEY, snapshot.studio);
+      setStudioSnapshot(snapshot.studio !== null);
+    } catch { /* keep current if storage unavailable */ }
+    setPanel(snapshot.panel);
+    setView(snapshot.view);
+    setSheetUi(snapshot.sheetUi);
+    setMicroSearch(snapshot.microSearch);
+    setMicroCategoryFilter(snapshot.microCategory);
+    setMicroLotFilter(snapshot.microLot);
+    setMicroArchiveView(snapshot.microView);
+    resetMicroArchivePage();
+    voiceContextRef.current.section = snapshot.section;
+    voiceContextRef.current.lastColorPart = undefined;
+    voiceContextRef.current.lastColorHex = undefined;
+    setAvatarReloadKey((key) => key + 1);
+    markActivity();
+    return `Annullato: torno come prima (${snapshot.label}).`;
+  };
+  const applyPersonalizationPatch = (patch: PersonalizationPatch) => {
+    writeChoicesPatch(patch);
+    setView('personalizzazione');
+    if (sheetUi !== 'personalizzazione') setSheetUi(null);
+    avatarRef.current?.sendAssistantCommand({ type: 'personalization-patch', patch });
+  };
+
+  const executeVoiceActions = async (
+    actions: VoiceAction[], fallbackReply: string,
+  ): Promise<{ reply: string; toneKind: 'completed' | 'neutral' | 'confirmation' | 'error' }> => {
+    const validation = validateVoiceSequence(actions);
+    if (!validation.ok) return { reply: validation.error, toneKind: 'error' };
+    if (validation.requiresTouch) {
+      return { reply: 'Questa azione resta con il tuo tocco per sicurezza.', toneKind: 'error' };
+    }
+    const safeActions = validation.actions;
+    if (safeActions.length === 1 && safeActions[0].id === 'context.undo') {
+      const reply = restoreVoiceUndo();
+      return { reply, toneKind: reply.startsWith('Annullato') ? 'completed' : 'error' };
+    }
+    if (safeActions.length === 1 && safeActions[0].id === 'context.again') {
+      const repeatable = voiceContextRef.current.lastRepeatable;
+      if (!repeatable?.length) return { reply: 'Non ho un’azione recente da ripetere in sicurezza.', toneKind: 'error' };
+      return executeVoiceActions(repeatable, 'Ancora una volta.');
+    }
+
+    const configAction = safeActions.find((a) => a.id.startsWith('configuration.'));
+    if (configAction) {
+      const snapshot = await readPersonalization();
+      const findConfig = (name: string) => snapshot.configurations.find(
+        (c) => c.nome.toLocaleLowerCase('it-IT') === name.toLocaleLowerCase('it-IT'));
+      if (configAction.id === 'configuration.save') {
+        const existing = findConfig(configAction.name);
+        const save = async () => {
+          await writePersonalization(snapshot.current, [{
+            nome: existing?.nome ?? configAction.name,
+            data: new Date().toISOString(), dati: snapshot.current,
+          }]);
+          return 'salvata';
+        };
+        if (existing) {
+          pendingConfirmRef.current = {
+            label: `configurazione “${existing.nome}” sovrascritta`,
+            run: save,
+            doneReply: `Fatto: configurazione “${existing.nome}” aggiornata con il look attuale.`,
+          };
+          return {
+            reply: `Esiste già “${existing.nome}”. Vuoi sovrascriverla con il look attuale? Dimmi “sì” oppure “annulla”.`,
+            toneKind: 'confirmation',
+          };
+        }
+        await save();
+        return { reply: `Configurazione “${configAction.name}” salvata solo su questo dispositivo.`, toneKind: 'completed' };
+      }
+      if (configAction.id === 'configuration.recall') {
+        const found = findConfig(configAction.name);
+        if (!found) return { reply: `Non ho trovato la configurazione “${configAction.name}”.`, toneKind: 'error' };
+        snapshotVoiceUndo(`prima di richiamare “${found.nome}”`);
+        await writePersonalization(found.dati, []);
+        setPanel(null); setSheetUi(null); setView('personalizzazione');
+        setAvatarReloadKey((key) => key + 1);
+        return { reply: `Configurazione “${found.nome}” richiamata. Puoi dire “annulla”.`, toneKind: 'completed' };
+      }
+      if (configAction.id === 'configuration.duplicate') {
+        const found = findConfig(configAction.name);
+        if (!found) return { reply: `Non ho trovato la configurazione “${configAction.name}”.`, toneKind: 'error' };
+        const taken = new Set(snapshot.configurations.map((c) => c.nome.toLocaleLowerCase('it-IT')));
+        let copyName = `${found.nome} copia`.slice(0, 40).trim();
+        for (let n = 2; taken.has(copyName.toLocaleLowerCase('it-IT')); n++) {
+          copyName = `${found.nome} copia ${n}`.slice(0, 40).trim();
+        }
+        await writePersonalization(snapshot.current, [{
+          nome: copyName, data: new Date().toISOString(), dati: found.dati,
+        }]);
+        return { reply: `Duplicata come “${copyName}”.`, toneKind: 'completed' };
+      }
+      if (configAction.id === 'configuration.rename') {
+        const found = findConfig(configAction.name);
+        if (!found) return { reply: `Non ho trovato la configurazione “${configAction.name}”.`, toneKind: 'error' };
+        const clash = snapshot.configurations.some((c) => c.nome !== found.nome
+          && c.nome.toLocaleLowerCase('it-IT') === configAction.newName.toLocaleLowerCase('it-IT'));
+        if (clash) return { reply: `Esiste già una configurazione chiamata “${configAction.newName}”.`, toneKind: 'error' };
+        const next = snapshot.configurations.map((c) => c.nome === found.nome
+          ? { ...c, nome: configAction.newName } : c);
+        await writePersonalization(snapshot.current, next, true);
+        return { reply: `Rinominata in “${configAction.newName}”.`, toneKind: 'completed' };
+      }
+      if (configAction.id === 'configuration.delete') {
+        const found = findConfig(configAction.name);
+        if (!found) return { reply: `Non ho trovato la configurazione “${configAction.name}”.`, toneKind: 'error' };
+        pendingConfirmRef.current = {
+          label: `configurazione “${found.nome}” eliminata`,
+          run: async () => {
+            const fresh = await readPersonalization();
+            await writePersonalization(
+              fresh.current,
+              fresh.configurations.filter((c) => c.nome !== found.nome),
+              true,
+            );
+            return 'eliminata';
+          },
+          doneReply: `Configurazione “${found.nome}” eliminata. Il look attuale non è cambiato.`,
+        };
+        return {
+          reply: `Vuoi eliminare davvero la configurazione “${found.nome}”? Dimmi “sì” oppure “annulla”.`,
+          toneKind: 'confirmation',
+        };
+      }
+    }
+
+    const needsUndo = safeActions.some((a) => a.id.startsWith('personalization.')
+      || a.id.startsWith('navigation.') || a.id === 'context.adjust-color'
+      || a.id === 'micro.archive');
+    if (needsUndo) snapshotVoiceUndo(fallbackReply.replace(/^Fatto: /, '').replace(/\.$/, ''));
+
+    const patch: PersonalizationPatch = {};
+    const motions: Motion[] = [];
+    const microIds: string[] = [];
+    let studioPreset = false;
+    let navigationReply: string | null = null;
+    const colorKeys: Record<ColorPart, string> = {
+      body: 'bodyColor', mask: 'maskColor', border: 'borderColor',
+      eyes: 'eyeColor', skin: 'maskColor',
+    };
+    const accessoryKeys: AccessoryId[] = ['bow', 'cap', 'glasses', 'star', 'heart', 'headphones', 'scarf'];
+    const current = readChoicesObject();
+
+    for (const action of safeActions) {
+      switch (action.id) {
+        case 'navigation.open': {
+          voiceNavHistoryRef.current = [...voiceNavHistoryRef.current.slice(-9), {
+            panel, view, sheetUi, section: voiceContextRef.current.section,
+          }];
+          setDockVisible(true); markActivity();
+          if (action.target === 'personalizza') {
+            setPanel(null); setView('personalizzazione'); setSheetUi('personalizzazione');
+            if (action.section) {
+              voiceContextRef.current.section = action.section;
+              avatarRef.current?.sendAssistantCommand({
+                type: 'personalization-section', section: action.section,
+              });
+            }
+          } else if (action.target === 'animazioni') {
+            voiceContextRef.current.section = null;
+            setPanel(null); setView('animazioni'); setSheetUi('animazioni');
+          } else if (action.target === 'movimenti' || action.target === 'altro') {
+            voiceContextRef.current.section = null;
+            setSheetUi(null); setPanel(action.target);
+          } else {
+            voiceContextRef.current.section = null;
+            setSheetUi(null); setPanel(action.target);
+            setVisitedPanels((prev) => prev.includes(action.target as SecondaryPanel)
+              ? prev : [...prev, action.target as SecondaryPanel]);
+          }
+          break;
+        }
+        case 'navigation.close':
+          voiceNavHistoryRef.current = [...voiceNavHistoryRef.current.slice(-9), {
+            panel, view, sheetUi, section: voiceContextRef.current.section,
+          }];
+          if (!action.target || panel === action.target) setPanel(null);
+          if (!action.target || action.target === 'personalizza' || action.target === 'animazioni') {
+            setSheetUi(null); voiceContextRef.current.section = null;
+          }
+          setDockVisible(true); markActivity();
+          break;
+        case 'navigation.home':
+          voiceNavHistoryRef.current = [...voiceNavHistoryRef.current.slice(-9), {
+            panel, view, sheetUi, section: voiceContextRef.current.section,
+          }];
+          setPanel(null); setSheetUi(null); voiceContextRef.current.section = null;
+          setDockVisible(true); markActivity();
+          break;
+        case 'navigation.back': {
+          const previous = voiceNavHistoryRef.current.pop();
+          if (!previous) navigationReply = 'Non ho una vista precedente a cui tornare.';
+          else {
+            setPanel(previous.panel); setView(previous.view); setSheetUi(previous.sheetUi);
+            voiceContextRef.current.section = previous.section;
+            if (previous.sheetUi === 'personalizzazione' && previous.section) {
+              avatarRef.current?.sendAssistantCommand({
+                type: 'personalization-section', section: previous.section,
+              });
+            }
+          }
+          setDockVisible(true); markActivity();
+          break;
+        }
+        case 'help.context':
+          break;
+        case 'personalization.color':
+          patch[colorKeys[action.part]] = action.color;
+          if (action.part === 'eyes') patch.irisColor = action.color;
+          voiceContextRef.current.lastColorPart = action.part;
+          voiceContextRef.current.lastColorHex = action.color;
+          voiceContextRef.current.lastColorLabel = action.label;
+          break;
+        case 'personalization.accessory':
+          patch[action.accessory] = action.enabled;
+          if (action.color) {
+            patch[`${action.accessory}Color`] = action.color;
+            voiceContextRef.current.lastColorPart = action.accessory;
+            voiceContextRef.current.lastColorHex = action.color;
+            voiceContextRef.current.lastColorLabel = action.label;
+          }
+          break;
+        case 'personalization.accessories-off':
+          accessoryKeys.forEach((key) => { patch[key] = false; });
+          break;
+        case 'personalization.accessory-only':
+          accessoryKeys.forEach((key) => { patch[key] = key === action.accessory; });
+          if (action.color) {
+            patch[`${action.accessory}Color`] = action.color;
+            voiceContextRef.current.lastColorPart = action.accessory;
+            voiceContextRef.current.lastColorHex = action.color;
+            voiceContextRef.current.lastColorLabel = action.label;
+          }
+          break;
+        case 'personalization.mask':
+          patch.maskType = action.maskType;
+          patch.maskFace = action.maskType === 'viso';
+          break;
+        case 'personalization.eye-shape':
+          patch.roundEyes = action.roundEyes;
+          break;
+        case 'personalization.iris':
+          patch.irisColor = action.color; patch.eyeColor = action.color;
+          voiceContextRef.current.lastColorPart = 'iris';
+          voiceContextRef.current.lastColorHex = action.color;
+          voiceContextRef.current.lastColorLabel = action.label;
+          break;
+        case 'personalization.hair':
+          patch.hairColor = action.color;
+          voiceContextRef.current.lastColorPart = 'hair';
+          voiceContextRef.current.lastColorHex = action.color;
+          voiceContextRef.current.lastColorLabel = action.label;
+          break;
+        case 'personalization.mouth':
+          patch.mouthType = action.mouthType;
+          break;
+        case 'personalization.expression':
+          patch.expression = action.expression;
+          break;
+        case 'personalization.proportion': {
+          const ranges: Record<string, [number, number]> = {
+            headScale: [0.85, 1.15], bodyScale: [0.85, 1.15], armLength: [0.8, 1.25],
+            legLength: [0.8, 1.25], legWidth: [0.8, 1.2], footSize: [0.8, 1.25],
+          };
+          const base = typeof current[action.key] === 'number' ? Number(current[action.key]) : 1;
+          const value = action.value ?? base + (action.delta ?? 0);
+          patch[action.key] = Math.round(Math.max(ranges[action.key][0],
+            Math.min(ranges[action.key][1], value)) * 100) / 100;
+          break;
+        }
+        case 'personalization.background':
+          if (action.background === 'studio-moderno') studioPreset = true;
+          else {
+            patch.backgroundMode = 'galleria';
+            patch.backgroundGallery = action.background;
+            patch.backgroundFit = 'cover';
+            if (patch.sceneSize === undefined) patch.sceneSize = 'automatica';
+          }
+          break;
+        case 'personalization.preset':
+          patch.backgroundMode = 'preset'; patch.backgroundPreset = action.preset;
+          patch.sceneSize = 'automatica';
+          break;
+        case 'personalization.original-background':
+          patch.backgroundMode = 'preset'; patch.backgroundPreset = 'azzurro';
+          patch.sceneSize = 'automatica';
+          break;
+        case 'personalization.room':
+          patch.backgroundMode = 'stanza';
+          if (action.light) patch.roomLight = action.light;
+          if (action.variant) patch.roomVariant = action.variant;
+          patch.sceneSize = 'automatica';
+          break;
+        case 'personalization.scene-size':
+          patch.sceneSize = action.size;
+          break;
+        case 'personalization.comic':
+          patch.comicEnabled = action.enabled;
+          break;
+        case 'personalization.emotion':
+          patch.emotionSymbol = action.emotion;
+          break;
+        case 'personalization.look':
+          if (action.look === 'studio-moderno') studioPreset = true;
+          else Object.assign(patch, LOOKS[action.look].patch);
+          break;
+        case 'context.adjust-color': {
+          const part = voiceContextRef.current.lastColorPart;
+          const hex = voiceContextRef.current.lastColorHex;
+          if (!part || !hex) return { reply: 'Prima dimmi quale colore cambiare.', toneKind: 'error' };
+          const nextHex = adjustColor(hex, action.adjustment);
+          if (part === 'iris') { patch.irisColor = nextHex; patch.eyeColor = nextHex; }
+          else if (part === 'hair') patch.hairColor = nextHex;
+          else if (accessoryKeys.includes(part as AccessoryId)) {
+            patch[part] = true; patch[`${part}Color`] = nextHex;
+          } else {
+            patch[colorKeys[part as ColorPart]] = nextHex;
+            if (part === 'eyes') patch.irisColor = nextHex;
+          }
+          voiceContextRef.current.lastColorHex = nextHex;
+          break;
+        }
+        case 'local-ai.connect':
+          void connectLocalAiRef.current();
+          break;
+        case 'micro.play':
+          microIds.push(action.microId);
+          break;
+        case 'micro.archive':
+          voiceNavHistoryRef.current = [...voiceNavHistoryRef.current.slice(-9), {
+            panel, view, sheetUi, section: voiceContextRef.current.section,
+          }];
+          if (action.category !== undefined) setMicroCategoryFilter(action.category);
+          if (action.lot !== undefined) setMicroLotFilter(action.lot);
+          if (action.view !== undefined) setMicroArchiveView(action.view);
+          resetMicroArchivePage();
+          setSheetUi(null);
+          setPanel('movimenti');
+          setDockVisible(true);
+          markActivity();
+          break;
+        case 'motion.play': {
+          const map: Record<string, Motion> = {
+            idle: 'idle', wave: 'wave', walk: 'walking', dance: 'dance',
+            jump: 'jump', yes: 'yes', no: 'no', bow: 'bow', sit: 'sitting',
+            clap: 'bravo', hug: 'hug',
+          };
+          motions.push(map[action.motion]);
+          break;
+        }
+        default:
+          break;
+      }
+    }
+
+    const repeatable = safeActions.filter((a) => a.id === 'motion.play' || a.id === 'micro.play' || a.id === 'micro.archive'
+      || a.id === 'context.adjust-color'
+      || (a.id === 'personalization.proportion' && a.delta !== undefined));
+    if (repeatable.length) voiceContextRef.current.lastRepeatable = repeatable;
+
+    if (studioPreset) {
+      applyStudioPreset();
+      const delayedPatch = { ...patch };
+      const delayedMotions = [...motions];
+      window.setTimeout(() => {
+        if (Object.keys(delayedPatch).length) applyPersonalizationPatch(delayedPatch);
+        delayedMotions.forEach((motion) => avatarRef.current?.sendMotion(motion));
+        microIds.forEach((id, index) => window.setTimeout(
+          () => activateMicroById(id, true, true), index * 650));
+      }, 950);
+    } else {
+      if (Object.keys(patch).length) applyPersonalizationPatch(patch);
+      microIds.forEach((id, index) => {
+        if (index === 0) activateMicroById(id, true, true);
+        else window.setTimeout(() => activateMicroById(id, true, true), 650 * index);
+      });
+      motions.forEach((motion) => {
+        if (microIds.length) window.setTimeout(() => avatarRef.current?.sendMotion(motion), 900);
+        else avatarRef.current?.sendMotion(motion);
+      });
+    }
+    if (navigationReply) return { reply: navigationReply, toneKind: 'error' };
+    return {
+      reply: fallbackReply,
+      toneKind: safeActions.some((a) => a.id.startsWith('personalization.') || a.id === 'motion.play' || a.id === 'micro.play')
+        ? 'completed' : 'neutral',
+    };
   };
 
   const updateVoiceSettings = (next: VoiceSettings, announce = false) => {
@@ -397,33 +1626,51 @@ export default function App() {
     setVoiceSettings(saved);
     if (!saved.enabled) {
       speechRef.current?.stop();
-      setVoiceStatus('Voce spenta. Le risposte restano scritte in chat e nel fumetto.');
+      setVoiceStatus(continuousDesiredRef.current
+        ? 'Voce spenta. Ascolto continuo attivo, risposte scritte.'
+        : 'Voce spenta. Le risposte restano scritte in chat e nel fumetto.');
+      resumeContinuousListening();
       return;
     }
     if (!speechRef.current?.supported) {
       setVoiceStatus('Sintesi vocale non supportata da questo browser: le risposte restano scritte.');
       return;
     }
-    setVoiceStatus('Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
+    setVoiceStatus(continuousDesiredRef.current
+      ? 'Voce accesa. Ascolto continuo attivo.'
+      : 'Voce accesa. Tocca “Parla” per una frase, oppure scrivi.');
     if (announce) {
       setView('personalizzazione');
       setSheetUi(null);
       finalExpressionRef.current = 'felice';
+      const announceTone = toneFor('greeting', 'normal', saved);
+      const announceText = applyToneToText(
+        'Voce accesa! Ora posso leggerti le risposte.',
+        announceTone,
+        'greeting',
+        { enabled: saved.adaptiveTone, seed: 'voce-accesa' },
+      );
       avatarRef.current?.sendAssistantCommand({
-        type: 'comic-text', robot: 'Voce accesa! Ora posso leggerti le risposte.', user: '',
+        type: 'comic-text', robot: announceText, user: '',
       });
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
       avatarRef.current?.sendExpression('parla');
-      speechRef.current.speak('Voce accesa! Ora posso leggerti le risposte.', saved);
+      activateMicroById('ai.voice-ready', true);
+      speakReply(announceText, saved, announceTone);
     }
   };
 
   const toggleListening = () => {
+    if (continuousDesiredRef.current) {
+      stopContinuousListening('Ascolto continuo fermato.', true);
+      return;
+    }
     if (listeningRef.current) {
       recognitionOutcomeRef.current = 'cancelled';
       recognitionRef.current?.cancel();
       setVoiceStatus('Ascolto annullato.');
       avatarRef.current?.sendExpression('calmo');
+      activateMicroById('ai.microphone-off', true);
       return;
     }
     if (speakingRef.current) {
@@ -431,12 +1678,15 @@ export default function App() {
       return;
     }
     recognitionOutcomeRef.current = 'none';
+    recognitionModeRef.current = 'single';
     setDraft('');
     recognitionRef.current?.start();
   };
 
   const stopVoice = () => {
+    clearMicroInteraction();
     if (speakingRef.current) speechRef.current?.stop();
+    else if (continuousDesiredRef.current) stopContinuousListening('Ascolto continuo fermato.', true);
     else if (listeningRef.current) toggleListening();
   };
 
@@ -471,6 +1721,7 @@ export default function App() {
     if (next.length >= MAX_MEMORIES) return `La memoria è piena (${MAX_MEMORIES} ricordi): cancellane uno da Memoria.`;
     const record = memoryStoreRef.current!.makeRecord(proposal.kind, valid.text);
     await applyMemories([...next, record]);
+    activateMicroById('system.local-memory', true);
     return proposal.kind === 'nome'
       ? `Fatto: ti chiamerò ${valid.text}. È salvato solo su questo dispositivo.`
       : `Fatto, lo ricordo solo su questo dispositivo: ${valid.text}`;
@@ -522,6 +1773,7 @@ export default function App() {
     if (permission === 'default') permission = await Notification.requestPermission();
     setNotificationPermission(permission);
     if (permission !== 'granted') {
+      activateMicroById('system.access-denied', true);
       organizerSettingsRef.current = { notificationsEnabled: false };
       setOrganizerSettings(organizerSettingsRef.current);
       void organizerStoreRef.current?.saveSettings(organizerSettingsRef.current);
@@ -557,6 +1809,16 @@ export default function App() {
   const wellbeingCue = (cue: WellbeingAvatarCue, comic?: string) => {
     setView('personalizzazione');
     setSheetUi(null);
+    if (cue === 'breathing' || cue === 'eye-pause' || cue === 'movement-break') {
+      activateMicroById(
+        cue === 'breathing' ? 'routine.guided-breathing'
+          : cue === 'eye-pause' ? 'routine.eye-break'
+          : 'routine.movement-break',
+        true,
+      );
+    } else if (activeMicroRef.current?.startsWith('routine.')) {
+      clearMicroInteraction(false);
+    }
     if (cue === 'calm') {
       avatarRef.current?.sendExpression('calmo');
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'pensiero' });
@@ -758,13 +2020,17 @@ export default function App() {
     link.download = `robottino-backup-unico-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    activateMicroById('system.backup-ready', true);
     return 'Backup unico esportato. Esclude foto fotocamera, immagine personale, testi fumetto, cronologia, audio e permessi.';
   };
   const previewUnifiedBackup = async (file: File) => {
     if (file.size > 2 * 1024 * 1024) {
+      activateMicroById('system.retry', true);
       return { ok: false as const, error: 'File troppo grande: massimo 2 MB. Import annullato.' };
     }
-    return parseUnifiedBackup(await file.text(), await currentBackupSnapshot());
+    const preview = parseUnifiedBackup(await file.text(), await currentBackupSnapshot());
+    if (!preview.ok) activateMicroById('system.retry', true);
+    return preview;
   };
   const applyUnifiedBackup = async (preview: BackupPreview): Promise<string> => {
     const before = await currentBackupSnapshot();
@@ -798,6 +2064,7 @@ export default function App() {
       );
       setAvatarReloadKey((value) => value + 1);
       setDataRefreshKey((value) => value + 1);
+      activateMicroById('system.local-sync', true);
       return `Importazione completata: ${preview.counts.memoriesAdded} ricordi, `
         + `${preview.counts.organizerAdded} elementi Organizza, `
         + `${preview.counts.routineAdded} voci routine, `
@@ -828,6 +2095,7 @@ export default function App() {
         setAvatarReloadKey((value) => value + 1);
         setDataRefreshKey((value) => value + 1);
       } catch { /* status below stays honest */ }
+      activateMicroById('system.retry', true);
       return 'Importazione non riuscita durante la scrittura: ho provato a ripristinare lo stato precedente. Controlla Dati prima di riprovare.';
     }
   };
@@ -875,7 +2143,11 @@ export default function App() {
     }
     if (category === 'voce') {
       speechRef.current?.stop();
-      const reset = saveVoiceSettings({ enabled: false, rate: 1, pitch: 1, voiceURI: '' });
+      stopContinuousListening('Ascolto continuo fermato.', false);
+      const reset = saveVoiceSettings({
+        enabled: false, rate: 1, pitch: 1, voiceURI: '', continuousListening: false,
+        adaptiveTone: true,
+      });
       voiceSettingsRef.current = reset;
       setVoiceSettings(reset);
       setVoiceStatus('Voce spenta. Accendila se vuoi ascoltare le risposte.');
@@ -890,7 +2162,11 @@ export default function App() {
   const cameraCue = (cue: CameraAvatarCue, comic?: string) => {
     setView('personalizzazione');
     setSheetUi(null);
-    if (cue === 'look') {
+    if (cue === 'ready') {
+      activateMicroById('system.camera-ready', true);
+    } else if (cue === 'denied') {
+      activateMicroById('system.access-denied', true);
+    } else if (cue === 'look') {
       avatarRef.current?.sendExpression('ascolta');
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'curiosita' });
     } else if (cue === 'happy') {
@@ -909,15 +2185,114 @@ export default function App() {
     }
   };
 
+
+  const updateLocalAiSettings = (next: LocalAiSettings): string | null => {
+    const baseUrl = normalizeLocalAiBaseUrl(next.baseUrl);
+    if (!baseUrl) {
+      return 'Indirizzo non valido: usa solo http://127.0.0.1:8080 oppure http://localhost:8080.';
+    }
+    const saved = saveLocalAiSettings({ enabled: next.enabled, baseUrl });
+    const wasEnabled = localAiSettingsRef.current.enabled;
+    const addressChanged = localAiSettingsRef.current.baseUrl !== saved.baseUrl;
+    localAiSettingsRef.current = saved;
+    setLocalAiSettings(saved);
+    if (!saved.enabled) {
+      localAiAbortRef.current?.abort();
+      localAiCheckAbortRef.current?.abort();
+      setLocalAiConnection('unchecked');
+      setLocalAiLastSuccessAt(null);
+      setLocalAiStatus('IA locale spenta. I comandi e le risposte locali restano attivi.');
+    } else if (!wasEnabled || addressChanged) {
+      setLocalAiConnection('unchecked');
+      setLocalAiLastSuccessAt(null);
+      setLocalAiStatus('IA locale accesa, da verificare. Tocca “Connetti IA locale” per controllare llama-server.');
+    } else {
+      setLocalAiStatus(`Indirizzo IA locale salvato: ${saved.baseUrl}`);
+    }
+    return null;
+  };
+
+  const checkLocalAi = async (options: { background?: boolean } = {}) => {
+    if (localAiCheckingRef.current || localAiBusyRef.current) return;
+    if (options.background && !localAiSettingsRef.current.enabled) return;
+    // Un solo tocco: accende Usa IA locale e prova solo /health sul
+    // loopback salvato/default. Nessuna rete esterna, nessun dato inviato.
+    // Il polling di fondo non accende nulla e non mostra micro/stati nuovi,
+    // aggiorna solo il badge in modo onesto.
+    const enabledSettings = options.background
+      ? localAiSettingsRef.current
+      : saveLocalAiSettings({ ...localAiSettingsRef.current, enabled: true });
+    localAiSettingsRef.current = enabledSettings;
+    setLocalAiSettings(enabledSettings);
+    const controller = new AbortController();
+    localAiCheckAbortRef.current = controller;
+    localAiCheckingRef.current = true;
+    setLocalAiChecking(true);
+    if (!options.background) {
+      setLocalAiStatus('Connessione IA locale in corso… provo /health su questo telefono. Chrome potrebbe chiedere il permesso.');
+      activateMicroById('ai.waiting-data', true);
+    }
+    try {
+      const wasUnreachable = localAiConnectionRef.current === 'unreachable';
+      const result = await checkLocalAiConnection(enabledSettings, {
+        signal: controller.signal,
+        timeoutMs: options.background ? 3_000 : 6_000,
+      });
+      const now = Date.now();
+      setLocalAiConnection('connected');
+      setLocalAiLastSuccessAt(now);
+      setLocalAiNow(now);
+      setLocalAiStatus(`🟢 IA locale connessa: pronta su ${enabledSettings.baseUrl} (${result.healthStatus}).`);
+      if (!options.background) activateMicroById(wasUnreachable ? 'system.recovery-complete' : 'ai.connected', true);
+    } catch (error) {
+      const cancelled = error instanceof LocalAiError && error.code === 'cancelled';
+      if (cancelled) {
+        if (!options.background) {
+          setLocalAiStatus('Controllo connessione fermato. IA locale resta da verificare.');
+        }
+      } else {
+        setLocalAiConnection('unreachable');
+        setLocalAiLastSuccessAt(null);
+        setLocalAiNow(Date.now());
+        setLocalAiStatus(`🔴 IA locale spenta/non raggiungibile: ${error instanceof LocalAiError ? error.message : 'controlla Termux e riprova.'} Dal browser non posso avviare Termux: tocca il widget Home “Robottino IA” oppure apri Termux, scrivi robottino e poi riprova.`);
+        if (!options.background) {
+          activateMicroById(
+            error instanceof LocalAiError && [401, 403].includes(error.status ?? 0)
+              ? 'system.access-denied' : 'ai.offline',
+            true,
+          );
+        }
+      }
+    } finally {
+      if (localAiCheckAbortRef.current === controller) localAiCheckAbortRef.current = null;
+      localAiCheckingRef.current = false;
+      setLocalAiChecking(false);
+    }
+  };
+  connectLocalAiRef.current = checkLocalAi;
+
+  const stopLocalAiCheck = () => {
+    localAiCheckAbortRef.current?.abort();
+  };
+
+  const stopLocalAi = () => {
+    localAiAbortRef.current?.abort();
+    setLocalAiStatus('Fermo la risposta del modello locale…');
+  };
+
   const sendChat = (rawText: string, fromVoice = false) => {
     const text = rawText.trim();
     if (!text || thinking) return;
-    // A new typed/quick command interrupts speech and any manual listening.
-    // A final voice result only stops recognition gracefully.
+    // A new command interrupts speech. Continuous listening is paused
+    // (not switched off) while Robottino thinks/speaks, avoiding echo;
+    // one-phrase listening is cancelled by typed/quick commands.
     speechRef.current?.stop(false);
     speakingRef.current = false;
     setSpeaking(false);
-    if (fromVoice) recognitionRef.current?.stop();
+    if (continuousDesiredRef.current) {
+      continuousProcessingRef.current = true;
+      pauseContinuousRecognition();
+    } else if (fromVoice) recognitionRef.current?.stop();
     else if (listeningRef.current) {
       recognitionOutcomeRef.current = 'cancelled';
       recognitionRef.current?.cancel();
@@ -925,6 +2300,9 @@ export default function App() {
 
     const normalized = normalize(text);
     let suppressSpeech = false;
+    let voiceHandled = false;
+    let voicePromise: Promise<{ reply: string; toneKind: 'completed' | 'neutral' | 'confirmation' | 'error' }> | null = null;
+    let voiceToneOverride: { kind: ToneResponseKind; outcome?: ToneOutcome; transformText?: boolean } | null = null;
     let skipPersist = Boolean(sensitiveReason(text));
     // --- Fase 4.3 memory commands (text and voice share this path) ---
     let memoryResult: ReturnType<typeof interpret> | null = null;
@@ -947,11 +2325,50 @@ export default function App() {
       pendingConfirmRef.current = null;
       skipPersist = true;
       void pending.run();
-      memoryResult = memReply(`Fatto: ${pending.label}. Personalizzazione e sfondi sono intatti.`, 'calmo');
+      memoryResult = memReply(pending.doneReply ?? `Fatto: ${pending.label}. Personalizzazione e sfondi sono intatti.`, 'calmo');
     } else if (pendingConfirmRef.current && ['no', 'annulla', 'non cancellare'].includes(trimmedNorm)) {
       pendingConfirmRef.current = null;
       memoryResult = memReply('Va bene, non cancello niente.', 'calmo');
     } else {
+
+
+      // --- Fase 12A controllo vocale: registro azioni prima del fallback/IA,
+      // dopo conferme pendenti e senza toccare timer/memoria esistenti.
+      if (!memoryResult && !sensitiveReason(text)) {
+        const currentTopic: HelpTopic = voiceContextRef.current.section
+          ?? (sheetUi === 'personalizzazione' ? 'personalizza'
+            : panel ?? (sheetUi === 'animazioni' ? 'animazioni' : 'generale'));
+        const parsedVoice = parseVoiceControl(text, {
+          currentTopic,
+          lastColorPart: voiceContextRef.current.lastColorPart,
+          lastColorLabel: voiceContextRef.current.lastColorLabel,
+          hasUndo: Boolean(voiceUndoRef.current),
+          hasRepeatable: Boolean(voiceContextRef.current.lastRepeatable?.length),
+        });
+        if (parsedVoice.status !== 'none') {
+          voiceHandled = true;
+          lastTopicRef.current = 'controllo-vocale';
+          if (parsedVoice.status === 'actions') {
+            voicePromise = executeVoiceActions(parsedVoice.actions, parsedVoice.reply);
+            memoryResult = {
+              reply: parsedVoice.reply,
+              actions: [{ type: 'emotion', value: 'comprensione' } as AssistantAction],
+              expression: parsedVoice.toneKind === 'completed' ? 'felice' : 'calmo',
+              needsPersonalisation: false,
+            };
+          } else {
+            memoryResult = {
+              reply: parsedVoice.reply,
+              actions: [{ type: 'emotion', value: 'curiosita' } as AssistantAction],
+              expression: parsedVoice.status === 'clarify' ? 'ascolta' : 'calmo',
+              needsPersonalisation: false,
+            };
+            voiceToneOverride = parsedVoice.status === 'clarify'
+              ? { kind: 'error', outcome: 'failure' }
+              : { kind: 'information', outcome: 'normal' };
+          }
+        }
+      }
 
       // --- Fase 9 dati/privacy: apre solo il pannello; export/import/delete
       // richiedono tocchi e conferme nel pannello.
@@ -1057,6 +2474,7 @@ export default function App() {
           [{ type: 'emotion', value: 'pensiero' }]);
       } else if (wbCommand?.type === 'routine-query') {
         lastTopicRef.current = 'routine';
+        pendingCircumstanceMicroRef.current = 'ai.checklist-ready';
         memoryResult = wbReply(describeRoutine(wb, wbCommand.when), 'calmo');
       } else if (wbCommand?.type === 'routine-add') {
         lastTopicRef.current = 'routine';
@@ -1134,15 +2552,12 @@ export default function App() {
       } else if (!memoryResult && greetingOnly) {
         lastTopicRef.current = 'saluto';
         const name = memoriesRef.current.find((r) => r.kind === 'nome')?.text;
-        const progress = routineProgress(wb);
         const openToday = organizerItemsRef.current.filter((i) => !i.done
           && (i.kind === 'compito' || i.kind === 'spesa'
             || (i.dueAt && dateKey(new Date(i.dueAt)) === dateKey())));
-        const extra = progress.total > 0 && progress.done < progress.total
-          ? `Routine di oggi: ${progress.done}/${progress.total} fatte.`
-          : openToday.length
-            ? `In Organizza hai ${openToday.length} element${openToday.length === 1 ? 'o aperto' : 'i aperti'} per oggi.`
-            : wb.streakCount > 1 ? `Serie routine: ${wb.streakCount} giorni, bravo!` : undefined;
+        const extra = openToday.length
+          ? `In Organizza hai ${openToday.length} element${openToday.length === 1 ? 'o aperto' : 'i aperti'} per oggi.`
+          : undefined;
         memoryResult = wbReply(
           greetingFor(wb.settings, new Date().getHours(), name, messageId.current + 1, lastReplyRef.current, extra),
           'felice',
@@ -1194,6 +2609,7 @@ export default function App() {
               `Promemoria salvato: ${candidate.text}, ${formatDueAt(candidate.dueAt!)}. Resta solo su questo dispositivo.`,
             );
           } else if (candidate.kind === 'timer') {
+            window.setTimeout(() => activateMicroById('assist.timer-running', true), 700);
             memoryResult = orgReply(
               `Timer avviato: ${candidate.text}, ${formatDuration(candidate.durationSec!)}. Ti avviso in app${organizerSettingsRef.current.notificationsEnabled ? ' e con notifica se il sistema lo permette' : ''}.`,
               'sorpreso',
@@ -1206,14 +2622,11 @@ export default function App() {
           }
         }
       } else if (orgCommand?.type === 'query-day') {
-        {
-          const progress = routineProgress(wellbeingRef.current);
-          const routineNote = orgCommand.dayOffset === 0 && progress.total > 0
-            ? ` Routine di oggi: ${progress.done}/${progress.total} fatte (serie ${wellbeingRef.current.streakCount} giorni).`
-            : '';
-          lastTopicRef.current = 'organizza';
-          memoryResult = orgReply(describeDay(organizerItemsRef.current, orgCommand.dayOffset) + routineNote, 'calmo');
+        lastTopicRef.current = 'organizza';
+        if (orgCommand.dayOffset === 0) {
+          pendingCircumstanceMicroRef.current = 'routine.calendar-today';
         }
+        memoryResult = orgReply(describeDay(organizerItemsRef.current, orgCommand.dayOffset), 'calmo');
       } else if (orgCommand?.type === 'query-list') {
         memoryResult = orgReply(describeList(organizerItemsRef.current, orgCommand.listName), 'calmo');
       } else if (orgCommand?.type === 'query-notes') {
@@ -1248,6 +2661,17 @@ export default function App() {
             item.id === target.id
               ? { ...item, done: orgCommand.type === 'complete', updatedAt: Date.now() }
               : item));
+          if (orgCommand.type === 'complete') {
+            const sameList = organizerItemsRef.current.filter((item) =>
+              item.id !== target.id
+              && (target.listName
+                ? item.listName === target.listName
+                : item.kind === target.kind));
+            const listCompleted = Boolean(target.listName)
+              && sameList.length > 0 && sameList.every((item) => item.done);
+            pendingCircumstanceMicroRef.current =
+              listCompleted ? 'routine.list-done' : 'routine.activity-done';
+          }
           memoryResult = orgCommand.type === 'complete'
             ? orgReply(`Fatto: ${target.text}. Bravo!`, 'felice', [
               { type: 'motion', value: 'bravo' },
@@ -1388,6 +2812,10 @@ export default function App() {
     let result = memoryResult
       ?? knowledgeReply(text, { items: organizerItemsRef.current, memories: memoriesRef.current })
       ?? interpret(text, messageId.current + 1);
+    const localAiCandidate = !memoryResult
+      && !sensitiveReason(text)
+      && (FALLBACKS.includes(result.reply)
+        || result.reply.startsWith('Su questo non ho una spiegazione locale affidabile'));
     if (!memoryResult) {
       if (FALLBACKS.includes(result.reply)) {
         result = { ...result, reply: pickAvoid(FALLBACKS, messageId.current + 13, lastReplyRef.current) };
@@ -1395,7 +2823,7 @@ export default function App() {
       const wbSettings = wellbeingRef.current.settings;
       const jokeEvery = wbSettings.jokeLevel === 3 ? 3 : wbSettings.jokeLevel === 2 ? 6
         : wbSettings.jokeLevel === 1 ? 12 : 0;
-      if (jokeEvery && wbSettings.tone !== 'professionale'
+      if (!localAiCandidate && jokeEvery && wbSettings.tone !== 'professionale'
         && (messageId.current + 1) % jokeEvery === 0
         && !result.reply.includes('?')) {
         result = {
@@ -1408,13 +2836,22 @@ export default function App() {
       else if (/\b(voce|parla|microfono)\b/.test(normalized)) lastTopicRef.current = 'voce';
     }
     lastReplyRef.current = result.reply;
-    if (!memoryResult) {
+    if (!memoryResult && !localAiCandidate) {
       const name = memoriesRef.current.find((r) => r.kind === 'nome');
       if (name && [' ciao ', ' buongiorno ', ' buonasera ', ' salve '].some((g) => normalized.includes(g))) {
         result = { ...result, reply: `Ciao ${name.text}! ${result.reply.replace(/^Ciao[^!]*!\s*/, '')}` };
       }
     }
-    if (!memoryResult && [' zitto ', ' silenzio ', ' ferma voce ', ' fermati voce ', ' stop voce ']
+    if (!memoryResult && isStopListeningCommand(text)) {
+      suppressSpeech = true;
+      stopContinuousListening('Ascolto continuo fermato.', true);
+      result = {
+        reply: 'Ascolto continuo fermato.',
+        actions: [{ type: 'emotion', value: 'comprensione' }],
+        expression: 'calmo',
+        needsPersonalisation: true,
+      };
+    } else if (!memoryResult && [' zitto ', ' silenzio ', ' ferma voce ', ' fermati voce ', ' stop voce ']
       .some((phrase) => normalized.includes(phrase))) {
       suppressSpeech = true;
       result = {
@@ -1456,6 +2893,37 @@ export default function App() {
       result = { reply: 'Va bene, parlo un po’ più veloce.', actions: [], expression: 'felice', needsPersonalisation: false };
     }
 
+    // Circumstantial tone classification uses objective app state only:
+    // pending confirmation, response type and outcome. It never uses the
+    // user's mood, camera or microphone to choose the tone.
+    const replyNorm = normalize(result.reply);
+    let toneKind: ToneResponseKind = 'information';
+    let toneOutcome: ToneOutcome = 'normal';
+    if (pendingConfirmRef.current || pendingProposalRef.current
+      || /^\s*(confermi|vuoi che (ricordi|ti chiami))\b/i.test(result.reply)) {
+      toneKind = 'irreversible-confirmation';
+      toneOutcome = 'confirmation-required';
+    } else if (FALLBACKS.includes(result.reply)
+      || result.reply.startsWith('Su questo non ho una spiegazione locale affidabile')
+      || /\b(non ho trovato|non riesco|non e valido|non valido|errore|non supportata|non ha risposto|non lo so|non ho una risposta|non proprio|memoria e piena|organizzatore e pieno|routine piena)\b/.test(replyNorm)) {
+      toneKind = 'error';
+      toneOutcome = 'failure';
+    } else if (/\b(respirazione|respira con me|respiriamo|pausa occhi|stretching|benessere)\b/.test(normalized)
+      || result.reply.startsWith('Apri Benessere')) {
+      toneKind = 'wellbeing';
+    } else if (/\bBravo!\b/.test(result.reply)
+      || /^(Esatto|Giusto!|Completata:|Quiz finito:)/.test(result.reply)
+      || /^Fatto:.*Bravo!$/.test(result.reply)) {
+      toneKind = 'completed';
+      toneOutcome = 'completed';
+    } else if (/^(ciao|buongiorno|buonasera|buon pomeriggio|salve|ehi)( robottino)?$/.test(trimmedNorm)) {
+      toneKind = 'greeting';
+    } else if (/\b(come stai|come va|grazie|battuta|barzelletta|storia|sei bello|sei bravo|ti voglio bene|sei dolce)\b/.test(normalized)) {
+      toneKind = 'conversation';
+    }
+    const toneTransformText = !result.reply.includes('\n')
+      && !/\b(lista|note|nota|agenda|cosa ricordi|promemoria di oggi|cosa devo fare)\b/.test(normalized);
+
     const time = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
     const userMessage: ChatMessage = { id: ++messageId.current, role: 'user', text, time };
     setMessages((prev) => {
@@ -1463,11 +2931,16 @@ export default function App() {
       if (!skipPersist) persistMessages(next);
       return next;
     });
+    thinkingRef.current = true;
+    thinkingStartedRef.current = Date.now();
     setThinking(true);
+    if (!voiceHandled) activateMicroById('think.brief', true);
     const shouldSpeak = voiceSettingsRef.current.enabled && !suppressSpeech;
-    if (result.needsPersonalisation || shouldSpeak) {
+    if ((result.needsPersonalisation || shouldSpeak) && !voiceHandled) {
       // Backgrounds/comic/symbols live in Personalizzazione; switch there
       // while keeping sheet controls hidden and the chat panel discreet.
+      // Fase 12A navigation already chose the exact view/section: speaking
+      // hides windows temporarily via CSS, it must not close them for good.
       setView('personalizzazione');
       setSheetUi(null);
     }
@@ -1475,37 +2948,211 @@ export default function App() {
     if (result.needsPersonalisation || shouldSpeak) {
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'ascolto' });
     }
-    timers.current.push(window.setTimeout(() => {
+    const deliverReply = (
+      finalResult: typeof result,
+      toneOverride?: {
+        kind: ToneResponseKind;
+        outcome?: ToneOutcome;
+        transformText?: boolean;
+      },
+    ) => {
+      const finalToneKind = toneOverride?.kind ?? toneKind;
+      const finalTone = toneFor(finalToneKind, toneOverride?.outcome ?? toneOutcome);
+      const finalReply = applyToneToText(finalResult.reply, finalTone, finalToneKind, {
+        enabled: voiceSettingsRef.current.adaptiveTone,
+        seed: messageId.current + 1,
+        transformText: toneOverride?.transformText ?? toneTransformText,
+      });
       const replyTime = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
       setMessages((prev) => {
         const next = [...prev.slice(-99),
-          { id: ++messageId.current, role: 'robot' as const, text: result.reply, time: replyTime }];
+          { id: ++messageId.current, role: 'robot' as const, text: finalReply, time: replyTime }];
         if (!skipPersist) persistMessages(next);
         return next;
       });
+      thinkingRef.current = false;
       setThinking(false);
-      finalExpressionRef.current = result.expression;
-      result.actions.forEach(runAction);
-      if (!result.actions.some((action) => action.type === 'emotion')) {
+      localAiBusyRef.current = false;
+      setLocalAiBusy(false);
+      continuousProcessingRef.current = false;
+      finalExpressionRef.current = finalResult.expression;
+      if (voiceHandled && voiceToneOverride?.kind === 'error') {
+        activateMicroById('understand.no', true);
+      }
+      const pendingCircumstanceId = pendingCircumstanceMicroRef.current;
+      pendingCircumstanceMicroRef.current = null;
+      const circumstance = pendingCircumstanceId
+        ? MICRO_BY_ID.get(pendingCircumstanceId) ?? null
+        : microForCircumstances({
+          speaking: false,
+          notUnderstood: finalToneKind === 'error' && /non ho capito|quale|intendi|dimmi/i.test(finalResult.reply),
+          aiOffline: /modello locale non|connessione non riuscita|non ha risposto/i.test(finalResult.reply),
+          recoverableError: finalToneKind === 'error',
+          completed: finalToneKind === 'completed',
+          answerReady: !voiceHandled,
+        });
+      if (circumstance && !voiceHandled) {
+        const immediate = circumstance.id === 'understand.no'
+          || circumstance.id === 'ai.offline' || circumstance.id === 'system.error';
+        if (immediate || pendingCircumstanceId) {
+          window.setTimeout(() => activateMicroInteraction(circumstance,
+            { force: true, allowWhileSpeaking: true }), pendingCircumstanceId ? 80 : 0);
+        } else window.setTimeout(() => {
+          // La stima della durata voce non deve sostituire altoparlante/voce
+          // mentre Robottino sta ancora parlando davvero.
+          if (circumstance.id === 'answer.ready' && speakingRef.current) return;
+          activateMicroInteraction(circumstance, { allowWhileSpeaking: true });
+        }, shouldSpeak ? Math.min(6500, 900 + finalReply.length * 45) : 80);
+      }
+      finalResult.actions.forEach(runAction);
+      if (!finalResult.actions.some((action) => action.type === 'emotion')) {
         avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'comprensione' });
       }
       // Comic text synchronises with the reply. The bubble itself is shown
       // only if Betty enabled it, or explicitly asked to show it above.
-      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: result.reply, user: text });
+      avatarRef.current?.sendAssistantCommand({ type: 'comic-text', robot: finalReply, user: text });
       avatarRef.current?.sendExpression('parla');
       const spoken = shouldSpeak
-        ? speechRef.current?.speak(result.reply, voiceSettingsRef.current)
+        ? speakReply(finalReply, voiceSettingsRef.current, finalTone)
         : false;
       if (!spoken) {
         timers.current.push(window.setTimeout(
-          () => avatarRef.current?.sendExpression(result.expression), 1500));
+          () => avatarRef.current?.sendExpression(finalResult.expression), 1500));
+        resumeContinuousListening();
       }
-    }, 450));
+    };
+
+    const stillFallback = FALLBACKS.includes(result.reply)
+      || result.reply.startsWith('Su questo non ho una spiegazione locale affidabile');
+    if (localAiCandidate && stillFallback && localAiSettingsRef.current.enabled) {
+      const controller = new AbortController();
+      localAiAbortRef.current = controller;
+      localAiBusyRef.current = true;
+      setLocalAiBusy(true);
+      setLocalAiStatus('Chiedo al modello locale sul telefono…');
+      const normalizedRequest = normalize(text);
+      const requestMicroId = /\b(traduci|traduzione|translate)\b/.test(normalizedRequest)
+        ? 'ai.translation'
+        : /\b(riassumi|riassunto|sintesi)\b/.test(normalizedRequest)
+          ? 'ai.summary'
+          : /\b(grafico|grafici|chart)\b/.test(normalizedRequest)
+            ? 'ai.chart-analysis'
+            : 'ai.prompt-received';
+      activateMicroById(requestMicroId, true);
+      window.setTimeout(() => {
+        if (localAiBusyRef.current && activeMicroRef.current === requestMicroId) {
+          activateMicroById('ai.data-processing', true);
+        }
+      }, 900);
+      void askLocalAi(localAiSettingsRef.current, text, { signal: controller.signal })
+        .then((reply) => {
+          lastReplyRef.current = reply;
+          const now = Date.now();
+          setLocalAiConnection('connected');
+          setLocalAiLastSuccessAt(now);
+          setLocalAiNow(now);
+          setLocalAiStatus('🟢 IA locale connessa: risposta ricevuta dal modello locale.');
+          activateMicroById('ai.answer-progress', true);
+          deliverReply({
+            reply,
+            actions: [{ type: 'emotion', value: 'comprensione' }],
+            expression: 'felice',
+            needsPersonalisation: true,
+          }, { kind: 'information', outcome: 'normal', transformText: false });
+        })
+        .catch((error: unknown) => {
+          const cancelled = error instanceof LocalAiError && error.code === 'cancelled';
+          const detail = error instanceof LocalAiError
+            ? error.message
+            : 'Il modello locale non ha risposto.';
+          if (!cancelled) {
+            setLocalAiConnection('unreachable');
+            setLocalAiLastSuccessAt(null);
+            setLocalAiNow(Date.now());
+            setLocalAiStatus(`🔴 IA locale spenta/non raggiungibile: ${detail}`);
+          } else {
+            setLocalAiStatus(detail);
+          }
+          deliverReply(cancelled ? {
+            reply: 'Va bene, ho fermato la risposta del modello locale.',
+            actions: [{ type: 'emotion', value: 'comprensione' }],
+            expression: 'calmo',
+            needsPersonalisation: true,
+          } : {
+            ...result,
+            reply: `${result.reply} ${detail}`,
+          }, cancelled
+            ? { kind: 'conversation', outcome: 'normal' }
+            : { kind: 'error', outcome: 'failure' });
+        })
+        .finally(() => {
+          if (localAiAbortRef.current === controller) localAiAbortRef.current = null;
+          localAiBusyRef.current = false;
+          setLocalAiBusy(false);
+        });
+    } else if (voicePromise) {
+      void voicePromise.then((voiceResult) => {
+        const override = voiceResult.toneKind === 'completed'
+          ? { kind: 'completed' as ToneResponseKind, outcome: 'completed' as ToneOutcome }
+          : voiceResult.toneKind === 'confirmation'
+            ? { kind: 'irreversible-confirmation' as ToneResponseKind, outcome: 'confirmation-required' as ToneOutcome }
+            : voiceResult.toneKind === 'error'
+              ? { kind: 'error' as ToneResponseKind, outcome: 'failure' as ToneOutcome }
+              : { kind: 'information' as ToneResponseKind, outcome: 'normal' as ToneOutcome };
+        timers.current.push(window.setTimeout(
+          () => deliverReply({ ...result, reply: voiceResult.reply }, override), 250));
+      }).catch(() => {
+        timers.current.push(window.setTimeout(() => deliverReply({
+          ...result,
+          reply: 'Non sono riuscito a completare il comando. Non ho cambiato dati: riprova o usa i pulsanti.',
+        }, { kind: 'error', outcome: 'failure' }), 250));
+      });
+    } else {
+      timers.current.push(window.setTimeout(
+        () => deliverReply(result, voiceToneOverride ?? undefined), 450));
+    }
   };
   sendChatRef.current = sendChat;
 
+  const localAiIndicator = deriveLocalAiIndicator({
+    enabled: localAiSettings.enabled,
+    checking: localAiChecking,
+    busy: localAiBusy,
+    connection: localAiConnection,
+    lastSuccessAt: localAiLastSuccessAt,
+    now: localAiNow,
+  });
+  const microArchiveItems = filterMicroArchive({
+    query: microSearch,
+    category: microCategoryFilter,
+    lot: microLotFilter,
+    view: microArchiveView,
+    favorites: microFavorites,
+    recent: microRecent,
+  });
+  const microVisibleItems = microArchiveItems.slice(0, microVisibleCount);
+  const microLotCounts = microArchiveCounts();
+  const microCategoryCounts = new Map(MICRO_CATEGORIES.map((category) => [
+    category.id,
+    MICRO_INTERACTIONS.filter((item) => item.category === category.id).length,
+  ]));
+  const openLocalAiFromBadge = () => {
+    markActivity();
+    setPanel('chat');
+    setSheetUi(null);
+    if (!localAiCheckingRef.current && !localAiBusyRef.current) {
+      void checkLocalAi();
+    }
+  };
+
   return (
-    <main className={`app${panel ? ' panel-open' : ''}`}>
+    <main
+      className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}${dockVisible ? '' : ' dock-hidden'}${!pwaOnline || pwaUpdateReady ? ' pwa-alert' : ''}`}
+      onPointerDown={handleOutsidePointer}
+      onKeyDown={markActivity}
+      onFocusCapture={markActivity}
+      onInputCapture={markActivity}
+    >
       {/* Avatar layer: always large in the foreground. In portrait the
           discreet panel overlays only the empty lower area while the
           character rises at the same size; it does not shrink the stage. */}
@@ -1516,11 +3163,65 @@ export default function App() {
           view={view}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
-          panelOpen={panel === 'chat' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' ? 'chat' : panel !== null}
+          speaking={speaking}
+          onOutsideTap={closeFromOutside}
+          onActivity={markActivity}
+          onStudioPreset={applyStudioPreset}
+          onRestorePreset={restoreStudioPreset}
+          panelOpen={speaking ? false : panel === 'chat' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' ? 'chat' : panel !== null}
         />
       </section>
 
-      <PwaStatus />
+      <PwaStatus
+        mode="alerts"
+        onOnlineChange={setPwaOnline}
+        onUpdateReadyChange={setPwaUpdateReady}
+        onUpdateStateChange={(state) => {
+          if (state === 'installing') activateMicroById('system.update-progress', true);
+          else if (state === 'completed') activateMicroById('system.update-complete', true);
+          else if (state === 'ready') activateMicroById('system.update', true);
+        }}
+        onInstallStateChange={() => activateMicroById('system.app-install', true)}
+      />
+
+      <button
+        type="button"
+        className={`local-ai-indicator is-${localAiIndicator.state}`}
+        data-local-ai-state={localAiIndicator.state}
+        aria-label={localAiIndicator.ariaLabel}
+        aria-live="polite"
+        title="Tocca per aprire Chat e controllare l’IA locale"
+        onClick={openLocalAiFromBadge}
+      >
+        <span aria-hidden="true">{localAiIndicator.icon}</span>
+        <span>{localAiIndicator.label}</span>
+      </button>
+
+      {continuousDesired && !speaking && (
+        <div className="continuous-listening-indicator" role="status" aria-live="polite">
+          <span>{continuousNeedsTap
+            ? '● Ascolto continuo in pausa'
+            : listening ? '● Ascolto continuo' : '● Ascolto continuo in pausa'}</span>
+          {continuousNeedsTap ? (
+            <button type="button" onClick={startContinuousListening}>Riprendi ascolto</button>
+          ) : (
+            <button type="button" onClick={() => stopContinuousListening('Ascolto continuo fermato.', true)}>
+              Ferma ascolto
+            </button>
+          )}
+        </div>
+      )}
+
+      {speaking && (
+        <button
+          type="button"
+          className="speaking-stop"
+          aria-label="Ferma voce"
+          onClick={stopVoice}
+        >
+          Ferma voce
+        </button>
+      )}
 
       {dueAlert && (
         <section className="due-alert" role="alertdialog" aria-label={dueAlert.title}>
@@ -1564,33 +3265,161 @@ export default function App() {
       )}
 
       {panel === 'movimenti' && (
-        <section className="panel" aria-label="Movimenti ed espressioni">
-          <div className="panel-row">
+        <section className="panel micro-panel" aria-label="Movimenti, espressioni e micro-interazioni">
+          <div className="panel-row" aria-label="Movimenti base">
             {MOTION_BUTTONS.map(({ motion, label }) => (
-              <button
-                key={motion}
-                type="button"
-                onClick={() => avatarRef.current?.sendMotion(motion)}
-              >
+              <button key={motion} type="button"
+                onClick={() => { clearMicroInteraction(false); avatarRef.current?.sendMotion(motion); markActivity(); }}>
                 {label}
               </button>
             ))}
           </div>
-          <div className="panel-row">
+          <div className="panel-row" aria-label="Espressioni base">
             {EXPRESSION_BUTTONS.map(({ expression, label }) => (
-              <button
-                key={expression}
-                type="button"
-                onClick={() => avatarRef.current?.sendExpression(expression)}
-              >
+              <button key={expression} type="button"
+                onClick={() => { clearMicroInteraction(false); finalExpressionRef.current = expression; avatarRef.current?.sendExpression(expression); markActivity(); }}>
                 {label}
               </button>
             ))}
+          </div>
+          <div className="micro-heading">
+            <strong>Archivio micro-interazioni</strong>
+            <span>{microArchiveItems.length} filtrati · {MICRO_INTERACTIONS.length} stati · lotti A–E · IMPLEMENTATO</span>
+          </div>
+          <input className="micro-search" type="search" value={microSearch}
+            onChange={(event) => {
+              setMicroSearch(event.target.value);
+              resetMicroArchivePage();
+              markActivity();
+            }}
+            placeholder="Cerca nome, comando, categoria, lotto, atlante…" aria-label="Cerca micro-interazione" />
+          <div className="micro-filters" aria-label="Filtri archivio micro-interazioni">
+            <div className="micro-filter-row" role="group" aria-label="Vista archivio">
+              {([
+                ['all', `Tutti ${MICRO_INTERACTIONS.length}`],
+                ['favorites', `★ Preferiti ${microFavorites.length}`],
+                ['recent', `Recenti ${microRecent.length}`],
+              ] as Array<[MicroArchiveView, string]>).map(([view, label]) => (
+                <button key={view} type="button" data-micro-view={view}
+                  className={microArchiveView === view ? 'on' : ''}
+                  aria-pressed={microArchiveView === view}
+                  onClick={() => {
+                    setMicroArchiveView(view);
+                    resetMicroArchivePage();
+                    markActivity();
+                  }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="micro-filter-row" role="group" aria-label="Filtro lotto">
+              <button type="button" data-micro-lot="all"
+                className={microLotFilter === 'all' ? 'on' : ''}
+                aria-pressed={microLotFilter === 'all'}
+                onClick={() => {
+                  setMicroLotFilter('all');
+                  resetMicroArchivePage();
+                  markActivity();
+                }}>
+                Tutti i lotti
+              </button>
+              {MICRO_LOTS.map((lot) => (
+                <button key={lot.id} type="button" data-micro-lot={lot.id}
+                  className={microLotFilter === lot.id ? 'on' : ''}
+                  aria-pressed={microLotFilter === lot.id}
+                  title={lot.description}
+                  onClick={() => {
+                    setMicroLotFilter(lot.id);
+                    resetMicroArchivePage();
+                    markActivity();
+                  }}>
+                  {lot.label} · {microLotCounts[lot.id]}
+                </button>
+              ))}
+            </div>
+            <label className="micro-category-filter">
+              <span>Categoria</span>
+              <select value={microCategoryFilter} aria-label="Filtra categoria micro-interazioni"
+                onChange={(event) => {
+                  setMicroCategoryFilter(event.target.value as MicroCategory | 'all');
+                  resetMicroArchivePage();
+                  markActivity();
+                }}>
+                <option value="all">Tutte le categorie · {MICRO_INTERACTIONS.length}</option>
+                {MICRO_CATEGORIES.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.label} · {microCategoryCounts.get(category.id) ?? 0}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="micro-count" role="status">
+              Mostro {microVisibleItems.length} di {microArchiveItems.length} filtrati.
+              Preferiti e recenti restano solo su questo dispositivo.
+            </p>
+          </div>
+          <div className="micro-groups">
+            {microArchiveItems.length === 0 && (
+              <p className="micro-empty">
+                Nessuno stato con questi filtri. Prova “Tutti”, un altro lotto o cancella la ricerca.
+              </p>
+            )}
+            {MICRO_CATEGORIES.map((category) => {
+              const items = microVisibleItems.filter((item) => item.category === category.id);
+              if (!items.length) return null;
+              return (
+                <div key={category.id} className="micro-group">
+                  <h3>{category.label} · {microCategoryCounts.get(category.id) ?? 0}</h3>
+                  <div className="micro-grid">
+                    {items.map((item) => {
+                      const favorite = microFavorites.includes(item.id);
+                      return (
+                        <div key={item.id} className="micro-card">
+                          <button type="button" data-micro-id={item.id}
+                            className={activeMicroId === item.id ? 'on' : ''}
+                            aria-pressed={activeMicroId === item.id}
+                            title={`${item.description} Comando: “${item.commands[0]}”`}
+                            onClick={() => {
+                              activateMicroInteraction(item, { force: true, recordRecent: true });
+                              markActivity();
+                              window.setTimeout(() => setPanel(null), 320);
+                            }}>
+                            <span>{item.name}</span>
+                            <small>
+                              Lotto {item.lot} · {category.label} · “{item.commands[0]}” · {item.status}
+                            </small>
+                          </button>
+                          <button type="button" className={`micro-favorite${favorite ? ' on' : ''}`}
+                            data-micro-favorite={item.id}
+                            aria-pressed={favorite}
+                            aria-label={`${favorite ? 'Togli dai' : 'Aggiungi ai'} preferiti: ${item.name}`}
+                            title={favorite ? 'Togli dai preferiti locali' : 'Aggiungi ai preferiti locali'}
+                            onClick={() => toggleMicroFavorite(item.id)}>
+                            {favorite ? '★' : '☆'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+            {microVisibleItems.length < microArchiveItems.length && (
+              <button type="button" className="micro-more"
+                onClick={() => {
+                  setMicroVisibleCount((count) => count + MICRO_ARCHIVE_PAGE);
+                  markActivity();
+                }}>
+                Mostra altri {Math.min(MICRO_ARCHIVE_PAGE, microArchiveItems.length - microVisibleItems.length)} stati
+              </button>
+            )}
           </div>
         </section>
       )}
 
-      {panel === 'chat' && (
+      {(panel === 'chat' || visitedPanels.includes('chat')) && (
+        <div className="panel-shell" hidden={panel !== 'chat'}>
+          <Suspense fallback={<section className="panel" aria-label="Chat con Robottino"><p role="status">Carico…</p></section>}>
         <AssistantPanel
           messages={messages}
           thinking={thinking}
@@ -1607,6 +3436,9 @@ export default function App() {
           italianVoices={italianVoices(voices)}
           speaking={speaking}
           listening={listening}
+          continuousListening={continuousDesired}
+          continuousNeedsTap={continuousNeedsTap}
+          onToggleContinuousListening={toggleContinuousListening}
           voiceStatus={voiceStatus}
           onToggleListening={toggleListening}
           onStopVoice={stopVoice}
@@ -1653,20 +3485,37 @@ export default function App() {
             link.href = url;
             link.download = 'robottino-memoria.json';
             link.click();
+            activateMicroById('system.exporting', true);
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
           onImportMemory={async (file) => {
             const parsed = parseImport(await file.text(), memoriesRef.current);
-            if (!parsed.ok) return parsed.error;
+            if (!parsed.ok) {
+              activateMicroById('system.retry', true);
+              return parsed.error;
+            }
             if (parsed.added.length) {
               await applyMemories([...memoriesRef.current, ...parsed.added]);
             }
+            activateMicroById('system.importing', true);
             return `Import completato: ${parsed.added.length} ricordi aggiunti, ${parsed.skipped} saltati (duplicati o limite). Nulla è stato sovrascritto.`;
           }}
+          localAiSettings={localAiSettings}
+          localAiStatus={localAiStatus}
+          localAiChecking={localAiChecking}
+          localAiBusy={localAiBusy}
+          onLocalAiSettingsChange={updateLocalAiSettings}
+          onCheckLocalAi={() => { void checkLocalAi(); }}
+          onStopLocalAiCheck={stopLocalAiCheck}
+          onStopLocalAi={stopLocalAi}
         />
+          </Suspense>
+        </div>
       )}
 
-      {panel === 'organizza' && (
+      {(panel === 'organizza' || visitedPanels.includes('organizza')) && (
+        <div className="panel-shell" hidden={panel !== 'organizza'}>
+          <Suspense fallback={<section className="panel" aria-label="Organizza"><p role="status">Carico…</p></section>}>
         <OrganizerPanel
           items={organizerItems}
           backend={organizerBackend}
@@ -1683,6 +3532,13 @@ export default function App() {
               item.id === target.id
                 ? { ...item, done: nextDone, updatedAt: Date.now() } : item));
             if (nextDone) {
+              const sameList = organizerItemsRef.current.filter((item) =>
+                item.id !== target.id && target.listName
+                && item.listName === target.listName);
+              const listCompleted = Boolean(target.listName)
+                && sameList.length > 0 && sameList.every((item) => item.done);
+              activateMicroById(
+                listCompleted ? 'routine.list-done' : 'routine.activity-done', true);
               setView('personalizzazione');
               avatarRef.current?.sendMotion('bravo');
               avatarRef.current?.sendExpression('felice');
@@ -1717,22 +3573,31 @@ export default function App() {
             link.href = url;
             link.download = 'robottino-organizzatore.json';
             link.click();
+            activateMicroById('system.exporting', true);
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
           onImport={async (file) => {
             const parsed = parseOrganizerImport(await file.text(), organizerItemsRef.current);
-            if (!parsed.ok) return parsed.error;
+            if (!parsed.ok) {
+              activateMicroById('system.retry', true);
+              return parsed.error;
+            }
             if (parsed.added.length) {
               await applyOrganizerItems([...organizerItemsRef.current, ...parsed.added]);
             }
+            activateMicroById('system.importing', true);
             return `Import completato: ${parsed.added.length} elementi aggiunti, ${parsed.skipped} saltati (duplicati o limite). Nulla è stato sovrascritto.`;
           }}
           onRequestNotifications={requestNotifications}
           onDisableNotifications={disableNotifications}
         />
+          </Suspense>
+        </div>
       )}
 
-      {panel === 'benessere' && (
+      {(panel === 'benessere' || visitedPanels.includes('benessere')) && (
+        <div className="panel-shell" hidden={panel !== 'benessere'}>
+          <Suspense fallback={<section className="panel" aria-label="Benessere"><p role="status">Carico…</p></section>}>
         <WellbeingPanel
           state={wellbeing}
           game={game}
@@ -1755,7 +3620,7 @@ export default function App() {
           onSpeak={(text) => {
             if (voiceSettingsRef.current.enabled) {
               finalExpressionRef.current = 'calmo';
-              speechRef.current?.speak(text, voiceSettingsRef.current);
+              speakReply(text, voiceSettingsRef.current, toneFor('wellbeing'));
             }
           }}
           onStopSpeech={() => speechRef.current?.stop()}
@@ -1768,12 +3633,17 @@ export default function App() {
             link.href = url;
             link.download = 'robottino-benessere.json';
             link.click();
+            activateMicroById('system.exporting', true);
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
           onImport={async (file) => {
             const parsed = parseWellbeingImport(await file.text(), wellbeingRef.current.backend);
-            if (!parsed.ok) return parsed.error;
+            if (!parsed.ok) {
+              activateMicroById('system.retry', true);
+              return parsed.error;
+            }
             applyWellbeing(parsed.state);
+            activateMicroById('system.importing', true);
             return 'Import benessere completato: personalità, routine, diario e punteggi sostituiti dal file. Memoria e Organizza intatti.';
           }}
           onClearMood={() => applyWellbeing({ ...wellbeingRef.current, mood: [] })}
@@ -1787,8 +3657,13 @@ export default function App() {
                 && (item.text === WATER_REMINDER_TEXT || item.text === MOVEMENT_REMINDER_TEXT))));
           }}
         />
+          </Suspense>
+        </div>
       )}
 
+      {(panel === 'fotocamera' || visitedPanels.includes('fotocamera')) && (
+        <div className="panel-shell" hidden={panel !== 'fotocamera'}>
+          <Suspense fallback={<section className="panel" aria-label="Fotocamera"><p role="status">Carico…</p></section>}>
       <CameraPanel
         active={panel === 'fotocamera'}
         deleteNonce={cameraDeleteNonce}
@@ -1797,8 +3672,12 @@ export default function App() {
         onPhotoPresence={(present) => { cameraPhotoPresentRef.current = present; setCameraPhotoPresent(present); }}
         onAvatarCue={cameraCue}
       />
+          </Suspense>
+        </div>
+      )}
 
-      {panel === 'dati' && (
+      {(panel === 'dati' || visitedPanels.includes('dati')) && (
+        <div className="panel-shell" hidden={panel !== 'dati'}>
         <Suspense fallback={<section className="panel data-panel" aria-label="Dati e privacy"><p role="status">Carico Dati e privacy…</p></section>}>
           <DataPanel
             refreshKey={dataRefreshKey}
@@ -1824,73 +3703,35 @@ export default function App() {
             onDelete={deleteDataCategory}
           />
         </Suspense>
+        </div>
       )}
 
-      <footer className="bottom-bar">
-        <button
-          type="button"
-          className={sheetUi === 'animazioni' ? 'on' : ''}
-          aria-pressed={sheetUi === 'animazioni'}
-          onClick={() => toggleSheet('animazioni')}
-        >
-          Animazioni
+      {panel === 'altro' && (
+        <section className="panel altro-panel" aria-label="Altre funzioni">
+          <div className="altro-grid">
+            <button type="button" className={sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={sheetUi === 'animazioni'} onClick={() => toggleSheet('animazioni')}>Animazioni</button>
+            <button type="button" onClick={() => togglePanel('organizza')}>Organizza</button>
+            <button type="button" onClick={() => togglePanel('benessere')}>Benessere</button>
+            <button type="button" onClick={() => togglePanel('fotocamera')}>Fotocamera</button>
+            <button type="button" onClick={() => togglePanel('dati')}>Dati</button>
+            <button type="button" onClick={applyStudioPreset}>Studio moderno</button>
+            <button type="button" disabled={!studioSnapshot} onClick={restoreStudioPreset}>Ripristina precedente</button>
+          </div>
+          <PwaStatus mode="full" />
+        </section>
+      )}
+
+      {!dockVisible && !speaking && (
+        <button type="button" className="dock-handle" aria-label="Mostra comandi" onClick={() => { markActivity(); setDockVisible(true); }}>
+          <span aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          className={sheetUi === 'personalizzazione' ? 'on' : ''}
-          aria-pressed={sheetUi === 'personalizzazione'}
-          onClick={() => toggleSheet('personalizzazione')}
-        >
-          Personalizza
-        </button>
-        <button
-          type="button"
-          className={panel === 'movimenti' ? 'on' : ''}
-          aria-pressed={panel === 'movimenti'}
-          onClick={() => togglePanel('movimenti')}
-        >
-          Movimenti
-        </button>
-        <button
-          type="button"
-          className={panel === 'chat' ? 'on' : ''}
-          aria-pressed={panel === 'chat'}
-          onClick={() => togglePanel('chat')}
-        >
-          Chat
-        </button>
-        <button
-          type="button"
-          className={panel === 'organizza' ? 'on' : ''}
-          aria-pressed={panel === 'organizza'}
-          onClick={() => togglePanel('organizza')}
-        >
-          Organizza
-        </button>
-        <button
-          type="button"
-          className={panel === 'benessere' ? 'on' : ''}
-          aria-pressed={panel === 'benessere'}
-          onClick={() => togglePanel('benessere')}
-        >
-          Benessere
-        </button>
-        <button
-          type="button"
-          className={panel === 'fotocamera' ? 'on' : ''}
-          aria-pressed={panel === 'fotocamera'}
-          onClick={() => togglePanel('fotocamera')}
-        >
-          Fotocamera
-        </button>
-        <button
-          type="button"
-          className={panel === 'dati' ? 'on' : ''}
-          aria-pressed={panel === 'dati'}
-          onClick={() => togglePanel('dati')}
-        >
-          Dati
-        </button>
+      )}
+
+      <footer className="bottom-bar" aria-label="Comandi principali">
+        <button type="button" className={panel === 'chat' ? 'on' : ''} aria-pressed={panel === 'chat'} onClick={() => togglePanel('chat')}>Chat</button>
+        <button type="button" className={panel === 'movimenti' ? 'on' : ''} aria-pressed={panel === 'movimenti'} onClick={() => togglePanel('movimenti')}>Movimenti</button>
+        <button type="button" className={sheetUi === 'personalizzazione' ? 'on' : ''} aria-pressed={sheetUi === 'personalizzazione'} onClick={() => toggleSheet('personalizzazione')}>Personalizza</button>
+        <button type="button" className={panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={panel === 'altro'} onClick={() => togglePanel('altro')}>Altro</button>
       </footer>
     </main>
   );

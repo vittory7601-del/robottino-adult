@@ -433,6 +433,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     <p class="note">Automatica adatta scala e piedi a ogni ambiente. Grande, Media e Piccola mantengono la posizione sul pavimento.</p>
     <label class="field">Galleria ambienti</label>
     <div class="galleryGrid" id="backgroundGalleryChoices">
+      <button type="button" class="galleryChoice" data-background-gallery="studio-moderno" aria-pressed="false"><img data-gallery-file="studio-moderno.webp" alt="Anteprima sfondo Studio moderno" loading="lazy" decoding="async"><span>Studio moderno</span></button>
       <button type="button" class="galleryChoice" data-background-gallery="salotto-moderno" aria-pressed="false"><img data-gallery-file="salotto-moderno.webp" alt="Anteprima sfondo Salotto moderno" loading="lazy" decoding="async"><span>Salotto moderno</span></button>
       <button type="button" class="galleryChoice" data-background-gallery="studio-domestico" aria-pressed="false"><img data-gallery-file="studio-domestico.webp" alt="Anteprima sfondo Studio domestico" loading="lazy" decoding="async"><span>Studio domestico</span></button>
       <button type="button" class="galleryChoice" data-background-gallery="camera-letto" aria-pressed="false"><img data-gallery-file="camera-letto.webp" alt="Anteprima sfondo Camera da letto" loading="lazy" decoding="async"><span>Camera da letto</span></button>
@@ -447,7 +448,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       <button type="button" class="galleryChoice" data-background-gallery="biblioteca-elegante" aria-pressed="false"><img data-gallery-file="biblioteca-elegante.webp" alt="Anteprima sfondo Biblioteca elegante" loading="lazy" decoding="async"><span>Biblioteca elegante</span></button>
     </div>
     <div class="actions"><button type="button" id="originalBackgroundBtn">Sfondo originale</button></div>
-    <p class="note">Dodici ambienti illustrati: tocca un’anteprima per applicarlo subito dietro Robottino. La scelta viene ricordata su questo dispositivo e nelle configurazioni.</p>
+    <p class="note">Tredici ambienti illustrati: tocca un’anteprima per applicarlo subito dietro Robottino. La scelta viene ricordata su questo dispositivo e nelle configurazioni.</p>
     <label class="field">Sfondi predefiniti</label>
     <div class="backgroundGrid" id="backgroundChoices">
       <button type="button" class="backgroundChoice" data-background="azzurro"><span class="backgroundPreview bg-azzurro"></span><span>Azzurro morbido</span></button>
@@ -1189,7 +1190,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     // ===== Sfondo: predefiniti procedurali + immagine personale locale =====
     var backgroundPresets = ['azzurro', 'rosa', 'notte', 'verde', 'tramonto'];
     var backgroundGalleryItems = [
-      ['salotto-moderno', 'Salotto moderno'], ['studio-domestico', 'Studio domestico'],
+      ['studio-moderno', 'Studio moderno'], ['salotto-moderno', 'Salotto moderno'], ['studio-domestico', 'Studio domestico'],
       ['camera-letto', 'Camera da letto'], ['giardino-parco', 'Giardino e parco'],
       ['spiaggia-tropicale', 'Spiaggia tropicale'], ['montagna-natura', 'Montagna e natura'],
       ['paesaggio-invernale', 'Paesaggio invernale'], ['ambiente-spaziale', 'Ambiente spaziale'],
@@ -1271,7 +1272,7 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     // sposta insieme piedi e ombra di contatto sul pavimento/terreno.
     function scenePlacement(){
       var gallery = {
-        'salotto-moderno': [0.82, -0.10], 'studio-domestico': [0.80, -0.08],
+        'studio-moderno': [0.76, 0.34], 'salotto-moderno': [0.82, -0.10], 'studio-domestico': [0.80, -0.08],
         'camera-letto': [0.82, -0.10], 'giardino-parco': [0.86, -0.12],
         'spiaggia-tropicale': [0.88, -0.14], 'montagna-natura': [0.86, -0.12],
         'paesaggio-invernale': [0.84, -0.12], 'ambiente-spaziale': [0.80, -0.06],

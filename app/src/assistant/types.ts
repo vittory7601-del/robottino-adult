@@ -1,7 +1,7 @@
 import type { Expression, Motion } from '../avatar/AvatarFrame';
 
 export type BackgroundId =
-  | 'salotto-moderno' | 'studio-domestico' | 'camera-letto' | 'giardino-parco'
+  | 'studio-moderno' | 'salotto-moderno' | 'studio-domestico' | 'camera-letto' | 'giardino-parco'
   | 'spiaggia-tropicale' | 'montagna-natura' | 'paesaggio-invernale'
   | 'ambiente-spaziale' | 'aula-scolastica' | 'castello-fantasy'
   | 'caffetteria' | 'biblioteca-elegante';
