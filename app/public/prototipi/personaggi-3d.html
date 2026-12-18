@@ -1396,19 +1396,24 @@ input[type=range]{width:100%;height:32px}
       rig.eyeGlow.needsUpdate = true;
       var isOriginal = definition && definition.id === 'robottino';
       rig.setMaskType(isOriginal ? originalMaskType : 'classica');
-      // Forma maschera distinta per proporzioni della piastra esistente
-      // (Gattino larga/bassa, Orsetto quasi tonda, Coniglietto stretta/alta;
-      // Robottino 1x1). Solo scala x/y della FacePlate incastonata: occhi,
-      // dettagli e maschere Classica/Con viso/Dolce restano quelli del rig,
-      // ripristinati a 1x1 tornando a Robottino.
+      // Betty 18 dic 20:45: animaletti senza bordo/montatura maschera.
+      // MaskSetting (labbro/cornice) nascosto solo per Gattino/Orsetto/
+      // Coniglietto e ripristinato per Robottino; palette border = mask
+      // come ulteriore garanzia anti-anello. FacePlate colorata abbinata
+      // al personaggio e appena allargata a riempire l'apertura testa,
+      // così non resta una cornice chiara intorno al volto. Proporzioni
+      // ancora distinte: Gattino larga, Orsetto quasi tonda, Coniglietto
+      // stretta/alta; Robottino 1x1 e montatura originale ripristinati.
       var facePlate = rig.head.getObjectByName('FacePlate');
       if (facePlate) {
         var shape = definition.maskShape || { x: 1, y: 1 };
         facePlate.scale.set(shape.x, shape.y, 1);
       }
+      var maskSetting = rig.head.getObjectByName('MaskSetting');
+      if (maskSetting) maskSetting.visible = isOriginal;
       originalAccessories.forEach(function (entry) {
         // Cuoricino petto: conserva la scelta originale anche nei personaggi;
-        // outfit spostati sui fianchi lo lasciano libero insieme al simbolo.
+        // nessun outfit sul torso, quindi pancia pulita e simbolo/cuore liberi.
         entry[0].visible = (isOriginal || entry[0] === heartGroup) ? entry[1] : false;
       });
     }
@@ -1419,7 +1424,7 @@ input[type=range]{width:100%;height:32px}
  * Questo file non importa Three.js e non tocca le schede esistenti: riceve
  * THREE + rig già costruito dalla scheda e aggancia gruppi Three.js reali ai
  * gruppi del rig (testa, torso, gomiti). Niente overlay 2D: orecchie,
- * maschera, coda, vestiti e accessori sono figli dei gruppi animati, quindi
+ * maschera, coda e cuscinetto mano sono figli dei gruppi animati, quindi
  * seguono saluta/balla/salta/sì/no/abbraccio.
  *
  * Slot unici: mask, ears, tail, outfit, accessory. Ogni cambio rimuove e
@@ -1437,11 +1442,11 @@ input[type=range]{width:100%;height:32px}
     accessory: 'rightElbow'
   };
 
-  // Zona petto da lasciare libera in coordinate locali torso: simbolo >-
-  // (x -0,165..0,185, y -0,49..-0,23) e cuoricino esistente
-  // (centro x 0,27 y -0,28, circa x 0,11..0,43, y -0,39..-0,14).
-  // Gli outfit possono stare al collo, ai fianchi o sotto y -0,62, ma i
-  // pannelli frontali non devono entrare in questo rettangolo.
+  // Zona petto/pancia da lasciare completamente pulita in coordinate
+  // locali torso: simbolo >- (x -0,165..0,185, y -0,49..-0,23) e
+  // cuoricino esistente (centro x 0,27 y -0,28). Richiesta Betty
+  // 18 dic 20:45: nessun outfit/accessorio sul torso degli animaletti,
+  // quindi slot outfit = 'none' per Gattino/Orsetto/Coniglietto.
   var CHEST_SAFE_ZONE = { minX: -0.20, maxX: 0.46, minY: -0.54, maxY: -0.10 };
 
   var CHARACTER_DEFINITIONS = [
@@ -1457,41 +1462,41 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'gattino',
       label: 'Gattino',
-      description: 'Orecchie triangolari, strisce albicocca, baffi luminosi, coda curva, collare ottanio e gilet corallo.',
-      palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
+      description: 'Maschera albicocca/corallo senza bordo, orecchie triangolari, strisce, baffi luminosi e coda curva; pancia pulita.',
+      palette: { body: '#f4f7ff', mask: '#b85c38', border: '#b85c38', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 36 },
-      maskShape: { x: 0.96, y: 0.86 },
+      maskShape: { x: 1.08, y: 1.02 },
       colors: {
         fur: '#e9a45b', furDark: '#c46a2d', inner: '#fff0d6', cream: '#fff0d6',
-        accent: '#17879a', accentDark: '#f08a68', gold: '#e8b84b', line: '#65e8ff'
+        accent: '#17879a', accentDark: '#f08a68', gold: '#e8b84b', line: '#a5f3fc', stripe: '#5f2c17'
       },
-      slots: { mask: 'cat-mask', ears: 'cat-ears', tail: 'cat-tail', outfit: 'cat-collar', accessory: 'cat-paw-pad' }
+      slots: { mask: 'cat-mask', ears: 'cat-ears', tail: 'cat-tail', outfit: 'none', accessory: 'cat-paw-pad' }
     },
     {
       id: 'orsetto',
       label: 'Orsetto',
-      description: 'Orecchie tonde, muso crema, sopracciglia miele, coda corta, sciarpa salvia e salopette.',
-      palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
+      description: 'Maschera miele/marrone senza bordo, orecchie tonde, muso crema, sopracciglia miele e coda corta; pancia pulita.',
+      palette: { body: '#f4f7ff', mask: '#6f421f', border: '#6f421f', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 35 },
-      maskShape: { x: 0.99, y: 0.97 },
+      maskShape: { x: 1.05, y: 1.08 },
       colors: {
         fur: '#c98a45', furDark: '#8a5a33', inner: '#fff0d6', cream: '#fff0d6',
-        accent: '#9dba96', accentDark: '#c98a45', gold: '#e8b84b', line: '#8a5a33'
+        accent: '#9dba96', accentDark: '#c98a45', gold: '#e8b84b', line: '#3f2412', cheek: '#e9a45b'
       },
-      slots: { mask: 'bear-mask', ears: 'bear-ears', tail: 'bear-tail', outfit: 'bear-scarf-sweater', accessory: 'bear-paw-pad' }
+      slots: { mask: 'bear-mask', ears: 'bear-ears', tail: 'bear-tail', outfit: 'none', accessory: 'bear-paw-pad' }
     },
     {
       id: 'coniglietto',
       label: 'Coniglietto',
-      description: 'Orecchie lunghe con punta piegata, ciuffo lavanda, ponpon, fiocco menta e gilet.',
-      palette: { body: '#f4f7ff', mask: '#07182e', border: '#334155', eyes: '#65e8ff' },
+      description: 'Maschera lavanda/rosa senza bordo, orecchie lunghe con punta piegata, ciuffo lavanda e ponpon; pancia pulita.',
+      palette: { body: '#f4f7ff', mask: '#6d5aa8', border: '#6d5aa8', eyes: '#7df9ff' },
       framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 38, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 39 },
-      maskShape: { x: 0.90, y: 1 },
+      maskShape: { x: 1.04, y: 1.12 },
       colors: {
         fur: '#b9a7e6', furDark: '#9d8bd0', inner: '#f4a9c0', cream: '#ffffff',
-        accent: '#b9a7e6', accentDark: '#a8ddd0', gold: '#e8b84b', line: '#f4a9c0'
+        accent: '#b9a7e6', accentDark: '#a8ddd0', gold: '#e8b84b', line: '#ffd6e7'
       },
-      slots: { mask: 'rabbit-mask', ears: 'rabbit-ears', tail: 'rabbit-tail', outfit: 'rabbit-vest-bow', accessory: 'rabbit-paw-pad' }
+      slots: { mask: 'rabbit-mask', ears: 'rabbit-ears', tail: 'rabbit-tail', outfit: 'none', accessory: 'rabbit-paw-pad' }
     }
   ];
 
@@ -1517,6 +1522,14 @@ input[type=range]{width:100%;height:32px}
             errors.push('invalid-palette:' + definition.id + ':' + key);
           }
         });
+        // Betty 18 dic 20:45: niente bordo maschera in contrasto e
+        // niente oggetti su pancia/petto degli animaletti.
+        if (definition.palette && definition.palette.border !== definition.palette.mask) {
+          errors.push('mask-border-contrast:' + definition.id);
+        }
+        if (!definition.slots || definition.slots.outfit !== 'none') {
+          errors.push('torso-outfit-not-empty:' + definition.id);
+        }
       }
     });
     if (!ids.robottino) errors.push('missing-original');
@@ -1619,7 +1632,7 @@ input[type=range]{width:100%;height:32px}
       var pink = material(c.inner);
       // Strisce sopra la maschera, senza coprire gli occhi (y occhi circa -0.26).
       [-0.24, 0, 0.24].forEach(function (x, index) {
-        capsule(group, material(c.furDark), 'CatStripe' + index,
+        capsule(group, material(c.stripe || c.furDark), 'CatStripe' + index,
           [x, 0.27 - Math.abs(x) * 0.12, 0.43], 0.026, 0.10,
           [0.15, 0, x * 0.8], [1, 1, 0.55]);
       });
@@ -1649,7 +1662,7 @@ input[type=range]{width:100%;height:32px}
       capsule(group, material(c.line), 'BearMuzzleLine', [0, -0.53, 0.50],
         0.009, 0.07, [0, 0, 0], [1, 1, 0.6]);
       [-1, 1].forEach(function (side) {
-        ellipsoid(group, material(c.inner, { transparent: true, opacity: 0.72 }),
+        ellipsoid(group, material(c.cheek || c.inner, { transparent: true, opacity: 0.78 }),
           side < 0 ? 'BearLeftCheek' : 'BearRightCheek',
           [side * 0.47, -0.45, 0.42], [0.10, 0.055, 0.025]);
       });
@@ -1755,60 +1768,6 @@ input[type=range]{width:100%;height:32px}
       return group;
     }
 
-    function buildCatOutfit(definition) {
-      var group = slotGroup(definition, 'outfit');
-      var c = definition.colors;
-      torus(group, material(c.accent), 'CatCollar', [0, 0.13, 0.02], 0.34, 0.055,
-        [Math.PI / 2, 0, 0], [1, 0.82, 1]);
-      // Campanella piccola e spostata a sinistra: simbolo e cuore liberi.
-      ellipsoid(group, material(c.gold, { metalness: 0.45, roughness: 0.35 }), 'CatBell',
-        [-0.29, -0.015, 0.36], [0.068, 0.068, 0.058]);
-      capsule(group, material(c.accentDark), 'CatBellSlot', [-0.29, -0.032, 0.425],
-        0.008, 0.042, [0, 0, Math.PI / 2]);
-      // Bordi tutina sui fianchi, stretti e più indietro: fuori dalla
-      // CHEST_SAFE_ZONE frontale (simbolo >- e cuoricino).
-      [-1, 1].forEach(function (side) {
-        ellipsoid(group, material(c.accentDark), side < 0 ? 'CatSuitLeft' : 'CatSuitRight',
-          [side * 0.45, -0.54, 0.15], [0.085, 0.29, 0.09], [0, side * 0.38, side * -0.08]);
-      });
-      return group;
-    }
-
-    function buildBearOutfit(definition) {
-      var group = slotGroup(definition, 'outfit');
-      var c = definition.colors;
-      torus(group, material(c.accent), 'BearScarf', [0, 0.14, 0.02], 0.35, 0.085,
-        [Math.PI / 2, 0, 0], [1, 0.82, 1]);
-      // Lembo sciarpa sul fianco destro, stretto: non copre cuore/simbolo.
-      ellipsoid(group, material(c.accent), 'BearScarfTail', [0.45, -0.18, 0.20],
-        [0.075, 0.20, 0.05], [0.12, 0.35, -0.12]);
-      torus(group, material(c.accentDark), 'BearSweaterBand', [0, -0.70, 0.01], 0.43, 0.075,
-        [Math.PI / 2, 0, 0], [1, 0.78, 1]);
-      torus(group, material(c.cream), 'BearSweaterStripe', [0, -0.79, 0.01], 0.44, 0.028,
-        [Math.PI / 2, 0, 0], [1, 0.78, 1]);
-      return group;
-    }
-
-    function buildRabbitOutfit(definition) {
-      var group = slotGroup(definition, 'outfit');
-      var c = definition.colors;
-      [-1, 1].forEach(function (side) {
-        ellipsoid(group, material(c.accent), side < 0 ? 'RabbitVestLeft' : 'RabbitVestRight',
-          [side * 0.44, -0.52, 0.16], [0.09, 0.31, 0.085], [0, side * 0.40, side * -0.06]);
-        ellipsoid(group, material(c.gold, { metalness: 0.35, roughness: 0.4 }),
-          side < 0 ? 'RabbitButtonLeft' : 'RabbitButtonRight',
-          [side * 0.40, -0.66, 0.30], [0.030, 0.030, 0.022]);
-      });
-      // Fiocco al collo, spostato a lato per non coprire il simbolo.
-      ellipsoid(group, material(c.accentDark), 'RabbitBowLeft', [-0.38, 0.12, 0.34],
-        [0.105, 0.062, 0.04], [0, 0, 0.45]);
-      ellipsoid(group, material(c.accentDark), 'RabbitBowRight', [-0.19, 0.12, 0.35],
-        [0.105, 0.062, 0.04], [0, 0, -0.45]);
-      ellipsoid(group, material(c.accent), 'RabbitBowKnot', [-0.285, 0.12, 0.38],
-        [0.046, 0.046, 0.04]);
-      return group;
-    }
-
     function buildCatAccessory(definition) {
       var group = slotGroup(definition, 'accessory');
       ellipsoid(group, material(definition.colors.cream), 'CatPawPad',
@@ -1852,9 +1811,6 @@ input[type=range]{width:100%;height:32px}
       'cat-tail': buildCatTail,
       'bear-tail': buildBearTail,
       'rabbit-tail': buildRabbitTail,
-      'cat-collar': buildCatOutfit,
-      'bear-scarf-sweater': buildBearOutfit,
-      'rabbit-vest-bow': buildRabbitOutfit,
       'cat-paw-pad': buildCatAccessory,
       'bear-paw-pad': buildBearAccessory,
       'rabbit-paw-pad': buildRabbitAccessory
@@ -1894,6 +1850,7 @@ input[type=range]{width:100%;height:32px}
         applyPalette(definition.palette, definition);
         CHARACTER_SLOTS.forEach(function (slot) {
           var builderName = definition.slots[slot];
+          if (builderName === 'none') return; // slot intenzionalmente vuoto (outfit animaletti)
           var builder = builders[builderName];
           if (!builder) throw new Error('Builder mancante: ' + builderName);
           var group = builder(definition);
@@ -2078,6 +2035,15 @@ input[type=range]{width:100%;height:32px}
       stats: function () { return characterManager.stats(); },
       chestSafeZone: RobottinoCharacterSystem.CHEST_SAFE_ZONE,
       heartVisible: function () { return heartGroup.visible; },
+      maskSettingVisible: function () {
+        var setting = rig.head.getObjectByName('MaskSetting');
+        return setting ? setting.visible : null;
+      },
+      torsoCharacterSlots: function () {
+        return rig.torso.children
+          .filter(function (child) { return child.userData && child.userData.characterSlot; })
+          .map(function (child) { return child.userData.characterSlot; });
+      },
       readOnlyStorage: true,
       facePlateScale: function () {
         var plate = rig.head.getObjectByName('FacePlate');
