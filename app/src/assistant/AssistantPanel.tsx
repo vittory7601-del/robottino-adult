@@ -20,6 +20,9 @@ interface Props {
   italianVoices: VoiceLike[];
   speaking: boolean;
   listening: boolean;
+  continuousListening: boolean;
+  continuousNeedsTap: boolean;
+  onToggleContinuousListening: (enabled: boolean) => void;
   voiceStatus: string;
   onToggleListening: () => void;
   onStopVoice: () => void;
@@ -58,6 +61,9 @@ export default function AssistantPanel({
   italianVoices,
   speaking,
   listening,
+  continuousListening,
+  continuousNeedsTap,
+  onToggleContinuousListening,
   voiceStatus,
   onToggleListening,
   onStopVoice,
@@ -106,12 +112,23 @@ export default function AssistantPanel({
           type="button"
           className={listening ? 'on listening' : ''}
           aria-pressed={listening}
-          disabled={!recognitionSupported || thinking || speaking}
-          title={speaking ? 'Aspetta che Robottino finisca di parlare' : undefined}
+          disabled={!recognitionSupported || thinking || speaking || continuousListening}
+          title={continuousListening
+            ? 'Ascolto continuo attivo: usa Ferma ascolto'
+            : speaking ? 'Aspetta che Robottino finisca di parlare' : undefined}
           onClick={onToggleListening}
         >
-          {listening ? '● Ascolto… ferma' : '🎙 Parla'}
+          {continuousListening ? '🎙 Parla' : listening ? '● Ascolto… ferma' : '🎙 Parla'}
         </button>
+        <label className={`continuous-toggle${continuousListening ? ' on' : ''}`}>
+          <input
+            type="checkbox"
+            checked={continuousListening}
+            disabled={!recognitionSupported}
+            onChange={(event) => onToggleContinuousListening(event.target.checked)}
+          />
+          <span>{continuousNeedsTap ? 'Ascolto continuo in pausa' : 'Ascolto continuo'}</span>
+        </label>
         {speaking && (
           <button type="button" onClick={onStopVoice}>Ferma voce</button>
         )}
@@ -145,9 +162,10 @@ export default function AssistantPanel({
               />
             </label>
             <p className="voice-privacy">
-              Il microfono parte solo quando tocchi “Parla” e ascolta una frase.
-              Il riconoscimento del browser può usare un servizio online, quindi non
-              è garantito offline; l’app non salva l’audio.
+              “Parla” ascolta una frase. “Ascolto continuo” resta acceso finché
+              non lo fermi e a ogni apertura richiede comunque il tuo tocco.
+              Il riconoscimento del browser può usare internet; l’app non salva
+              l’audio. Può consumare batteria e sentire voci o TV vicine.
             </p>
             <label>
               Tono {voiceSettings.pitch.toFixed(2)}
@@ -163,6 +181,12 @@ export default function AssistantPanel({
       </div>
 
       <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>
+      {continuousListening && (
+        <p className="continuous-privacy">
+          Microfono acceso finché non tocchi “Ferma ascolto”. Il riconoscimento
+          può usare internet e consumare batteria; l’app non salva l’audio.
+        </p>
+      )}
 
       <details className="local-ai-panel">
         <summary>IA locale {localAiSettings.enabled ? 'accesa' : 'spenta'}</summary>

@@ -3,6 +3,9 @@ export interface VoiceSettings {
   rate: number;
   pitch: number;
   voiceURI: string;
+  /** Remembered preference only: the microphone still needs Betty's tap
+   *  after every page opening/reload before continuous listening starts. */
+  continuousListening: boolean;
 }
 
 export const VOICE_SETTINGS_KEY = 'robottino-adult-voce-v1';
@@ -11,6 +14,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   rate: 1,
   pitch: 1,
   voiceURI: '',
+  continuousListening: false,
 };
 
 const clamp = (value: unknown, min: number, max: number, fallback: number) => {
@@ -25,6 +29,7 @@ export function normalizeVoiceSettings(value: unknown): VoiceSettings {
     rate: clamp(raw.rate, 0.7, 1.3, 1),
     pitch: clamp(raw.pitch, 0.8, 1.2, 1),
     voiceURI: typeof raw.voiceURI === 'string' ? raw.voiceURI.slice(0, 300) : '',
+    continuousListening: raw.continuousListening === true,
   };
 }
 
@@ -286,12 +291,19 @@ export interface RecognitionLike {
 
 export type RecognitionConstructor = new () => RecognitionLike;
 
+export interface RecognitionEndInfo {
+  continuous: boolean;
+  cancelled: boolean;
+  errorCode: string;
+  sessionMs: number;
+}
+
 export interface RecognitionCallbacks {
   onStart?: () => void;
   onInterim?: (text: string) => void;
   onFinal?: (text: string, confidence: number) => void;
   onError?: (message: string, code: string) => void;
-  onEnd?: () => void;
+  onEnd?: (info: RecognitionEndInfo) => void;
 }
 
 export function recognitionErrorMessage(code = ''): string {
@@ -318,6 +330,50 @@ export function isClearTranscript(text: string, confidence: number): boolean {
   return text.trim().length >= 2 && confidence >= 0.65;
 }
 
+const normalizeSpoken = (text: string) => text
+  .toLowerCase()
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9 ]+/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const SHORT_CLEAR_COMMANDS = new Set([
+  'si', 'no', 'ciao', 'balla', 'salta', 'saluta', 'zitto', 'silenzio',
+  'aiuto', 'grazie', 'oggi', 'stanza', 'spiaggia', 'fumetto',
+]);
+
+/**
+ * Continuous mode is stricter than one-phrase mode: television/noise and
+ * one-word fragments must not trigger a stream of replies. Some browsers
+ * report confidence 0 for every final; a multi-word final is then accepted.
+ */
+export function isClearContinuousTranscript(text: string, confidence: number): boolean {
+  const clean = normalizeSpoken(text);
+  if (clean.length < 2) return false;
+  if (SHORT_CLEAR_COMMANDS.has(clean)) return confidence === 0 || confidence >= 0.5;
+  const words = clean.split(' ').filter(Boolean);
+  if (confidence >= 0.6) return clean.length >= 4;
+  return confidence === 0 && words.length >= 2 && clean.length >= 7;
+}
+
+export function isStopListeningCommand(text: string): boolean {
+  const clean = ` ${normalizeSpoken(text)} `;
+  return [
+    ' ferma ascolto ',
+    ' smetti di ascoltare ',
+    ' ascolto continuo off ',
+    ' spegni ascolto continuo ',
+    ' disattiva ascolto continuo ',
+  ].some((phrase) => clean.includes(phrase));
+}
+
+export function isStopVoiceCommand(text: string): boolean {
+  const clean = ` ${normalizeSpoken(text)} `;
+  return [' zitto ', ' silenzio ', ' ferma voce ', ' fermati voce ', ' stop voce ']
+    .some((phrase) => clean.includes(phrase));
+}
+
 function browserRecognitionConstructor(): RecognitionConstructor | undefined {
   if (typeof window === 'undefined') return undefined;
   const candidate = window as unknown as {
@@ -327,12 +383,21 @@ function browserRecognitionConstructor(): RecognitionConstructor | undefined {
   return candidate.SpeechRecognition ?? candidate.webkitSpeechRecognition;
 }
 
-/** Explicit, single-phrase recognition. It never restarts itself. */
+/**
+ * Explicit recognition, either one phrase or continuous. It never starts
+ * or restarts itself: App owns the desired/paused state and restart policy.
+ * Final result indexes are delivered once per recognition session, even if
+ * Chrome repeats an event or sends several finals in one event.
+ */
 export class RecognitionController {
   private recognition: RecognitionLike | null = null;
   private active = false;
   private cancelled = false;
+  private continuous = false;
   private finalSent = false;
+  private deliveredFinalIndexes = new Set<number>();
+  private lastErrorCode = '';
+  private startedAt = 0;
 
   constructor(
     private readonly callbacks: RecognitionCallbacks = {},
@@ -348,7 +413,11 @@ export class RecognitionController {
     return this.active;
   }
 
-  start(): boolean {
+  get continuousMode(): boolean {
+    return this.continuous;
+  }
+
+  start(options: { continuous?: boolean } = {}): boolean {
     if (this.active) return false;
     if (!this.Constructor) {
       this.callbacks.onError?.(
@@ -361,29 +430,37 @@ export class RecognitionController {
     const recognition = new this.Constructor();
     this.recognition = recognition;
     this.cancelled = false;
+    this.continuous = options.continuous === true;
     this.finalSent = false;
+    this.deliveredFinalIndexes = new Set();
+    this.lastErrorCode = '';
+    this.startedAt = Date.now();
     recognition.lang = 'it-IT';
-    recognition.continuous = false;
+    recognition.continuous = this.continuous;
     recognition.interimResults = true;
     recognition.maxAlternatives = 3;
     recognition.onstart = () => {
+      if (this.recognition !== recognition) return;
       this.active = true;
+      this.startedAt = Date.now();
       this.callbacks.onStart?.();
     };
     recognition.onresult = (event) => {
+      if (this.recognition !== recognition || this.cancelled) return;
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i];
         const alternative = result?.[0];
         if (!alternative?.transcript) continue;
         if (result.isFinal) {
-          if (!this.finalSent) {
-            this.finalSent = true;
-            this.callbacks.onFinal?.(
-              alternative.transcript.trim(),
-              typeof alternative.confidence === 'number' ? alternative.confidence : 0,
-            );
-          }
+          if (this.deliveredFinalIndexes.has(i)) continue;
+          if (!this.continuous && this.finalSent) continue;
+          this.deliveredFinalIndexes.add(i);
+          this.finalSent = true;
+          this.callbacks.onFinal?.(
+            alternative.transcript.trim(),
+            typeof alternative.confidence === 'number' ? alternative.confidence : 0,
+          );
         } else {
           interim += alternative.transcript;
         }
@@ -391,20 +468,27 @@ export class RecognitionController {
       if (interim.trim()) this.callbacks.onInterim?.(interim.trim());
     };
     recognition.onerror = (event) => {
+      if (this.recognition !== recognition) return;
       const code = event.error ?? '';
+      this.lastErrorCode = code;
       if (!this.cancelled || code !== 'aborted') {
         this.callbacks.onError?.(recognitionErrorMessage(code), code);
       }
     };
     recognition.onend = () => {
+      if (this.recognition !== recognition) return;
+      const info: RecognitionEndInfo = {
+        continuous: this.continuous,
+        cancelled: this.cancelled,
+        errorCode: this.lastErrorCode,
+        sessionMs: Math.max(0, Date.now() - this.startedAt),
+      };
       this.active = false;
       this.recognition = null;
-      this.callbacks.onEnd?.();
+      this.callbacks.onEnd?.(info);
     };
 
     try {
-      // Mark active before start so a rapid second tap cannot create overlap;
-      // onstart still drives the visible listening state.
       this.active = true;
       recognition.start();
       return true;
