@@ -147,6 +147,40 @@ body.micro-pose-rolling #app canvas{transform-origin:50% 58%;animation:microRoll
 body.micro-pose-getting-up #app canvas{animation:microRise 2.4s ease-in-out infinite}
 body.micro-pose-caress #app canvas,body.micro-pose-hug-affection #app canvas{transform:translateY(6px) rotate(-2deg) scale(.99)}
 body.micro-pose-slow-nod #app canvas{animation:microDesk 3.2s ease-in-out infinite}
+
+/* Lotto C: visiera/petto e routine scelta. Simboli a lato, maschera invariata. */
+@keyframes microLoading{0%,100%{filter:brightness(1) drop-shadow(0 0 4px rgba(34,211,238,.25))}50%{filter:brightness(1.1) drop-shadow(0 0 20px rgba(34,211,238,.65))}}
+@keyframes microGentleAlert{0%,100%{filter:sepia(.18) saturate(1.08) brightness(1)}50%{filter:sepia(.32) saturate(1.18) brightness(1.08) drop-shadow(0 0 16px rgba(245,158,11,.45))}}
+@keyframes microWarmLight{0%,100%{filter:sepia(.16) saturate(1.06) brightness(1.01)}50%{filter:sepia(.24) saturate(1.1) brightness(1.06) drop-shadow(0 0 18px rgba(251,191,36,.38))}}
+@keyframes microWaves{0%,100%{filter:brightness(1) drop-shadow(0 0 3px rgba(34,211,238,.2))}50%{filter:brightness(1.07) drop-shadow(0 0 18px rgba(34,211,238,.5))}}
+@keyframes microHeart{0%,100%{filter:brightness(1) drop-shadow(0 0 4px rgba(244,114,182,.22))}45%{filter:brightness(1.07) drop-shadow(0 0 18px rgba(244,114,182,.52))}}
+body.micro-chest-loading #app canvas{animation:microLoading 1.6s ease-in-out infinite}
+body.micro-chest-gentle-alert #app canvas{animation:microGentleAlert 1.8s ease-in-out infinite}
+body.micro-chest-warm-light #app canvas{animation:microWarmLight 3.2s ease-in-out infinite}
+body.micro-chest-waves #app canvas{animation:microWaves 2.4s ease-in-out infinite}
+body.micro-chest-heart #app canvas{animation:microHeart 2s ease-in-out infinite}
+body.micro-chest-pause #app canvas{filter:saturate(.82) brightness(.96)}
+body.micro-pose-wink #app canvas{transform:rotate(-4deg) translateY(-4px)}
+body.micro-pose-relaxed-eyes #app canvas,body.micro-pose-sleep-eyes #app canvas{animation:microBreathe 3.8s ease-in-out infinite}
+body.micro-pose-sparkle-eyes #app canvas{transform:translateY(-9px) scale(1.015)}
+body.micro-pose-worried-eyes #app canvas{transform:translateY(8px) rotate(2deg) scale(.99)}
+body.micro-pose-determined-eyes #app canvas{transform:translateY(2px) scale(.998)}
+body.micro-pose-chest-loading #app canvas,body.micro-pose-chest-waves #app canvas{animation:microThink 3s ease-in-out infinite}
+body.micro-pose-chest-gentle-alert #app canvas{transform:translateY(-5px) rotate(-1deg)}
+body.micro-pose-chest-warm-light #app canvas,body.micro-pose-chest-heart #app canvas{animation:microBreathe 3.6s ease-in-out infinite}
+body.micro-pose-chest-pause #app canvas{transform:translateY(16px) scale(.99)}
+body.micro-pose-wake-up #app canvas{transform:translateY(-12px) scale(1.015)}
+body.micro-pose-good-morning #app canvas,body.micro-pose-goodnight #app canvas{transform:rotate(-2deg)}
+body.micro-pose-night-standby #app canvas,body.micro-pose-recharge #app canvas,body.micro-pose-calm-evening #app canvas,body.micro-pose-meditation #app canvas{animation:microBreathe 4.2s ease-in-out infinite}
+body.micro-pose-eye-break #app canvas{transform:translateX(14px) rotate(1.5deg)}
+body.micro-pose-movement-break #app canvas{animation:microSteps 1.8s ease-in-out infinite}
+body.micro-pose-focus-mode #app canvas,body.micro-pose-deep-focus #app canvas{transform:translateY(7px) scale(.995)}
+body.micro-pose-water-reminder #app canvas,body.micro-pose-posture-reminder #app canvas{transform:translateY(-4px)}
+body.micro-pose-activity-start #app canvas{transform:translateX(16px) rotate(2deg)}
+body.micro-pose-activity-done #app canvas,body.micro-pose-list-done #app canvas{transform:translateY(-10px) scale(1.015)}
+body.micro-pose-calendar-today #app canvas,body.micro-pose-appointment-soon #app canvas{animation:microDesk 2.8s ease-in-out infinite}
+body.micro-pose-guided-breathing #app canvas{animation:microBreathe 4.6s ease-in-out infinite}
+body.micro-pose-gratitude #app canvas{transform:translateY(10px) rotate(-2deg) scale(.99)}
 @media (prefers-reduced-motion:reduce){
   #app canvas,#microSymbol{transition:none!important;animation:none!important}
   body[class*="micro-pose-"] #app canvas{transform:none!important;filter:none!important}
@@ -307,9 +341,9 @@ body.micro-pose-slow-nod #app canvas{animation:microDesk 3.2s ease-in-out infini
     return true;
   }
 
-  var MICRO_POSES = ['none','listen','listen-continuous','think','think-deep','search','ready','confused','offline','happy','focused','surprised','curious','shy','sleepy','chest-pulse','chest-success','head-tilt','look-side','stretch','yawn','curl','sleep-sitting','sleep-lying','thumb-up','timer','timer-done','reminder','goal','update','error','idea','messages','music','calendar','reading','writing','pen','coffee-cup','laptop','keyboard','mouse','sticky-note','plant','lamp','coffee-break','desk-focus','show-object','work-together','tiny-steps','pointing','bending','three-quarter','look-back','sit-edge','head-hands','rolling','getting-up','high-five','caress','hug-affection','slow-nod','apology'];
-  var MICRO_SYMBOLS = ['none','waves','waves-continuous','dots','idea','search','check','question','offline','sparkle','focus','surprise','curiosity','heart','sleep','chest','success','tilt','look','stretch','yawn','curl','thumb','timer','bell','goal','update','error','bulb','message','music','calendar','book','notebook','pen','coffee','laptop','keyboard','mouse','sticky','plant','lamp','coffee-break','desk','object','together','steps','point','bend','turn','look-back','edge','head-hands','roll','rise','high-five','caress','affection','nod','apology'];
-  var MICRO_CHEST = ['normal','pulse','success','dim','warm','alert'];
+  var MICRO_POSES = ['none','listen','listen-continuous','think','think-deep','search','ready','confused','offline','happy','focused','surprised','curious','shy','sleepy','chest-pulse','chest-success','head-tilt','look-side','stretch','yawn','curl','sleep-sitting','sleep-lying','thumb-up','timer','timer-done','reminder','goal','update','error','idea','messages','music','calendar','reading','writing','pen','coffee-cup','laptop','keyboard','mouse','sticky-note','plant','lamp','coffee-break','desk-focus','show-object','work-together','tiny-steps','pointing','bending','three-quarter','look-back','sit-edge','head-hands','rolling','getting-up','high-five','caress','hug-affection','slow-nod','apology','wink','relaxed-eyes','sparkle-eyes','sleep-eyes','worried-eyes','determined-eyes','chest-loading','chest-gentle-alert','chest-warm-light','chest-waves','chest-heart','chest-pause','wake-up','good-morning','night-standby','recharge','eye-break','movement-break','focus-mode','deep-focus','water-reminder','posture-reminder','activity-start','activity-done','list-done','calendar-today','appointment-soon','calm-evening','goodnight','guided-breathing','meditation','gratitude'];
+  var MICRO_SYMBOLS = ['none','waves','waves-continuous','dots','idea','search','check','question','offline','sparkle','focus','surprise','curiosity','heart','sleep','chest','success','tilt','look','stretch','yawn','curl','thumb','timer','bell','goal','update','error','bulb','message','music','calendar','book','notebook','pen','coffee','laptop','keyboard','mouse','sticky','plant','lamp','coffee-break','desk','object','together','steps','point','bend','turn','look-back','edge','head-hands','roll','rise','high-five','caress','affection','nod','apology','wink','relaxed-eyes','sparkle-eyes','sleep-eyes','worried-eyes','determined-eyes','chest-loading','chest-gentle-alert','chest-warm-light','chest-waves','chest-heart','chest-pause','sunrise','morning','night-standby','battery','eye-break','movement-break','do-not-disturb','deep-focus','water','posture','activity-start','activity-done','list-done','calendar-today','appointment','calm-evening','goodnight','breathing','meditation','gratitude'];
+  var MICRO_CHEST = ['normal','pulse','success','dim','warm','alert','loading','gentle-alert','warm-light','waves','heart','pause'];
   var MICRO_GLYPHS = {
     waves:')))', 'waves-continuous':'((()))', dots:'...', idea:'!', search:'Q',
     check:'✓', question:'?', offline:'—', sparkle:'✦', focus:'◎', surprise:'!',
@@ -321,7 +355,11 @@ body.micro-pose-slow-nod #app canvas{animation:microDesk 3.2s ease-in-out infini
     'coffee-break':'☕', desk:'▭', object:'✦', together:'♥', steps:'••',
     point:'→', bend:'◡', turn:'↷', 'look-back':'↶', edge:'—',
     'head-hands':'◡', roll:'↻', rise:'↑', 'high-five':'✋', caress:'♥',
-    affection:'♥', nod:'✓', apology:'◡'
+    affection:'♥', nod:'✓', apology:'◡',
+    wink:'>•', 'relaxed-eyes':'◡◡', 'sparkle-eyes':'✦✦', 'sleep-eyes':'- -',
+    'worried-eyes':'•︵•', 'determined-eyes':'> <', 'chest-loading':'↻',
+    'chest-gentle-alert':'!', 'chest-warm-light':'☀', 'chest-waves':'≈',
+    'chest-heart':'♥', 'chest-pause':'Ⅱ'
   };
 
     var MICRO_SVG = {
@@ -341,7 +379,27 @@ body.micro-pose-slow-nod #app canvas{animation:microDesk 3.2s ease-in-out infini
       lamp:'<path d="M9 3h6l3 8H6L9 3zM12 11v7M8 21h8M12 18v3"/>',
       desk:'<path d="M3 10h18M5 10v9M19 10v9M5 14h6M14 14h5M8 6h8"/>',
       'coffee-break':'<path d="M5 9h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V9zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/>',
-      object:'<path d="m12 3 2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/>'
+      object:'<path d="m12 3 2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/>',
+      sunrise:'<path d="M5 18a7 7 0 0 1 14 0M12 5V2M4.5 9l-2-2M19.5 9l2-2M3 21h18M7 21h10"/>',
+      morning:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2"/>',
+      'night-standby':'<path d="M20 15.5A8.5 8.5 0 1 1 8.5 4a7 7 0 0 0 11.5 11.5zM17 4l.7 1.8L19.5 6.5l-1.8.7L17 9l-.7-1.8L14.5 6.5l1.8-.7L17 4z"/>',
+      battery:'<rect x="3" y="8" width="16" height="9" rx="2"/><path d="M21 11v3M6 11v3M10 11v3M14 11v3"/>',
+      'eye-break':'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M5 4l14 16"/>',
+      'movement-break':'<circle cx="13" cy="4.5" r="2"/><path d="m12 8-3 4 3 3 1 6M9 12l-4 2M12 15l-4 5M12 8l4 2 3-1"/>',
+      'do-not-disturb':'<circle cx="12" cy="12" r="9"/><path d="M5.5 5.5l13 13"/>',
+      'deep-focus':'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+      water:'<path d="M6 3h12l-1.5 18h-9L6 3zM7 9c2-1.2 3.5 1 5 0s3 1 5 0"/>',
+      posture:'<circle cx="13" cy="4" r="2"/><path d="M13 7v7l-3 7M13 10l4 3M13 14l4 3-1 4M8 21h11"/>',
+      'activity-start':'<path d="M5 21V4M5 5h12l-3 4 3 4H5"/>',
+      'activity-done':'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9.5"/>',
+      'list-done':'<path d="m4 6 1.5 1.5L8 5M11 6h9M4 12l1.5 1.5L8 11M11 12h9M4 18l1.5 1.5L8 17M11 18h9"/>',
+      'calendar-today':'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/><circle cx="12" cy="15" r="2.5"/>',
+      appointment:'<circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M9 3h6M12 3v3"/>',
+      'calm-evening':'<path d="M20 15.5A8.5 8.5 0 1 1 8.5 4a7 7 0 0 0 11.5 11.5zM4 20h16"/>',
+      goodnight:'<path d="M20 15.5A8.5 8.5 0 1 1 8.5 4a7 7 0 0 0 11.5 11.5zM16 3h5l-5 5h5"/>',
+      breathing:'<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>',
+      meditation:'<path d="M12 20c-4 0-7-2.5-8-6 3 0 5.5 1 7 3-1-4 0-8 1-11 1 3 2 7 1 11 1.5-2 4-3 7-3-1 3.5-4 6-8 6z"/>',
+      gratitude:'<path d="M12 20s-7-4.3-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.7-9 9-9 9z"/>',
     };
     var MICRO_OBJECTS = Object.keys(MICRO_SVG);
   function clearMicro() {
