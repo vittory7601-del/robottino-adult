@@ -144,6 +144,11 @@ export default function AssistantPanel({
                 onChange={(event) => updateVoice({ rate: Number(event.target.value) })}
               />
             </label>
+            <p className="voice-privacy">
+              Il microfono parte solo quando tocchi “Parla” e ascolta una frase.
+              Il riconoscimento del browser può usare un servizio online, quindi non
+              è garantito offline; l’app non salva l’audio.
+            </p>
             <label>
               Tono {voiceSettings.pitch.toFixed(2)}
               <input
@@ -158,11 +163,6 @@ export default function AssistantPanel({
       </div>
 
       <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>
-      <p className="voice-privacy">
-        Il microfono parte solo quando tocchi “Parla” e ascolta una frase.
-        Il riconoscimento del browser può usare un servizio online, quindi non
-        è garantito offline; l’app non salva l’audio.
-      </p>
 
       <details className="local-ai-panel">
         <summary>IA locale {localAiSettings.enabled ? 'accesa' : 'spenta'}</summary>
