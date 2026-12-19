@@ -42,8 +42,8 @@
     {
       id: 'gattino',
       label: 'Gattino',
-      description: 'Maschera albicocca/corallo senza bordo, orecchie triangolari, strisce, baffi luminosi e coda curva; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#b85c38', border: '#b85c38', eyes: '#7df9ff' },
+      description: 'Maschera albicocca/corallo senza bordo, orecchie triangolari, strisce, baffi luminosi e coda curva; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#b85c38', mask: '#b85c38', border: '#b85c38', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 36 },
       maskShape: { x: 1.08, y: 1.02 },
       colors: {
@@ -55,8 +55,8 @@
     {
       id: 'orsetto',
       label: 'Orsetto',
-      description: 'Maschera miele/marrone senza bordo, orecchie tonde, muso crema, sopracciglia miele e coda corta; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#6f421f', border: '#6f421f', eyes: '#7df9ff' },
+      description: 'Maschera miele/marrone senza bordo, orecchie tonde, muso crema, sopracciglia miele e coda corta; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#6f421f', mask: '#6f421f', border: '#6f421f', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 35 },
       maskShape: { x: 1.05, y: 1.08 },
       colors: {
@@ -68,8 +68,8 @@
     {
       id: 'coniglietto',
       label: 'Coniglietto',
-      description: 'Maschera lavanda/rosa senza bordo, orecchie lunghe con punta piegata, ciuffo lavanda e ponpon; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#6d5aa8', border: '#6d5aa8', eyes: '#7df9ff' },
+      description: 'Maschera lavanda/rosa senza bordo, orecchie lunghe con punta piegata, ciuffo lavanda e ponpon; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#6d5aa8', mask: '#6d5aa8', border: '#6d5aa8', eyes: '#7df9ff' },
       framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 38, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 39 },
       maskShape: { x: 1.04, y: 1.12 },
       colors: {
@@ -81,8 +81,8 @@
     {
       id: 'principessa',
       label: 'Principessa',
-      description: 'Volto rosa/porpora senza bordo, corona oro aderente, capelli morbidi ai lati e guance rosa; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#9b4d86', border: '#9b4d86', eyes: '#7df9ff' },
+      description: 'Volto rosa/porpora senza bordo, corona oro aderente, capelli morbidi ai lati e guance rosa; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#9b4d86', mask: '#9b4d86', border: '#9b4d86', eyes: '#7df9ff' },
       framing: { portraitScale: 0.82, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 32, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 35 },
       maskShape: { x: 1.02, y: 1.10 },
       colors: {
@@ -94,8 +94,8 @@
     {
       id: 'unicorno',
       label: 'Unicorno',
-      description: 'Volto lavanda senza bordo, corno oro spiralato, criniera arcobaleno integrata e coda arcobaleno; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#7c5cbf', border: '#7c5cbf', eyes: '#7df9ff' },
+      description: 'Volto lavanda senza bordo, corno oro spiralato, criniera arcobaleno integrata e coda arcobaleno; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#7c5cbf', mask: '#7c5cbf', border: '#7c5cbf', eyes: '#7df9ff' },
       framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 36, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 38 },
       maskShape: { x: 1.00, y: 1.12 },
       colors: {
@@ -107,8 +107,8 @@
     {
       id: 'dinosauro',
       label: 'Dinosauro',
-      description: 'Volto verde senza bordo, placche morbide su testa e coda, musetto chiaro e narici; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#3e7d4e', border: '#3e7d4e', eyes: '#7df9ff' },
+      description: 'Volto verde senza bordo, placche morbide su testa e coda, musetto chiaro e narici; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#3e7d4e', mask: '#3e7d4e', border: '#3e7d4e', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 31, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 34 },
       maskShape: { x: 1.10, y: 1.00 },
       colors: {
@@ -120,8 +120,8 @@
     {
       id: 'leoncino',
       label: 'Leoncino',
-      description: 'Volto miele/arancio senza bordo, criniera folta aderente intorno alla testa, muso crema e coda con ciuffo; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#c47a1e', border: '#c47a1e', eyes: '#7df9ff' },
+      description: 'Volto miele/arancio senza bordo, criniera folta aderente intorno alla testa, muso crema e coda con ciuffo; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#c47a1e', mask: '#c47a1e', border: '#c47a1e', eyes: '#7df9ff' },
       framing: { portraitScale: 0.82, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 33, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 36 },
       maskShape: { x: 1.06, y: 1.06 },
       colors: {
@@ -133,8 +133,8 @@
     {
       id: 'cagnolino',
       label: 'Cagnolino',
-      description: 'Volto caramello senza bordo, orecchie lunghe cadenti, macchia sull\'occhio, muso crema e coda curva; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#7a4a2b', border: '#7a4a2b', eyes: '#7df9ff' },
+      description: 'Volto caramello senza bordo, orecchie lunghe cadenti, macchia sull\'occhio, muso crema e coda curva; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#7a4a2b', mask: '#7a4a2b', border: '#7a4a2b', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 33 },
       maskShape: { x: 1.08, y: 1.04 },
       colors: {
@@ -146,8 +146,8 @@
     {
       id: 'pulcino',
       label: 'Pulcino',
-      description: 'Volto giallo caldo senza bordo, ciuffo di piume, becco arancio integrato, ali aderenti ai lati e coda di piume; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#d99a16', border: '#d99a16', eyes: '#7df9ff' },
+      description: 'Volto giallo caldo senza bordo, ciuffo di piume, becco arancio integrato, ali aderenti ai lati e coda di piume; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#d99a16', mask: '#d99a16', border: '#d99a16', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 31, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 34 },
       maskShape: { x: 1.00, y: 1.08 },
       colors: {
@@ -184,6 +184,11 @@
         // niente oggetti su pancia/petto degli animaletti.
         if (definition.palette && definition.palette.border !== definition.palette.mask) {
           errors.push('mask-border-contrast:' + definition.id);
+        }
+        // Betty 19 dic 01:45: corpo dei personaggi dello stesso colore
+        // della maschera (Robottino originale escluso e invariato).
+        if (definition.palette && definition.palette.body !== definition.palette.mask) {
+          errors.push('body-mask-color-mismatch:' + definition.id);
         }
         if (!definition.slots || definition.slots.outfit !== 'none') {
           errors.push('torso-outfit-not-empty:' + definition.id);
