@@ -78,6 +78,9 @@ export default function StudioPanel({
 
   const chooseEnvironment = (env: StudioEnvironment) => {
     setEnvironment(env);
+    // Ogni ambiente parte dalla propria luce diurna: non riutilizzare
+    // lo stato "sera" della Biblioteca quando si cambia stanza.
+    setEvening(false);
     onEnvironment(env.background);
     onAvatarCue('wave', 'felice');
     speak(`${env.intro} Resta come sfondo anche dopo: di’ “annulla” in Chat per tornare indietro.`);
