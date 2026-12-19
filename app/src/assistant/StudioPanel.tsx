@@ -21,6 +21,15 @@ interface Props {
   onLampada: (evening: boolean) => void;
 }
 
+const OBJECT_ICONS: Record<string, string> = {
+  libro: '📖', lavagna: '🧑‍🏫', lampada: '💡', scrivania: '🪑',
+  fiore: '🌸', albero: '🌳', panchina: '🪑', farfalla: '🦋',
+  tazza: '☕', pianta: '🪴', finestra: '🪟', tavolo: '🍽️',
+  ombrellone: '⛱️', barchetta: '⛵', onde: '🌊', sabbia: '🏖️',
+  telescopio: '🔭', pianeta: '🪐', stella: '⭐', luna: '🌙',
+  colori: '🎨', banco: '✏️', 'lavagna-aula': '🖍️', 'libro-aula': '📚',
+};
+
 const MOTION_MAP: Record<MovimentoSuggerito, StudioMotion> = {
   saluta: 'wave', balla: 'dance', bravo: 'bravo', abbraccio: 'hug', inchino: 'bow',
 };
@@ -179,8 +188,17 @@ export default function StudioPanel({
           </p>
           <div className="studio-grid" aria-label={`Oggetti in ${environment.label}`}>
             {environment.objects.map((object) => (
-              <button key={object.id} type="button" onClick={() => touchObject(object)}>
-                {object.label}
+              <button
+                key={object.id}
+                type="button"
+                className="studio-object"
+                aria-label={`Tocca ${object.label}`}
+                onClick={() => touchObject(object)}
+              >
+                <span className="studio-object-icon" aria-hidden="true">
+                  {OBJECT_ICONS[object.id] ?? '✨'}
+                </span>
+                <span>{object.label}</span>
               </button>
             ))}
           </div>
