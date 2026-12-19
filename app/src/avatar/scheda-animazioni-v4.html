@@ -468,9 +468,63 @@ input[type=range]{width:100%;height:32px}
     var btns = document.getElementById('btns');
     // Motore interno: ogni comando ha una durata esplicita e puo' essere riavviato.
     // Le azioni brevi tornano a idle; seduto resta attivo finche' arriva un altro comando.
-    var MOTION_DURATION = { idle: Infinity, wave: 3.4, walking: 4.8, dance: 4.8, jump: 1.6, yes: 2.4, no: 2.6, bow: 3.2, sitting: Infinity, bravo: 2.8, hug: 3.8, look_left: 2.8, look_right: 2.8, think: 4.2, come_here: 2.7, umbrella: 3.5, pick_object: 2.9 };
+    // Motion Engine v2: timeline unica, gesti one-shot, restart deterministico
+    // e durata di riproduzione separata dalla durata della curva originale.
+    var MOTION_CURVE_DURATION = {
+      idle: Infinity, wave: 3.4, walking: 4.8, dance: 4.8, jump: 1.6,
+      yes: 2.4, no: 2.6, bow: 3.2, sitting: Infinity, bravo: 2.8,
+      hug: 3.8, look_left: 2.8, look_right: 2.8, think: 4.2,
+      come_here: 2.7, umbrella: 3.5, pick_object: 2.9
+    };
+    var MOTION_DURATION = {
+      idle: Infinity, wave: 4.0, walking: 4.8, dance: 4.8, jump: 2.0,
+      yes: 2.9, no: 3.1, bow: 3.8, sitting: Infinity, bravo: 3.3,
+      hug: 4.4, look_left: 3.3, look_right: 3.3, think: 4.8,
+      come_here: 3.3, umbrella: 4.2, pick_object: 3.8
+    };
+    function createMotionEngine(){
+      var state = {
+        name: 'idle', started: 0, previous: 'idle',
+        previousStarted: 0, blendStarted: 0, blendDuration: 0.58,
+        serial: 0
+      };
+      function start(name, now){
+        if (!Object.prototype.hasOwnProperty.call(MOTION_DURATION, name)) return false;
+        state.previous = state.name;
+        state.previousStarted = state.started;
+        state.name = name;
+        state.started = now;
+        state.blendStarted = now;
+        state.blendDuration = (name === 'sitting' || state.previous === 'sitting') ? 1.0 : 0.58;
+        state.serial += 1;
+        return true;
+      }
+      function sample(now){
+        var age = Math.max(0, now - state.started);
+        var duration = MOTION_DURATION[state.name];
+        var curveDuration = MOTION_CURVE_DURATION[state.name];
+        var phaseScale = Number.isFinite(duration) && duration > 0 &&
+          Number.isFinite(curveDuration) ? curveDuration / duration : 1;
+        var blendAge = Math.max(0, now - state.blendStarted);
+        var previousAge = Math.max(0, now - state.previousStarted);
+        return {
+          name: state.name,
+          phase: age * phaseScale,
+          previous: state.previous,
+          previousPhase: previousAge,
+          blendAge: blendAge,
+          blendDuration: state.blendDuration,
+          finished: state.name !== 'idle' && state.name !== 'sitting' &&
+            Number.isFinite(duration) && age >= duration,
+          serial: state.serial
+        };
+      }
+      return { start: start, sample: sample };
+    }
+    var motionEngine = createMotionEngine();
     function setMotion(name){
       if (!Object.prototype.hasOwnProperty.call(labels, name)) return false;
+      if (!motionEngine.start(name, elapsed)) return false;
       // Riavvia anche quando arriva due volte lo stesso comando vocale.
       previousMotion = motion;
       previousMotionStarted = motionStarted;
@@ -1769,18 +1823,22 @@ input[type=range]{width:100%;height:32px}
       var dt = Math.min(clock.getDelta(), 0.25);
       elapsed += dt;
 
-      // Le azioni finite si concludono automaticamente e tornano alla posa neutra.
-      var activeDuration = MOTION_DURATION[motion];
-      if (motion !== 'idle' && motion !== 'sitting' && Number.isFinite(activeDuration) && elapsed - motionStarted >= activeDuration) {
+      // Il motore gestisce completamento, fase normalizzata e transizione.
+      var motionFrame = motionEngine.sample(elapsed);
+      if (motionFrame.finished) {
         setMotion('idle');
+        motionFrame = motionEngine.sample(elapsed);
       }
-      var target = computePose(motion, elapsed - motionStarted);
-      var blendAge = elapsed - blendStarted;
-      var blendTime = (motion === 'sitting' || previousMotion === 'sitting')
-        ? 0.95 : 0.45;
-      if (blendAge < blendTime && previousMotion !== motion) {
-        var previous = computePose(previousMotion,
-          elapsed - previousMotionStarted);
+      motion = motionFrame.name;
+      motionStarted = elapsed - (motionFrame.phase /
+        (Number.isFinite(MOTION_CURVE_DURATION[motionFrame.name]) &&
+         Number.isFinite(MOTION_DURATION[motionFrame.name])
+          ? MOTION_CURVE_DURATION[motionFrame.name] / MOTION_DURATION[motionFrame.name] : 1));
+      var target = computePose(motionFrame.name, motionFrame.phase);
+      var blendAge = motionFrame.blendAge;
+      var blendTime = motionFrame.blendDuration;
+      if (blendAge < blendTime && motionFrame.previous !== motionFrame.name) {
+        var previous = computePose(motionFrame.previous, motionFrame.previousPhase);
         target = blendPoses(previous, target, smoothstep(blendAge / blendTime));
       }
 
