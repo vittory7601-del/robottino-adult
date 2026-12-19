@@ -37,7 +37,8 @@ const isEssential = (rel) =>
   || rel === 'icons/maskable-512.png'
   || /^assets\/index-[^/]+\.(js|css)$/.test(rel)
   || /^assets\/scheda-animazioni-[^/]+\.js$/.test(rel)
-  || /^assets\/AssistantPanel-[^/]+\.js$/.test(rel);
+  || /^assets\/AssistantPanel-[^/]+\.js$/.test(rel)
+  || /^assets\/StudioPanel-[^/]+\.js$/.test(rel);
 const precacheFiles = allFiles.filter((file) => {
   const rel = path.relative(dist, file).split(path.sep).join('/');
   return isEssential(rel);
