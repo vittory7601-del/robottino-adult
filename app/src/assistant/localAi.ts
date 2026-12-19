@@ -156,6 +156,13 @@ async function requestJson(
       signal: controller.signal,
     }));
     const text = await response.text();
+    if (text.length > 262_144) {
+      throw new LocalAiError(
+        'invalid-response',
+        'Il server locale ha risposto con troppi dati: risposta ignorata per sicurezza.',
+        response.status,
+      );
+    }
     let data: unknown = null;
     if (text) {
       try {

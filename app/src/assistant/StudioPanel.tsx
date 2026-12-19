@@ -1,0 +1,398 @@
+import { useMemo, useState } from 'react';
+import {
+  argomentiStudio, domandeQuiz, storie, vocaboli,
+  type MovimentoSuggerito,
+} from './studio-content';
+import {
+  STUDIO_ENVIRONMENTS, quizFeedback, readingChunks, summarizeLocalText,
+  type StudioEnvironment, type StudioExpression, type StudioMotion,
+  type StudioObject,
+} from './studio';
+import type { BackgroundId } from './action-registry';
+
+type Tab = 'ambienti' | 'storie' | 'studia' | 'quiz' | 'leggi' | 'parole';
+
+interface Props {
+  voiceEnabled: boolean;
+  onSpeak: (text: string) => void;
+  onStopSpeech: () => void;
+  onAvatarCue: (motion: StudioMotion | null, expression: StudioExpression) => void;
+  onEnvironment: (background: BackgroundId) => void;
+  onLampada: (evening: boolean) => void;
+}
+
+const MOTION_MAP: Record<MovimentoSuggerito, StudioMotion> = {
+  saluta: 'wave', balla: 'dance', bravo: 'bravo', abbraccio: 'hug', inchino: 'bow',
+};
+
+// Sezione Studio (19 dic 2026): contenuti originali locali, nessuna
+// cronologia salvata, nessun invio di dati. Il pannello resta basso e
+// a scomparsa come gli altri; mentre Robottino parla sparisce (CSS App)
+// e resta solo "Ferma voce".
+export default function StudioPanel({
+  voiceEnabled, onSpeak, onStopSpeech, onAvatarCue, onEnvironment, onLampada,
+}: Props) {
+  const [tab, setTab] = useState<Tab>('ambienti');
+  const [environment, setEnvironment] = useState<StudioEnvironment>(STUDIO_ENVIRONMENTS[0]);
+  const [evening, setEvening] = useState(false);
+  const [message, setMessage] = useState(
+    'Scegli un ambiente e tocca un oggetto, oppure apri Storie, Studia o Quiz.',
+  );
+  const [storyId, setStoryId] = useState(storie[0]?.id ?? '');
+  const [paragraph, setParagraph] = useState(0);
+  const [topicId, setTopicId] = useState(argomentiStudio[0]?.id ?? '');
+  const [checkIndex, setCheckIndex] = useState(0);
+  const [checkShown, setCheckShown] = useState(false);
+  const [quizIndex, setQuizIndex] = useState(0);
+  const [quizScore, setQuizScore] = useState(0);
+  const [quizAnswered, setQuizAnswered] = useState<number | null>(null);
+  const [readText, setReadText] = useState('');
+  const [readChunk, setReadChunk] = useState(0);
+  const [summary, setSummary] = useState('');
+  const [wordIndex, setWordIndex] = useState(0);
+  const [wordShown, setWordShown] = useState(false);
+
+  const story = useMemo(() => storie.find((s) => s.id === storyId) ?? storie[0], [storyId]);
+  const topic = useMemo(
+    () => argomentiStudio.find((t) => t.id === topicId) ?? argomentiStudio[0], [topicId],
+  );
+  const quiz = domandeQuiz[quizIndex % domandeQuiz.length];
+  const chunks = useMemo(() => readingChunks(readText), [readText]);
+  const word = vocaboli[wordIndex % vocaboli.length];
+
+  const [longParts, setLongParts] = useState<string[]>([]);
+  const [longIndex, setLongIndex] = useState(0);
+  const speak = (text: string) => {
+    const parts = readingChunks(text, 450);
+    setLongParts(parts.length > 1 ? parts : []);
+    setLongIndex(0);
+    setMessage(text);
+    if (voiceEnabled) onSpeak(parts[0] ?? text);
+  };
+  const speakNextPart = () => {
+    const next = longIndex + 1;
+    if (next >= longParts.length) return;
+    setLongIndex(next);
+    if (voiceEnabled) onSpeak(longParts[next]);
+  };
+
+  const chooseEnvironment = (env: StudioEnvironment) => {
+    setEnvironment(env);
+    onEnvironment(env.background);
+    onAvatarCue('wave', 'felice');
+    speak(`${env.intro} Resta come sfondo anche dopo: di’ “annulla” in Chat per tornare indietro.`);
+  };
+
+  const touchObject = (object: StudioObject) => {
+    onAvatarCue(object.motion, object.expression);
+    if (object.action === 'luce') {
+      const next = !evening;
+      setEvening(next);
+      onLampada(next);
+      speak(next
+        ? 'Lampada accesa: stanza di notte, luce calda per leggere. Di’ “annulla” in Chat per tornare indietro.'
+        : 'Lampada spenta: torniamo in biblioteca con la luce del giorno.');
+      return;
+    }
+    speak(object.phrase);
+    if (object.action === 'storia') setTab('storie');
+    if (object.action === 'quiz') setTab('quiz');
+    if (object.action === 'studio') setTab('studia');
+  };
+
+  const readParagraph = (index: number) => {
+    if (!story) return;
+    const item = story.paragrafi[index];
+    if (!item) return;
+    setParagraph(index);
+    onAvatarCue(item.movimento ? MOTION_MAP[item.movimento] : null, item.espressione);
+    speak(item.testo);
+  };
+
+  const answerQuiz = (option: number) => {
+    if (quizAnswered !== null || !quiz) return;
+    setQuizAnswered(option);
+    const correct = option === quiz.indiceRispostaCorretta;
+    if (correct) setQuizScore((score) => score + 1);
+    onAvatarCue(correct ? 'bravo' : 'bow', correct ? 'felice' : 'calmo');
+    speak(quizFeedback(
+      correct, quiz.opzioni[quiz.indiceRispostaCorretta], quiz.spiegazione,
+    ).message);
+  };
+
+  const nextQuiz = () => {
+    setQuizAnswered(null);
+    setQuizIndex((index) => (index + 1) % domandeQuiz.length);
+    setMessage('Nuova domanda: scegli con calma, una alla volta.');
+  };
+
+  return (
+    <section className="panel studio-panel" aria-label="Studio: storie, aiuto per studiare e quiz">
+      <div className="studio-tabs" role="tablist" aria-label="Sezioni Studio">
+        {([
+          ['ambienti', 'Ambienti'], ['storie', 'Storie'], ['studia', 'Studia'],
+          ['quiz', 'Quiz'], ['leggi', 'Leggi'], ['parole', 'Parole'],
+        ] as Array<[Tab, string]>).map(([id, label]) => (
+          <button
+            key={id} type="button" role="tab" aria-selected={tab === id}
+            className={tab === id ? 'on' : ''} onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <p className="studio-message" role="status" aria-live="polite">{message}</p>
+      {longParts.length > 1 && longIndex < longParts.length - 1 && (
+        <div className="studio-actions">
+          <button type="button" className="on" onClick={speakNextPart}>
+            Continua a leggere ({longIndex + 2}/{longParts.length})
+          </button>
+        </div>
+      )}
+      {!voiceEnabled && (
+        <p className="studio-note">
+          La voce è spenta: leggi qui. Per ascoltare, accendi la voce in Chat.
+        </p>
+      )}
+
+      {tab === 'ambienti' && (
+        <div className="studio-block">
+          <div className="studio-grid" aria-label="Scegli ambiente">
+            {STUDIO_ENVIRONMENTS.map((env) => (
+              <button
+                key={env.id} type="button" aria-pressed={environment.id === env.id}
+                className={environment.id === env.id ? 'on' : ''}
+                onClick={() => chooseEnvironment(env)}
+              >
+                {env.label}
+              </button>
+            ))}
+          </div>
+          <p className="studio-note">
+            {environment.label}{environment.id === 'biblioteca'
+              ? (evening ? ' · luce da sera' : ' · luce del giorno') : ''}
+            {' '}— tocca un oggetto:
+          </p>
+          <div className="studio-grid" aria-label={`Oggetti in ${environment.label}`}>
+            {environment.objects.map((object) => (
+              <button key={object.id} type="button" onClick={() => touchObject(object)}>
+                {object.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'storie' && story && (
+        <div className="studio-block">
+          <label className="studio-field">
+            <span>Storia</span>
+            <select
+              value={story.id} aria-label="Scegli storia"
+              onChange={(event) => { setStoryId(event.target.value); setParagraph(0); }}
+            >
+              {storie.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.titolo} · {item.tema} · circa {item.durataStimataMinuti} min
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="studio-note">
+            Parte {paragraph + 1} di {story.paragrafi.length}. Storie originali,
+            scritte per Robottino.
+          </p>
+          <div className="studio-actions">
+            <button type="button" className="on" onClick={() => readParagraph(paragraph)}>
+              {paragraph === 0 ? 'Racconta' : 'Ripeti questa parte'}
+            </button>
+            <button
+              type="button" disabled={paragraph >= story.paragrafi.length - 1}
+              onClick={() => readParagraph(paragraph + 1)}
+            >
+              Continua
+            </button>
+            <button type="button" onClick={() => speak(story.finaleAlternativo)}>
+              Finale diverso
+            </button>
+            <button type="button" onClick={onStopSpeech}>Fermati</button>
+          </div>
+        </div>
+      )}
+
+      {tab === 'studia' && topic && (
+        <div className="studio-block">
+          <label className="studio-field">
+            <span>Argomento</span>
+            <select
+              value={topic.id} aria-label="Scegli argomento"
+              onChange={(event) => {
+                setTopicId(event.target.value); setCheckIndex(0); setCheckShown(false);
+              }}
+            >
+              {argomentiStudio.map((item) => (
+                <option key={item.id} value={item.id}>{item.titolo} · {item.categoria}</option>
+              ))}
+            </select>
+          </label>
+          <div className="studio-actions">
+            <button
+              type="button" className="on"
+              onClick={() => {
+                onAvatarCue('wave', 'parla');
+                speak(`${topic.titolo}. ${topic.spiegazione.join(' ')} Esempio: ${topic.esempio}`);
+              }}
+            >
+              Spiegami semplice
+            </button>
+            <button
+              type="button"
+              onClick={() => speak(`Punti chiave. ${topic.puntiChiave.join('. ')}.`)}
+            >
+              Punti chiave
+            </button>
+            <button type="button" onClick={onStopSpeech}>Fermati</button>
+          </div>
+          <p className="studio-note">
+            Domanda di verifica {checkIndex + 1} di {topic.domandeVerifica.length}:{' '}
+            {topic.domandeVerifica[checkIndex]?.domanda}
+          </p>
+          {checkShown && (
+            <p className="studio-note">
+              Risposta: {topic.domandeVerifica[checkIndex]?.rispostaCorretta}.{' '}
+              {topic.domandeVerifica[checkIndex]?.spiegazione}
+            </p>
+          )}
+          <div className="studio-actions">
+            <button type="button" onClick={() => setCheckShown(true)}>Mostra risposta</button>
+            <button
+              type="button"
+              onClick={() => {
+                setCheckShown(false);
+                setCheckIndex((index) => (index + 1) % topic.domandeVerifica.length);
+              }}
+            >
+              Altra domanda
+            </button>
+          </div>
+          <p className="studio-note">
+            Niente viene salvato: se vuoi conservare un appunto, chiedimi di
+            ricordarlo in Chat o scrivilo in Organizza → Note.
+          </p>
+        </div>
+      )}
+
+      {tab === 'quiz' && quiz && (
+        <div className="studio-block">
+          <p className="studio-note">
+            {quiz.categoria} · {quiz.difficolta} · punti in questa sessione: {quizScore}
+            {' '}(non salvati)
+          </p>
+          <p className="studio-question">{quiz.domanda}</p>
+          <div className="studio-grid">
+            {quiz.opzioni.map((option, index) => (
+              <button
+                key={option} type="button" disabled={quizAnswered !== null}
+                className={quizAnswered === index ? 'on' : ''}
+                onClick={() => answerQuiz(index)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+          <div className="studio-actions">
+            <button type="button" className="on" onClick={nextQuiz}>Prossima domanda</button>
+            <button type="button" onClick={() => speak(quiz.domanda)}>Leggi la domanda</button>
+          </div>
+        </div>
+      )}
+
+      {tab === 'leggi' && (
+        <div className="studio-block">
+          <label className="studio-field">
+            <span>Incolla un testo: lo leggo e lo riassumo qui, sul telefono</span>
+            <textarea
+              value={readText} rows={4} aria-label="Testo da leggere o riassumere"
+              placeholder="Incolla qui il testo…"
+              onChange={(event) => {
+                setReadText(event.target.value); setReadChunk(0); setSummary('');
+              }}
+            />
+          </label>
+          <div className="studio-actions">
+            <button
+              type="button" className="on" disabled={!chunks.length}
+              onClick={() => {
+                onAvatarCue(null, 'parla');
+                speak(chunks[readChunk] ?? '');
+              }}
+            >
+              Leggi {chunks.length ? `(${readChunk + 1}/${chunks.length})` : ''}
+            </button>
+            <button
+              type="button" disabled={readChunk >= chunks.length - 1}
+              onClick={() => setReadChunk((index) => index + 1)}
+            >
+              Parte successiva
+            </button>
+            <button
+              type="button" disabled={!readText.trim()}
+              onClick={() => {
+                const result = summarizeLocalText(readText);
+                setSummary(result.summary);
+                speak(result.summary
+                  ? `Riassunto semplice dalle prime frasi: ${result.summary}`
+                  : 'Non ho trovato frasi da riassumere.');
+              }}
+            >
+              Riassumi semplice
+            </button>
+            <button type="button" onClick={onStopSpeech}>Fermati</button>
+          </div>
+          {summary && <p className="studio-note">Riassunto: {summary}</p>}
+          <p className="studio-note">
+            Limite onesto: senza IA attiva il riassunto usa le prime frasi del
+            testo e non capisce tutto. Il testo non viene salvato e resta in
+            questa schermata finché non lo cancelli; la lettura a voce usa la
+            sintesi del browser, che su alcuni telefoni può elaborare online.
+          </p>
+        </div>
+      )}
+
+      {tab === 'parole' && word && (
+        <div className="studio-block">
+          <p className="studio-question">{word.italiano}</p>
+          {wordShown ? (
+            <p className="studio-note">
+              In inglese: <strong>{word.inglese}</strong>. {word.fraseEsempioItaliano}{' '}
+              {word.fraseEsempioInglese}
+            </p>
+          ) : (
+            <p className="studio-note">Prova a dirla in inglese, poi mostra la risposta.</p>
+          )}
+          <div className="studio-actions">
+            <button type="button" className="on" onClick={() => setWordShown(true)}>
+              Mostra risposta
+            </button>
+            <button
+              type="button"
+              onClick={() => speak(`${word.italiano}. In inglese: ${word.inglese}. ${word.fraseEsempioInglese}`)}
+            >
+              Ascolta
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWordShown(false);
+                setWordIndex((index) => (index + 1) % vocaboli.length);
+              }}
+            >
+              Altra parola
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
