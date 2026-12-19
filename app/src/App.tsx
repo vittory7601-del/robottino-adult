@@ -3243,8 +3243,7 @@ export default function App() {
         title="Tocca per aprire Chat e controllare l’IA locale"
         onClick={openLocalAiFromBadge}
       >
-        <span aria-hidden="true">{localAiIndicator.icon}</span>
-        <span>{localAiIndicator.label}</span>
+        <span className="connection-status-dot" aria-hidden="true" />
       </button>
 
       {continuousDesired && !speaking && (
