@@ -159,7 +159,17 @@ export default function App() {
   const [studioSnapshot, setStudioSnapshot] = useState<boolean>(() => {
     try { return localStorage.getItem(STUDIO_SNAPSHOT_KEY) !== null; } catch { return false; }
   });
+  const [studioSceneObjectRequest, setStudioSceneObjectRequest] = useState<{ id: string; nonce: number } | null>(null);
+  const [studioSceneEnvironment, setStudioSceneEnvironment] = useState<string | null>(null);
   const lastActivityRef = useRef(Date.now());
+  useEffect(() => {
+    if (panel === 'studio' && studioSceneEnvironment) {
+      avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: studioSceneEnvironment });
+    } else {
+      setStudioSceneObjectRequest(null);
+      avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: 'off' });
+    }
+  }, [panel, studioSceneEnvironment, view]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [thinking, setThinking] = useState(false);
   const [draft, setDraft] = useState('');
@@ -3182,6 +3192,11 @@ export default function App() {
           onActivity={markActivity}
           onStudioPreset={applyStudioPreset}
           onRestorePreset={restoreStudioPreset}
+          onStudioObject={(objectId) => {
+            if (panel === 'studio') {
+              setStudioSceneObjectRequest((previous) => ({ id: objectId, nonce: (previous?.nonce ?? 0) + 1 }));
+            }
+          }}
           panelOpen={speaking ? false : panel === 'chat' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
         />
       </section>
@@ -3737,13 +3752,16 @@ export default function App() {
                 avatarRef.current?.sendExpression(expression);
                 if (motion) avatarRef.current?.sendMotion(motion);
               }}
-              onEnvironment={(background) => {
+              onEnvironment={(background, environmentId) => {
                 snapshotVoiceUndo('ambiente Studio');
                 applyPersonalizationPatch({
                   backgroundMode: 'galleria', backgroundGallery: background,
                   backgroundFit: 'cover', sceneSize: 'automatica',
                 });
+                setStudioSceneEnvironment(environmentId);
               }}
+              sceneObjectRequest={studioSceneObjectRequest}
+              onSceneObjectHandled={() => setStudioSceneObjectRequest(null)}
               onLampada={(evening) => {
                 snapshotVoiceUndo('lampada Biblioteca');
                 applyPersonalizationPatch(evening
