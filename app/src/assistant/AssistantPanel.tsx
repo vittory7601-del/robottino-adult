@@ -99,46 +99,30 @@ export default function AssistantPanel({
 
   return (
     <section className="panel chat-panel" aria-label="Chat con Robottino">
-      <div className="voice-bar" aria-label="Controlli voce">
-        <button
-          type="button"
-          className={voiceSettings.enabled ? 'on' : ''}
-          aria-pressed={voiceSettings.enabled}
-          disabled={!synthesisSupported}
-          onClick={() => updateVoice({ enabled: !voiceSettings.enabled })}
-        >
-          {!synthesisSupported ? 'Voce non disponibile' : voiceSettings.enabled ? 'Voce accesa' : 'Voce spenta'}
+      <div className="voice-bar" aria-label="Controlli rapidi">
+        <button type="button" className={voiceSettings.enabled ? 'connection-dot is-on' : 'connection-dot'}
+          aria-label={voiceSettings.enabled ? 'Disattiva voce' : 'Attiva voce'}
+          aria-pressed={voiceSettings.enabled} title={voiceSettings.enabled ? 'Voce attiva' : 'Voce spenta'}
+          disabled={!synthesisSupported} onClick={() => updateVoice({ enabled: !voiceSettings.enabled })}>
+          <span aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          className={listening ? 'on listening' : ''}
-          aria-pressed={listening}
+        <button type="button" className={listening ? 'connection-dot is-listening' : 'connection-dot'}
+          aria-label={listening ? 'Ferma ascolto' : 'Ascolta una frase'} aria-pressed={listening}
           disabled={!recognitionSupported || thinking || speaking || continuousListening}
-          title={continuousListening
-            ? 'Ascolto continuo attivo: usa Ferma ascolto'
-            : speaking ? 'Aspetta che Robottino finisca di parlare' : undefined}
-          onClick={onToggleListening}
-        >
-          {continuousListening ? '🎙 Parla' : listening ? '● Ascolto… ferma' : '🎙 Parla'}
-        </button>
-        <label className={`continuous-toggle${continuousListening ? ' on' : ''}`}>
-          <input
-            type="checkbox"
-            checked={continuousListening}
-            disabled={!recognitionSupported}
-            onChange={(event) => onToggleContinuousListening(event.target.checked)}
-          />
-          <span>{continuousNeedsTap ? 'Ascolto continuo in pausa' : 'Ascolto continuo'}</span>
-        </label>
-        {speaking && (
-          <button type="button" onClick={onStopVoice}>Ferma voce</button>
-        )}
-        <button type="button" className="local-ai-quick" disabled={localAiChecking || localAiBusy}
-          onClick={onCheckLocalAi} title="Accende Usa IA locale e prova /health su questo telefono">
-          {localAiChecking ? 'Connessione IA…' : 'Connetti IA locale'}
-        </button>
+          title={continuousListening ? 'Ascolto continuo attivo' : listening ? 'Ascolto in corso' : 'Microfono'}
+          onClick={onToggleListening}><span aria-hidden="true" /></button>
+        <button type="button" className={continuousListening ? 'connection-dot is-on' : 'connection-dot'}
+          aria-label={continuousNeedsTap ? 'Riprendi ascolto continuo' : continuousListening ? 'Ferma ascolto continuo' : 'Attiva ascolto continuo'}
+          aria-pressed={continuousListening} disabled={!recognitionSupported}
+          title={continuousNeedsTap ? 'Ascolto in pausa' : continuousListening ? 'Ascolto continuo attivo' : 'Ascolto continuo'}
+          onClick={() => onToggleContinuousListening(!continuousListening)}><span aria-hidden="true" /></button>
+        {speaking && <button type="button" className="connection-dot is-speaking"
+          aria-label="Ferma voce" title="Ferma voce" onClick={onStopVoice}><span aria-hidden="true" /></button>}
+        <button type="button" className={`connection-dot local-ai-quick ${localAiChecking ? 'is-checking' : localAiBusy ? 'is-speaking' : localAiSettings.enabled ? 'is-on' : ''}`}
+          aria-label="Controlla connessione IA locale" title="Controlla connessione IA locale"
+          disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}><span aria-hidden="true" /></button>
         <details className="voice-settings">
-          <summary>Voce</summary>
+          <summary aria-label="Impostazioni voce" title="Impostazioni voce">•••</summary>
           <div className="voice-settings-body">
             <label>
               Voce italiana
