@@ -163,6 +163,7 @@ type SheetUi = AvatarView | null;
 
 export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
+  const appRef = useRef<HTMLElement>(null);
   const [view, setView] = useState<AvatarView>('animazioni');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
@@ -184,6 +185,34 @@ export default function App() {
       else window.setTimeout(prefetchAssistantPanel, 0);
     });
     return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
+    // Il banner PWA puo' andare a capo con "Aggiornamento pronto": misuriamo
+    // la sua altezza reale in --pwa-h, cosi' il badge IA resta sempre sotto.
+    const app = appRef.current;
+    if (!app) return;
+    const applyHeight = () => {
+      const banner = app.querySelector<HTMLElement>('.pwa-status');
+      const height = banner && getComputedStyle(banner).display !== 'none'
+        ? banner.getBoundingClientRect().height : 0;
+      app.style.setProperty('--pwa-h', `${Math.round(Math.max(44, height))}px`);
+    };
+    applyHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    let observer: ResizeObserver | null = null;
+    const attach = () => {
+      observer?.disconnect();
+      const banner = app.querySelector<HTMLElement>('.pwa-status');
+      if (!banner) return;
+      observer = new ResizeObserver(applyHeight);
+      observer.observe(banner);
+      applyHeight();
+    };
+    attach();
+    // Il banner compare e scompare (offline, aggiornamento, help).
+    const mutations = new MutationObserver(attach);
+    mutations.observe(app, { childList: true });
+    return () => { observer?.disconnect(); mutations.disconnect(); };
   }, []);
   useEffect(() => {
     if (panel === 'studio' && studioSceneEnvironment) {
@@ -3196,6 +3225,7 @@ export default function App() {
 
   return (
     <main
+      ref={appRef}
       className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}${dockVisible ? '' : ' dock-hidden'}${!pwaOnline || pwaUpdateReady ? ' pwa-alert' : ''}`}
       onPointerDown={handleOutsidePointer}
       onKeyDown={markActivity}
