@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type PointerEvent as React
 import AvatarFrame, {
   type AvatarHandle,
   type AvatarView,
+  type CharacterId,
   type Expression,
   type Motion,
 } from './avatar/AvatarFrame';
@@ -102,6 +103,19 @@ const MOTION_BUTTONS: { motion: Motion; label: string }[] = [
   { motion: 'umbrella', label: 'Ombrello' },
 ];
 
+const CHARACTER_BUTTONS: { id: CharacterId; label: string }[] = [
+  { id: 'robottino', label: 'Robottino' },
+  { id: 'gattino', label: 'Gattino' },
+  { id: 'orsetto', label: 'Orsetto' },
+  { id: 'coniglietto', label: 'Coniglietto' },
+  { id: 'principessa', label: 'Principessa' },
+  { id: 'unicorno', label: 'Unicorno' },
+  { id: 'dinosauro', label: 'Dinosauro' },
+  { id: 'leoncino', label: 'Leoncino' },
+  { id: 'cagnolino', label: 'Cagnolino' },
+  { id: 'pulcino', label: 'Pulcino' },
+];
+
 const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'felice', label: 'Felice' },
   { expression: 'calmo', label: 'Calmo' },
@@ -158,6 +172,7 @@ type SheetUi = AvatarView | null;
 export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
   const [view, setView] = useState<AvatarView>('animazioni');
+  const [selectedCharacter, setSelectedCharacter] = useState<CharacterId>('robottino');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
   const [dockVisible, setDockVisible] = useState(true);
@@ -3300,7 +3315,19 @@ export default function App() {
       )}
 
       {panel === 'movimenti' && (
-        <section className="panel micro-panel" aria-label="Movimenti, espressioni e micro-interazioni">
+        <section className="panel micro-panel" aria-label="Movimenti, personaggi, espressioni e micro-interazioni">
+          <label className="character-picker-label" htmlFor="avatar-character-picker">Personaggio</label>
+          <select id="avatar-character-picker" className="character-picker" value={selectedCharacter}
+            onChange={(event) => {
+              const next = CHARACTER_BUTTONS.find((item) => item.id === event.target.value)?.id;
+              if (!next) return;
+              setSelectedCharacter(next);
+              clearMicroInteraction(false);
+              avatarRef.current?.sendCharacter(next);
+              markActivity();
+            }}>
+            {CHARACTER_BUTTONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
           <div className="motion-grid" aria-label="Movimenti base">
             {MOTION_BUTTONS.map(({ motion, label }) => (
               <button key={motion} type="button"
