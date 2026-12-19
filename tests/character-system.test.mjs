@@ -197,15 +197,18 @@ check('maschere personaggi colore abbinato e bordo senza contrasto', () => {
   for (const [id, mask] of Object.entries(expected)) {
     const definition = system.CHARACTER_DEFINITIONS.find((item) => item.id === id);
     assert.equal(definition.palette.mask, mask, id);
+    assert.equal(definition.palette.body, definition.palette.mask, `${id}: corpo = maschera`);
     assert.equal(definition.palette.border, definition.palette.mask, `${id}: bordo = maschera`);
     assert.equal(definition.palette.eyes, '#7df9ff', `${id}: occhi ciano leggibili`);
   }
   const broken = structuredClone(system.CHARACTER_DEFINITIONS);
   broken[1].palette.border = '#334155';
-  broken[2].slots.outfit = 'bear-scarf-sweater';
+  broken[2].palette.body = '#f4f7ff';
+  broken[3].slots.outfit = 'bear-scarf-sweater';
   const errors = system.validateCharacterDefinitions(broken);
   assert.ok(errors.includes('mask-border-contrast:gattino'));
-  assert.ok(errors.includes('torso-outfit-not-empty:orsetto'));
+  assert.ok(errors.includes('body-mask-color-mismatch:orsetto'));
+  assert.ok(errors.includes('torso-outfit-not-empty:coniglietto'));
 });
 
 check('framing landscape mobile grande per tutti', () => {
@@ -288,6 +291,55 @@ check('nuovi personaggi riconoscibili dai dettagli testa', () => {
     // Dettagli testa agganciati a rig.head, coda/ali a rig.torso.
     assert.equal(rig.head.children.filter((child) => child.userData.characterSlot).length, 2, `${id} head slots`);
   }
+});
+
+check('undici movimenti rig esposti per tutti i personaggi', () => {
+  const motions = ['idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no',
+    'bow', 'sitting', 'bravo', 'hug'];
+  for (const motion of motions) {
+    assert.ok(generator.includes(`'${motion}'`), `movimento ${motion} nel generatore`);
+  }
+  for (const label of ['Fermo', 'Saluta', 'Cammina', 'Balla', 'Salta', 'Sì', 'No',
+    'Inchino', 'Seduto', 'Bravo', 'Abbraccio']) {
+    assert.ok(generator.includes(`'${label}'`), `etichetta ${label}`);
+  }
+  // UI sempre visibile, niente scorrimento nascosto: personaggi 5x2,
+  // movimenti 6+5 portrait/desktop, landscape 10/11/6 su tre righe.
+  assert.ok(generator.includes(".row:nth-child(2){grid-template-columns:repeat(6,minmax(0,1fr))}"));
+  assert.ok(generator.includes(".row:nth-child(2){grid-template-columns:repeat(11,minmax(0,1fr))}"));
+  assert.ok(generator.includes('#app{bottom:208px!important;transition:none!important}'));
+  assert.ok(generator.includes('#app{bottom:106px!important;transition:none!important}'));
+  // Compensazione landscape per pannello più alto con 11 movimenti.
+  assert.ok(generator.includes('(framing.landscapeSmallScale || 1) - 0.16'));
+  assert.ok(generator.includes('(framing.landscapeSmallFov || framing.cameraFovLandscape || 30) + 2'));
+});
+
+check('follow-through secondario leggero e reduced-motion sicuro', () => {
+  assert.ok(generator.includes("motion === 'walking' || motion === 'dance' || motion === 'jump'"));
+  assert.ok(generator.includes('!reducedMotion'));
+  assert.ok(generator.includes("characterSlotGroup(rig.head, 'ears')"));
+  assert.ok(generator.includes("characterSlotGroup(rig.torso, 'tail')"));
+  assert.ok(generator.includes('secondaryAmplitude += (target - secondaryAmplitude)'));
+  // Ampiezze massime contenute: orecchie <=0,034 rad, code <=0,055 rad.
+  const amps = [...generator.matchAll(/secondary(?:Ear|Tail)Amp = \{([^}]*)\}/g)]
+    .flatMap((match) => [...match[1].matchAll(/: (0\.\d+)/g)].map((item) => Number(item[1])));
+  assert.ok(amps.length >= 17 && Math.max(...amps) <= 0.055, JSON.stringify(amps));
+  assert.ok(generator.includes('bounds: function ()'));
+  assert.ok(generator.includes('floorY: -1.22'));
+});
+
+
+check('corpo colore maschera e maschera in avanti, originale ripristinato', () => {
+  const original = system.CHARACTER_DEFINITIONS.find((item) => item.id === 'robottino');
+  assert.equal(original.palette, null, 'Robottino originale senza palette personaggio');
+  for (const definition of system.CHARACTER_DEFINITIONS.slice(1)) {
+    assert.equal(definition.palette.body, definition.palette.mask, definition.id);
+  }
+  assert.ok(generator.includes('var CHARACTER_MASK_FORWARD = 0.075'));
+  assert.ok(generator.includes('facePlate.position.z = originalFacePlateZ +'));
+  assert.ok(generator.includes('(isOriginal ? 0 : CHARACTER_MASK_FORWARD)'));
+  assert.ok(generator.includes('eye.position.z = originalEyeZ[index] +'));
+  assert.ok(generator.includes('paletteState: function ()'));
 });
 
 console.log(`Character system: ${passed}/${passed} PASS`);
