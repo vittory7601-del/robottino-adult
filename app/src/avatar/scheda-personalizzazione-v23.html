@@ -645,6 +645,28 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     scene.add(rim);
 
     var rig = createArticulatedRobot(scene);
+    // Character system condiviso: gli accessori sono figli dei pivot del rig,
+    // quindi seguono tutte le pose senza duplicare il motore di animazione.
+    var characterManager = window.RobottinoCharacterSystem
+      ? window.RobottinoCharacterSystem.createCharacterManager({
+          THREE: THREE,
+          rig: rig,
+          srgbColor: srgbColor,
+          originalPalette: { body: '#7babfb', mask: '#1447c8', border: '#7babfb', eyes: '#2563eb' },
+          applyPalette: function (palette) {
+            if (!palette) return;
+            if (palette.body) rig.setPlushColor(palette.body);
+            if (palette.mask) rig.setMaskColor(palette.mask);
+            if (palette.border) rig.setBorderColor(palette.border);
+            if (palette.eyes) rig.setIrisColor(palette.eyes);
+          }
+        })
+      : null;
+    window.__robottinoSetCharacter = function (id) {
+      if (!characterManager) return false;
+      try { return characterManager.setCharacter(id).ok; }
+      catch (error) { console.error('Cambio personaggio non riuscito', error); return false; }
+    };
     var floor = new THREE.Mesh(
       new THREE.PlaneGeometry(200, 200),
       new THREE.ShadowMaterial({ opacity: 0.13 })
