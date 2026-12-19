@@ -891,7 +891,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   box-shadow:0 5px 16px rgba(0,0,0,.2)!important;
 }
 .local-ai-indicator .connection-status-dot{width:13px;height:13px}
-.app.panel-open .local-ai-indicator{top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom))!important}
+.app.panel-open .local-ai-indicator{display:none!important}
 .app.speaking .local-ai-indicator{top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom))!important}
 .chat-panel{
   max-height:30dvh!important;overflow-y:auto!important;overflow-x:hidden!important;
