@@ -800,3 +800,41 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   .micro-filter-row button{min-height:36px}
   .micro-category-filter select{min-height:38px}
 }
+
+/* Studio 19 dic: pannello basso, pulsanti grandi, personaggio in primo piano. */
+.studio-panel{max-height:52dvh;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.studio-tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.studio-tabs button{min-height:44px;padding:7px 2px;font-size:.86rem}
+.studio-message{margin:0;font-size:.95rem;line-height:1.4}
+.studio-note{margin:0;font-size:.86rem;line-height:1.4;opacity:.88}
+.studio-question{margin:0;font-size:1.05rem;font-weight:650;line-height:1.35}
+.studio-block{display:grid;gap:8px}
+.studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:6px}
+.studio-grid button{min-height:48px;font-size:.95rem}
+.studio-actions{display:flex;flex-wrap:wrap;gap:6px}
+.studio-actions button{min-height:48px;flex:1 1 auto}
+.studio-field{display:grid;gap:5px;font-size:.9rem}
+.studio-field select,.studio-field textarea{min-height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(7,24,46,.92);color:inherit;padding:9px 11px;font:inherit;width:100%}
+@media (orientation:landscape) and (max-height:540px){.studio-panel{max-height:64dvh}.studio-tabs button{min-height:40px}}
+/* Movimenti base: griglia sempre visibile, Salta compreso, niente scorrimento nascosto. */
+.motion-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px}
+.motion-grid button{min-height:48px;font-size:.95rem;font-weight:600}
+.motion-grid.expressions button{min-height:44px;font-weight:540}
+/* Mentre parla resta solo Ferma voce toccabile: badge IA visibile ma inerte. */
+.app.speaking .local-ai-indicator{pointer-events:none}
+
+/* Compattazione 19 dic dopo screenshot: pannelli più bassi, gambe visibili. */
+.studio-panel{max-height:46dvh;gap:6px}
+.studio-tabs button{min-height:42px}
+.studio-grid{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+.studio-grid button{min-height:46px}
+.micro-panel{max-height:48dvh}
+.motion-grid{grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
+.motion-grid button{min-height:44px;font-size:.9rem;padding:7px 4px}
+@media (orientation:landscape) and (max-height:540px){.studio-panel{max-height:66dvh}.micro-panel{max-height:66dvh}}
+@media (orientation:landscape) and (max-height:540px){
+  .studio-panel{max-height:56dvh}
+  .studio-message{font-size:.9rem}
+  .studio-grid button{min-height:42px}
+  .studio-tabs button{min-height:40px}
+}
