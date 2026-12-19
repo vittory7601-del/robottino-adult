@@ -24,7 +24,8 @@ export type AssistantCommand =
   | { type: 'personalization-patch'; patch: Record<string, string | number | boolean> }
   | { type: 'personalization-section'; section: PersonalizationSection }
   | { type: 'micro-interaction'; microId: string; pose: string; symbol: string; chest: string }
-  | { type: 'micro-clear' };
+  | { type: 'micro-clear' }
+  | { type: 'studio-scene'; value: string };
 
 export interface AvatarHandle {
   sendMotion: (motion: Motion) => void;
@@ -220,6 +221,30 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   #microSymbol.object{width:58px;height:58px}
   #microSymbol.show{transform:none}
 }
+
+/* Studio: oggetti di scena ai margini, lasciando libero il centro per Robottino. */
+#studioSceneObjects{position:fixed;inset:0;z-index:4;pointer-events:none}
+#studioSceneObjects[hidden]{display:none!important}
+.studio-scene-object{position:absolute;display:grid;place-items:center;gap:2px;
+  width:62px;min-height:64px;padding:5px 3px;border:1px solid rgba(255,255,255,.55);
+  border-radius:15px;background:rgba(7,24,46,.78);color:#fff;
+  box-shadow:0 5px 18px rgba(0,0,0,.24);font:600 10px/1.1 system-ui,sans-serif;
+  pointer-events:auto;touch-action:manipulation;backdrop-filter:blur(5px)}
+.studio-scene-object .symbol{font-size:25px;line-height:1.1}
+.studio-scene-object[data-position="left-top"]{top:27%;left:max(8px,2.5vw)}
+.studio-scene-object[data-position="right-top"]{top:31%;right:max(8px,2.5vw)}
+.studio-scene-object[data-position="left-bottom"]{bottom:25%;left:max(8px,2.5vw)}
+.studio-scene-object[data-position="right-bottom"]{bottom:24%;right:max(8px,2.5vw)}
+.studio-scene-object:focus-visible{outline:3px solid #fff;outline-offset:3px}
+body.app-speaking #studioSceneObjects{display:none!important}
+@media (max-width:380px){.studio-scene-object{width:54px;min-height:58px}.studio-scene-object .symbol{font-size:22px}}
+@media (orientation:landscape) and (max-height:540px){
+  .studio-scene-object{width:56px;min-height:54px}
+  .studio-scene-object[data-position="left-top"]{top:20%}
+  .studio-scene-object[data-position="right-top"]{top:20%}
+  .studio-scene-object[data-position="left-bottom"]{bottom:18%}
+  .studio-scene-object[data-position="right-bottom"]{bottom:18%}
+}
 </style><script>
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
@@ -227,6 +252,14 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   var BACKGROUNDS = ${JSON.stringify(BACKGROUNDS)};
   var PRESETS = ${JSON.stringify(PRESETS)};
   var EMOTIONS = ${JSON.stringify(EMOTIONS)};
+  var STUDIO_SCENES = {
+    biblioteca: [['libro','Libro','📖'],['lavagna','Quiz','🧑‍🏫'],['lampada','Lampada','💡'],['scrivania','Studio','🪑']],
+    giardino: [['fiore','Fiore','🌸'],['albero','Albero','🌳'],['panchina','Panchina','🪑'],['farfalla','Farfalla','🦋']],
+    cucina: [['tazza','Tazza','☕'],['pianta','Pianta','🪴'],['finestra','Finestra','🪟'],['tavolo','Tavolo','🍽️']],
+    spiaggia: [['ombrellone','Ombrellone','⛱️'],['barchetta','Barchetta','⛵'],['onde','Onde','🌊'],['sabbia','Sabbia','🏖️']],
+    spazio: [['telescopio','Telescopio','🔭'],['pianeta','Pianeta','🪐'],['stella','Stella','⭐'],['luna','Luna','🌙']],
+    aula: [['colori','Colori','🎨'],['banco','Banco','✏️'],['lavagna-aula','Lavagna','🖍️'],['libro-aula','Libro','📚']]
+  };
   var pending = [];
   function clickSelector(selector) {
     var btn = document.querySelector(selector);
@@ -559,6 +592,41 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     symbol.className = command.symbol === 'none' ? '' : ('show' + (MICRO_OBJECTS.indexOf(command.symbol) >= 0 ? ' object' : ''));
     return true;
   }
+  function renderStudioScene(sceneId) {
+    var old = document.getElementById('studioSceneObjects');
+    if (old) old.remove();
+    if (sceneId === 'off') return true;
+    var objects = STUDIO_SCENES[sceneId];
+    if (!objects) return false;
+    var layer = document.createElement('div');
+    layer.id = 'studioSceneObjects';
+    objects.forEach(function (item, index) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'studio-scene-object';
+      button.dataset.objectId = item[0];
+      button.dataset.position = ['left-top','right-top','left-bottom','right-bottom'][index];
+      button.setAttribute('aria-label', 'Tocca ' + item[1]);
+      var symbol = document.createElement('span');
+      symbol.className = 'symbol';
+      symbol.setAttribute('aria-hidden', 'true');
+      symbol.textContent = item[2];
+      var label = document.createElement('span');
+      label.textContent = item[1];
+      button.appendChild(symbol);
+      button.appendChild(label);
+      layer.appendChild(button);
+    });
+    layer.addEventListener('click', function (event) {
+      var button = event.target.closest ? event.target.closest('[data-object-id]') : null;
+      if (!button) return;
+      window.parent.postMessage({
+        source: 'robottino-avatar', type: 'studio-object', value: button.dataset.objectId
+      }, '*');
+    });
+    document.body.appendChild(layer);
+    return true;
+  }
   function runCommand(command) {
     if (command.kind === 'motion') {
       // Direct allowlisted setter in Personalizzazione: hidden quick-motion
@@ -584,6 +652,7 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     if (command.kind === 'personalization-section') return openSection(command.section);
     if (command.kind === 'micro-interaction') return applyMicro(command);
     if (command.kind === 'micro-clear') return clearMicro();
+    if (command.kind === 'studio-scene') return renderStudioScene(command.value);
     return true;
   }
   function tryPending() {
@@ -606,7 +675,10 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     var data = event.data;
     if (!data || data.source !== 'robottino-app') return;
     var selector = null;
-    if (data.type === 'motion' && MOTIONS.indexOf(data.value) >= 0) {
+    if (data.type === 'studio-scene' && (data.value === 'off' || Object.prototype.hasOwnProperty.call(STUDIO_SCENES, data.value))) {
+      queue({ kind: 'studio-scene', value: data.value });
+      return;
+    } else if (data.type === 'motion' && MOTIONS.indexOf(data.value) >= 0) {
       queue({ kind: 'motion', value: data.value });
       return;
     } else if (data.type === 'expression' && EXPRESSIONS.indexOf(data.value) >= 0) {
@@ -739,10 +811,11 @@ interface Props {
   onActivity?: () => void;
   onStudioPreset?: () => void;
   onRestorePreset?: () => void;
+  onStudioObject?: (objectId: string) => void;
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset },
+  { view, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -827,10 +900,11 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       if (data?.source === 'robottino-avatar' && data.type === 'activity') onActivity?.();
       if (data?.source === 'robottino-avatar' && data.type === 'preset-studio') onStudioPreset?.();
       if (data?.source === 'robottino-avatar' && data.type === 'preset-restore') onRestorePreset?.();
+      if (data?.source === 'robottino-avatar' && data.type === 'studio-object' && typeof data.value === 'string') onStudioObject?.(data.value);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onViewChange, onOutsideTap, onActivity, onStudioPreset, onRestorePreset]);
+  }, [onViewChange, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject]);
 
   return (
     <iframe
