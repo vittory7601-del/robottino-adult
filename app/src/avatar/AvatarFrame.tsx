@@ -654,9 +654,15 @@ body.app-speaking #studioSceneObjects{display:none!important}
   function renderStudioScene(sceneId) {
     var old = document.getElementById('studioSceneObjects');
     if (old) old.remove();
-    if (sceneId === 'off') return true;
+    if (sceneId === 'off') {
+      if (typeof window.__robottinoSetStudioScene === 'function') window.__robottinoSetStudioScene('off');
+      return true;
+    }
     var objects = STUDIO_SCENES[sceneId];
     if (!objects) return false;
+    if (['officina','salotto','camera','castello'].indexOf(sceneId) >= 0 &&
+        typeof window.__robottinoSetStudioScene === 'function' &&
+        !window.__robottinoSetStudioScene(sceneId)) return false;
     var layer = document.createElement('div');
     layer.id = 'studioSceneObjects';
     objects.forEach(function (item, index) {
