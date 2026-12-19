@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   argomentiStudio, domandeQuiz, storie, vocaboli,
   type MovimentoSuggerito,
@@ -17,8 +17,10 @@ interface Props {
   onSpeak: (text: string) => void;
   onStopSpeech: () => void;
   onAvatarCue: (motion: StudioMotion | null, expression: StudioExpression) => void;
-  onEnvironment: (background: BackgroundId) => void;
+  onEnvironment: (background: BackgroundId, environmentId: string) => void;
   onLampada: (evening: boolean) => void;
+  sceneObjectRequest: { id: string; nonce: number } | null;
+  onSceneObjectHandled: () => void;
 }
 
 const OBJECT_ICONS: Record<string, string> = {
@@ -40,6 +42,7 @@ const MOTION_MAP: Record<MovimentoSuggerito, StudioMotion> = {
 // e resta solo "Ferma voce".
 export default function StudioPanel({
   voiceEnabled, onSpeak, onStopSpeech, onAvatarCue, onEnvironment, onLampada,
+  sceneObjectRequest, onSceneObjectHandled,
 }: Props) {
   const [tab, setTab] = useState<Tab>('ambienti');
   const [environment, setEnvironment] = useState<StudioEnvironment>(STUDIO_ENVIRONMENTS[0]);
@@ -90,7 +93,7 @@ export default function StudioPanel({
     // Ogni ambiente parte dalla propria luce diurna: non riutilizzare
     // lo stato "sera" della Biblioteca quando si cambia stanza.
     setEvening(false);
-    onEnvironment(env.background);
+    onEnvironment(env.background, env.id);
     onAvatarCue('wave', 'felice');
     speak(`${env.intro} Resta come sfondo anche dopo: di’ “annulla” in Chat per tornare indietro.`);
   };
@@ -111,6 +114,15 @@ export default function StudioPanel({
     if (object.action === 'quiz') setTab('quiz');
     if (object.action === 'studio') setTab('studia');
   };
+
+  // Un tocco su un oggetto disegnato nella scena rientra qui e riusa
+  // esattamente la stessa azione del corrispondente oggetto nel pannello.
+  useEffect(() => {
+    if (!sceneObjectRequest) return;
+    const object = environment.objects.find((item) => item.id === sceneObjectRequest.id);
+    if (object) touchObject(object);
+    onSceneObjectHandled();
+  }, [sceneObjectRequest, environment, onSceneObjectHandled]);
 
   const readParagraph = (index: number) => {
     if (!story) return;
