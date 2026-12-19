@@ -118,7 +118,7 @@ export default function AssistantPanel({
           onClick={() => onToggleContinuousListening(continuousNeedsTap || !continuousListening)}><span aria-hidden="true" /></button>
         {speaking && <button type="button" className="connection-dot is-speaking"
           aria-label="Ferma voce" title="Ferma voce" onClick={onStopVoice}><span aria-hidden="true" /></button>}
-        <button type="button" className={`connection-dot local-ai-quick ${localAiChecking ? 'is-checking' : localAiBusy ? 'is-speaking' : localAiSettings.enabled ? 'is-on' : ''}`}
+        <button type="button" className={`connection-dot local-ai-quick ${localAiChecking ? 'is-checking' : localAiBusy ? 'is-speaking' : localAiStatus.toLowerCase().includes('connessa') ? 'is-on' : localAiStatus.toLowerCase().includes('non raggiungibile') ? 'is-error' : ''}`}
           aria-label="Controlla connessione IA locale" title="Controlla connessione IA locale"
           disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}><span aria-hidden="true" /></button>
         <details className="voice-settings">
