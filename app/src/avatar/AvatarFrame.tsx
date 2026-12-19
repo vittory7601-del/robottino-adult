@@ -285,7 +285,11 @@ body.app-speaking #studioSceneObjects{display:none!important}
     cucina: [['tazza','Tazza','☕'],['pianta','Pianta','🪴'],['finestra','Finestra','🪟'],['tavolo','Tavolo','🍽️']],
     spiaggia: [['ombrellone','Ombrellone','⛱️'],['barchetta','Barchetta','⛵'],['onde','Onde','🌊'],['sabbia','Sabbia','🏖️']],
     spazio: [['telescopio','Telescopio','🔭'],['pianeta','Pianeta','🪐'],['stella','Stella','⭐'],['luna','Luna','🌙']],
-    aula: [['colori','Colori','🎨'],['banco','Banco','✏️'],['lavagna-aula','Lavagna','🖍️'],['libro-aula','Libro','📚']]
+    aula: [['colori','Colori','🎨'],['banco','Banco','✏️'],['lavagna-aula','Lavagna','🖍️'],['libro-aula','Libro','📚']],
+    officina: [['robot','Robot','🤖'],['ingranaggio','Ingranaggio','⚙️'],['pannello','Pannello','🎛️'],['attrezzi','Attrezzi','🧰']],
+    salotto: [['pianoforte','Pianoforte','🎹'],['chitarra','Chitarra','🎸'],['altoparlante','Altoparlante','🔊'],['divano','Divano','🛋️']],
+    camera: [['cuscino','Cuscino','🛏️'],['orologio','Orologio','🕰️'],['comodino','Comodino','🪑'],['finestra-camera','Finestra','🪟']],
+    castello: [['torre','Torre','🏰'],['scudo','Scudo','🛡️'],['scrigno','Scrigno','🧰'],['ponte','Ponte','🌉']]
   };
   // Illustrazioni vettoriali originali per tutti i sei ambienti.
   // Restano dentro i pulsanti accessibili: il disegno non cambia il bridge.
