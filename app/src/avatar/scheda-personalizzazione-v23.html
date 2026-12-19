@@ -3185,6 +3185,86 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
         p.rootY += 0.010 * open - 0.008 * close;
         p.squash = 0.010 * close;
       }
+      } else if (name === 'look_left') {
+        // Guarda a sinistra
+        var lt = phase % 2.8;
+        var env = segment(lt, 0.06, 0.42) * (1 - segment(lt, 2.15, 2.65));
+        p.headYaw = mix(p.headYaw, 0.58, env);
+        p.headPitch = mix(p.headPitch, -0.05, env);
+        p.headRoll = mix(p.headRoll, 0.04, env);
+        p.torsoRoll = mix(p.torsoRoll, 0.07, env);
+        p.leftArmZ = mix(p.leftArmZ, -0.14, env);
+        p.rightArmZ = mix(p.rightArmZ, 0.16, env);
+      } else if (name === 'look_right') {
+        // Guarda a destra
+        var rt = phase % 2.8;
+        var env = segment(rt, 0.06, 0.42) * (1 - segment(rt, 2.15, 2.65));
+        p.headYaw = mix(p.headYaw, -0.58, env);
+        p.headPitch = mix(p.headPitch, -0.05, env);
+        p.headRoll = mix(p.headRoll, -0.04, env);
+        p.torsoRoll = mix(p.torsoRoll, -0.07, env);
+        p.leftArmZ = mix(p.leftArmZ, -0.16, env);
+        p.rightArmZ = mix(p.rightArmZ, 0.14, env);
+      } else if (name === 'think') {
+        // Pensa: mano al mento
+        var tt = phase % 4.2;
+        var env = segment(tt, 0.08, 0.55) * (1 - segment(tt, 3.45, 4.00));
+        p.headPitch = mix(p.headPitch, 0.16, env);
+        p.headYaw = mix(p.headYaw, 0.14, env);
+        p.headRoll = mix(p.headRoll, -0.09, env);
+        p.torsoPitch = mix(p.torsoPitch, 0.05, env);
+        p.rightArmX = mix(p.rightArmX, 0.52, env);
+        p.rightArmY = mix(p.rightArmY, -0.92, env);
+        p.rightArmZ = mix(p.rightArmZ, 0.88, env);
+        p.rightElbowX = mix(p.rightElbowX, -1.32, env);
+        p.rightElbowY = mix(p.rightElbowY, 0.22, env);
+        p.leftArmZ = mix(p.leftArmZ, -0.16, env);
+        p.leftElbowX = mix(p.leftElbowX, -0.22, env);
+      } else if (name === 'come_here') {
+        // Gesto “vieni qui”
+        var ct = phase % 2.7;
+        var env = segment(ct, 0.05, 0.38) * (1 - segment(ct, 2.15, 2.55));
+        var beckon = Math.sin((ct - 0.42) * 6.8) * env;
+        p.rightArmX = mix(p.rightArmX, 0.32, env);
+        p.rightArmY = mix(p.rightArmY, -0.68, env);
+        p.rightArmZ = mix(p.rightArmZ, 1.18 + beckon * 0.28, env);
+        p.rightElbowX = mix(p.rightElbowX, -1.08 + beckon * 0.38, env);
+        p.headYaw = mix(p.headYaw, -0.10, env);
+        p.headPitch = mix(p.headPitch, 0.04, env);
+        p.leftArmZ = mix(p.leftArmZ, -0.14, env);
+      } else if (name === 'umbrella') {
+        // Braccio destro alzato come se tenesse un ombrello
+        var ut = phase % 3.5;
+        var env = segment(ut, 0.08, 0.50) * (1 - segment(ut, 2.90, 3.35));
+        p.rightArmX = mix(p.rightArmX, 0.25, env);
+        p.rightArmY = mix(p.rightArmY, -0.35, env);
+        p.rightArmZ = mix(p.rightArmZ, 1.85, env);
+        p.rightElbowX = mix(p.rightElbowX, -0.45, env);
+        p.headPitch = mix(p.headPitch, 0.08, env);
+        p.headYaw = mix(p.headYaw, 0.06, env);
+        p.torsoRoll = mix(p.torsoRoll, -0.04, env);
+        p.leftArmZ = mix(p.leftArmZ, -0.18, env);
+        p.leftElbowX = mix(p.leftElbowX, -0.22, env);
+        p.rightArmZ += Math.sin(elapsed * 1.8) * 0.04 * env;
+      } else if (name === 'pick_object') {
+        // Si china e prende
+        var pt = phase % 2.9;
+        var bend = segment(pt, 0.08, 0.55) * (1 - segment(pt, 1.95, 2.50));
+        var reach = segment(pt, 0.32, 0.72) * (1 - segment(pt, 1.65, 2.10));
+        p.rootY = mix(0, -0.11, bend);
+        p.torsoPitch = mix(0, 0.42, bend);
+        p.headPitch = mix(0, 0.22, bend);
+        p.leftArmX = mix(0, 0.38, reach);
+        p.rightArmX = mix(0, 0.52, reach);
+        p.leftArmZ = mix(-0.14, -0.52, reach);
+        p.rightArmZ = mix(0.14, 0.68, reach);
+        p.leftElbowX = mix(-0.15, -0.78, reach);
+        p.rightElbowX = mix(-0.15, -1.02, reach);
+        p.leftLegX = mix(0, -0.22, bend);
+        p.rightLegX = mix(0, -0.16, bend);
+        p.leftKneeX = mix(0, 0.42, bend);
+        p.rightKneeX = mix(0, 0.32, bend);
+      }
       return p;
     }
 
