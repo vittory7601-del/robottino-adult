@@ -838,3 +838,22 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   .studio-grid button{min-height:42px}
   .studio-tabs button{min-height:40px}
 }
+
+
+/* Oggetti dello Studio: tessere visive compatte e distinguibili al tocco. */
+.studio-grid .studio-object{
+  display:flex;align-items:center;justify-content:flex-start;gap:10px;
+  min-height:58px;padding:8px 12px;text-align:left;
+  background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.18);
+}
+.studio-grid .studio-object:active{transform:scale(.98)}
+.studio-object-icon{
+  display:grid;place-items:center;flex:0 0 38px;height:38px;
+  border-radius:11px;background:rgba(124,196,255,.14);
+  font-size:1.45rem;line-height:1;
+}
+.studio-object span:last-child{font-weight:650}
+@media (max-width:380px){
+  .studio-grid .studio-object{gap:7px;padding:7px 9px}
+  .studio-object-icon{flex-basis:32px;height:32px;font-size:1.25rem}
+}
