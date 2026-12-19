@@ -278,7 +278,7 @@ body.app-speaking #studioSceneObjects{display:none!important}
     spazio: [['telescopio','Telescopio','🔭'],['pianeta','Pianeta','🪐'],['stella','Stella','⭐'],['luna','Luna','🌙']],
     aula: [['colori','Colori','🎨'],['banco','Banco','✏️'],['lavagna-aula','Lavagna','🖍️'],['libro-aula','Libro','📚']]
   };
-  // Illustrazioni vettoriali originali per il primo ambiente pilota.
+  // Illustrazioni vettoriali originali per tutti i sei ambienti.
   // Restano dentro i pulsanti accessibili: il disegno non cambia il bridge.
   var STUDIO_OBJECT_ART = {
     libro: '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="88" rx="43" ry="7" fill="#172b45" opacity=".18"/><path d="M12 19 Q35 10 59 25 V83 Q34 69 12 78Z" fill="#b85d45" stroke="#713e35" stroke-width="3"/><path d="M108 19 Q84 10 60 25 V83 Q85 69 108 78Z" fill="#d77b50" stroke="#713e35" stroke-width="3"/><path d="M17 25 Q36 19 55 30 V75 Q35 65 17 70Z" fill="#fff3c4"/><path d="M103 25 Q84 19 65 30 V75 Q85 65 103 70Z" fill="#fff9df"/><path d="M60 25 V84" stroke="#70463b" stroke-width="3"/><path d="M25 35 Q39 31 50 38 M25 44 Q39 40 50 47 M70 38 Q83 31 96 35 M70 47 Q83 40 96 44" fill="none" stroke="#b48b55" stroke-width="2.5" stroke-linecap="round"/></svg>',
@@ -653,7 +653,7 @@ body.app-speaking #studioSceneObjects{display:none!important}
       button.dataset.objectId = item[0];
       button.dataset.position = ['left-top','right-top','left-bottom','right-bottom'][index];
       button.setAttribute('aria-label', 'Tocca ' + item[1]);
-      if (sceneId === 'biblioteca' && STUDIO_OBJECT_ART[item[0]]) {
+      if (STUDIO_OBJECT_ART[item[0]]) {
         button.classList.add('is-illustrated');
         var illustration = document.createElement('span');
         illustration.className = 'illustration';
