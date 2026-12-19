@@ -1766,7 +1766,7 @@ input[type=range]{width:100%;height:32px}
 
     function animate(){
       requestAnimationFrame(animate);
-      var dt = Math.min(clock.getDelta(), 0.05);
+      var dt = Math.min(clock.getDelta(), 0.25);
       elapsed += dt;
 
       // Le azioni finite si concludono automaticamente e tornano alla posa neutra.
@@ -1784,12 +1784,17 @@ input[type=range]{width:100%;height:32px}
         target = blendPoses(previous, target, smoothstep(blendAge / blendTime));
       }
 
-      Object.keys(pose).forEach(function(k){
-        var omega = (k === 'rootY' || k === 'squash') ? 18 : 11;
-        var result = smoothDamp(pose[k], target[k], poseVelocity[k], omega, dt);
-        pose[k] = result.value;
-        poseVelocity[k] = result.velocity;
-      });
+      // Integrazione stabile anche dopo un frame lento: piccoli sotto-passi.
+      var poseSteps = Math.max(1, Math.ceil(dt / 0.05));
+      var poseDt = dt / poseSteps;
+      for (var step = 0; step < poseSteps; step++) {
+        Object.keys(pose).forEach(function(k){
+          var omega = (k === 'rootY' || k === 'squash') ? 18 : 11;
+          var result = smoothDamp(pose[k], target[k], poseVelocity[k], omega, poseDt);
+          pose[k] = result.value;
+          poseVelocity[k] = result.velocity;
+        });
+      }
 
       // Squash massimo 3%, compensato in altezza cosi' i piedi
       // restano appoggiati durante preparazione e atterraggio.
