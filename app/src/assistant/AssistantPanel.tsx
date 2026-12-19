@@ -230,9 +230,9 @@ export default function AssistantPanel({
             >
               Salva indirizzo
             </button>
-            <button type="button" disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}>
-              {localAiChecking ? 'Connessione in corso…' : 'Connetti IA locale'}
-            </button>
+            <button type="button" className={`connection-dot local-ai-quick ${localAiChecking ? 'is-checking' : localAiStatus.toLowerCase().includes('connessa') ? 'is-on' : localAiStatus.toLowerCase().includes('non raggiungibile') ? 'is-error' : ''}`}
+              aria-label="Controlla connessione IA locale" title="Controlla connessione IA locale"
+              disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}><span aria-hidden="true" /></button>
             {localAiChecking && onStopLocalAiCheck && (
               <button type="button" onClick={onStopLocalAiCheck}>Ferma controllo</button>
             )}
