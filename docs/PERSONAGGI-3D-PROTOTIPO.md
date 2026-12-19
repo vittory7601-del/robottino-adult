@@ -8,6 +8,14 @@ landscape mobile, code/maschere) + modifica Betty 18 dic 20:45 (maschere
 senza bordo e colore abbinato, pancia pulita) + Betty 18 dic 21:05
 «Ora fai restanti personaggi»: aggiunti Principessa, Unicorno, Dinosauro,
 Leoncino, Cagnolino, Pulcino. Selettore completo a 10 personaggi.
+Betty 19 dic 01:18 «Continua con le animazioni»: esposti tutti gli
+11 movimenti reali del rig per tutti i 10 personaggi (aggiunti Cammina,
+Inchino, Seduto, Bravo), con follow-through secondario leggero di
+orecchie/code/criniera in Cammina/Balla/Salta. Betty 19 dic 01:21
+«Manca salta»: Salta reso chiaramente visibile senza scorrimento nascosto
+in portrait/landscape/desktop. Betty 19 dic 01:45: corpo dei 9 personaggi
+dello stesso colore della maschera e maschera in avanti al livello del
+viso; Robottino originale invariato (conferma Betty).
 Non pubblicato in questa passata, nessun merge. Galaxy A15 **NON TESTATO**.
 
 ## Obiettivo
@@ -132,6 +140,19 @@ Regole anti-duplicazione:
   Orsetto 1,05×1,08 quasi tonda, Coniglietto 1,04×1,12 stretta/alta).
   Robottino ripristina 1×1, montatura, palette e maschera precedenti;
   Classica/Con viso/Dolce intatte;
+- **corpo colore maschera** (Betty 19 dic 01:45): per i 9 personaggi
+  `palette.body === palette.mask`; il materiale peluche condiviso colora
+  testa, torso, braccia, mani, gambe e piedi nella tinta del volto,
+  simbolo `>-` ciano luminoso e cuoricino restano leggibili, pancia
+  pulita. Robottino originale escluso: palette e aspetto precedenti
+  ripristinati esattamente tornando a Robottino;
+- **maschera in avanti al livello del viso** (Betty 19 dic 01:45):
+  `FacePlate` e occhi avanzano di 0,075 rispetto alla posizione incassata
+  originale (fronte maschera circa z 0,415 contro fronte testa 0,409),
+  senza bordo/montatura e senza sporgere come scatola staccata.
+  Muso/becco/guance/dettagli slot mask erano già a z 0,42-0,50 e restano
+  aderenti/leggibili in tutti i movimenti. Robottino ripristina le
+  posizioni originali incassate con montatura;
 - **pancia/petto puliti**: slot `outfit: 'none'` per tutti i personaggi,
   nessun collare, campanella, gilet, sciarpa, salopette, fiocco, bottoni,
   gonna o oggetto staccato/non aderente sul torso. Sul torso resta solo la
@@ -149,7 +170,7 @@ precedenti ripristinati.
 
 ### Gattino
 
-- base perla, maschera albicocca/corallo senza bordo;
+- corpo e maschera albicocca/corallo senza bordo, maschera in avanti;
 - strisce fronte marrone scuro, musetto crema, nasino rosa, baffi ciano corti;
 - orecchie triangolari albicocca con interno crema;
 - coda curva laterale/posteriore con punta crema e strisce;
@@ -158,7 +179,7 @@ precedenti ripristinati.
 
 ### Orsetto
 
-- base perla, maschera miele/marrone senza bordo, sopracciglia miele;
+- corpo e maschera miele/marrone senza bordo, maschera in avanti, sopracciglia miele;
 - muso crema, naso marrone, guance miele;
 - orecchie grandi tonde miele con interno crema;
 - coda corta sferica crema sul fianco sinistro basso, leggermente
@@ -168,7 +189,7 @@ precedenti ripristinati.
 
 ### Coniglietto
 
-- base perla, maschera lavanda senza bordo, ciuffo lavanda chiaro;
+- corpo e maschera lavanda senza bordo, maschera in avanti, ciuffo lavanda chiaro;
 - musetto bianco, nasino/guance rosa, Classica senza bocca e senza denti;
 - orecchie lunghe lavanda/perla con interno rosa, destra con punta piegata;
 - ponpon bianco sul fianco sinistro basso con ombra rosa, leggermente
@@ -178,7 +199,7 @@ precedenti ripristinati.
 
 ### Principessa
 
-- volto rosa/porpora senza bordo, guance rosa, ciglia piccole;
+- corpo e volto rosa/porpora senza bordo, maschera in avanti, guance rosa, ciglia piccole;
 - corona oro aderente alla sommità testa: fascia, cinque punte, gemme
   incastonate; frangia a festoni e ciocche laterali aderenti, occhi liberi;
 - nessuna gonna, mantellina o oggetto su pancia/petto; nessuna coda;
@@ -186,7 +207,7 @@ precedenti ripristinati.
 
 ### Unicorno
 
-- volto lavanda senza bordo, musetto chiaro, narici, guance rosa;
+- corpo e volto lavanda senza bordo, maschera in avanti, musetto chiaro, narici, guance rosa;
 - corno oro centrato con base aderente e anelli a spirale, orecchie
   piccole, ciuffo e criniera arcobaleno morbida aderente ai lati/retro
   testa senza coprire il volto;
@@ -195,7 +216,7 @@ precedenti ripristinati.
 
 ### Dinosauro
 
-- volto verde senza bordo, creste sopracciliari morbide, musetto chiaro,
+- corpo e volto verde senza bordo, maschera in avanti, creste sopracciliari morbide, musetto chiaro,
   narici, guance verdi; niente denti spaventosi;
 - placche morbide aderenti ad arco sulla sommità testa, visibili anche
   frontalmente, e sulla coda spessa laterale/posteriore;
@@ -203,7 +224,7 @@ precedenti ripristinati.
 
 ### Leoncino
 
-- volto miele/arancio senza bordo, muso crema, naso marrone, puntini baffi;
+- corpo e volto miele/arancio senza bordo, maschera in avanti, muso crema, naso marrone, puntini baffi;
 - criniera folta ad anello intorno alla testa, dietro il volto e aderente,
   orecchie tonde davanti alla criniera;
 - coda lunga laterale/posteriore con ciuffo marrone;
@@ -211,7 +232,7 @@ precedenti ripristinati.
 
 ### Cagnolino
 
-- volto caramello/marrone senza bordo, macchia scura intorno all'occhio
+- corpo e volto caramello/marrone senza bordo, maschera in avanti, macchia scura intorno all'occhio
   destro dietro l'occhio luminoso, muso crema, naso marrone, lentiggini;
 - orecchie lunghe cadenti aderenti ai lati della testa con interno chiaro;
 - coda curva laterale/posteriore con punta crema;
@@ -219,7 +240,7 @@ precedenti ripristinati.
 
 ### Pulcino
 
-- volto giallo caldo senza bordo, guance arancio, ciglia piccole;
+- corpo e volto giallo caldo senza bordo, maschera in avanti, guance arancio, ciglia piccole;
 - ciuffo di tre piume morbide sulla sommità;
 - becco arancio piccolo integrato al centro basso del volto, base
   aderente alla maschera, non staccato;
@@ -232,36 +253,47 @@ personaggi (blu notte originale per Robottino), occhi
 ciano piccoli e ravvicinati, Classica senza bocca, corpo corto a pera,
 simbolo `>-`, braccia corte, gambe piccole, niente proporzioni umanoidi.
 Nota: nella scheda esistente testa e corpo condividono un unico materiale
-peluche. Per rispettare la proposta design, i personaggi mantengono base
-perla e identità da maschera/orecchie/coda, invece di colorare tutto
-il corpo. Separare testa bianco-perla da corpo azzurro/colorato richiederebbe
-modificare materiali nella scheda o nel ponte di integrazione, da fare solo
-dopo approvazione visiva.
+peluche; con la regola Betty 19 dic 01:45 questo significa che nei
+personaggi testa, torso, braccia e gambe prendono tutti il colore della
+maschera, mentre Robottino originale resta invariato. Orecchie, code,
+criniere e cuscinetto mano conservano i loro accenti aderenti.
 
 ## UI prototipo
 
 - personaggio intero in primo piano;
-- pannello discreto in basso: 10 personaggi sempre visibili senza
-  scorrimento nascosto (portrait/desktop griglia 5×2; landscape mobile
-  riga unica da 10), poi movimenti ed espressioni;
-- movimenti: Fermo, Saluta, Balla, Salta, Sì, No, Abbraccio;
+- pannello discreto in basso: 10 personaggi, 11 movimenti e 6 espressioni
+  sempre visibili senza scorrimento nascosto. Portrait/desktop:
+  personaggi griglia 5×2, movimenti 6+5, espressioni 6, pannello circa
+  204px e area personaggio sopra (`#app` bottom 208px);
+- movimenti completi del rig per tutti i 10 personaggi: Fermo, Saluta,
+  **Cammina**, Balla, Salta, Sì, No, **Inchino**, **Seduto**, **Bravo**,
+  Abbraccio. Sono i movimenti reali già presenti nella scheda
+  (`idle/wave/walking/dance/jump/yes/no/bow/sitting/bravo/hug`), con
+  dissolvenza pose e molla criticamente smorzata esistenti: cambio
+  movimento senza scatti, Seduto con blend più lungo (0,95s);
 - espressioni: Felice, Calmo, Sorpreso, Triste, Ascolta, Parla;
+- follow-through secondario leggero solo nel prototipo generato:
+  rotazioni piccolissime degli slot `ears`/`tail` già agganciati a
+  testa/torso durante Cammina/Balla/Salta, inviluppo smorzato in entrata
+  e uscita, ampiezze massime orecchie 0,034 rad e code 0,055 rad
+  (ridotte per corona/corno/cresta/criniera). Nessuna geometria nuova,
+  nessun oggetto sulla pancia, simbolo/cuore liberi;
 - portrait mobile e desktop;
 - framing per personaggio: portrait Coniglietto/Unicorno scala 0,80,
   Principessa/Leoncino 0,82 (corona/criniera), altri 0,84; desktop scala
   0,84 e FOV per altezza (Coniglietto 38°, Unicorno 36°, Leoncino 33°,
   Principessa 32°, Dinosauro/Pulcino 31°); **landscape mobile**
-  (altezza ≤540px, es. 844×390): pannello compatto su due righe
-  (10 personaggi in riga unica, movimenti+espressioni sotto), scala
-  canvas 1,06 con origine 63% e FOV per altezza reale incluse
-  orecchie/corona/corno/cresta (Robottino 32°, Gattino 36°, Orsetto 35°,
-  Coniglietto 39°, Principessa 35°, Unicorno 38°, Dinosauro 34°,
-  Leoncino 36°, Cagnolino 33°, Pulcino 34°): tutti grandi, interi e in
-  primo piano, 23 controlli raggiungibili senza scorrimento, stato a
+  (altezza ≤540px, es. 844×390): pannello compatto su tre righe
+  (10 personaggi, 11 movimenti, 6 espressioni), circa 102px, scala
+  canvas 0,90 con origine 63% e FOV per altezza reale +2° di
+  compensazione (Robottino 34°, Gattino 38°, Orsetto 37°,
+  Coniglietto 41°, Principessa 37°, Unicorno 40°, Dinosauro 36°,
+  Leoncino 38°, Cagnolino 35°, Pulcino 36°): tutti grandi, interi e in
+  primo piano, 27 controlli raggiungibili senza scorrimento, stato a
   sinistra senza coprire la testa;
 - `prefers-reduced-motion`: movimenti diversi da Fermo disabilitati nel
-  prototipo e stato dichiarato in UI. Il respiro/idle interno della scheda
-  resta quello esistente.
+  prototipo, follow-through secondario a zero e stato dichiarato in UI.
+  Il respiro/idle interno della scheda resta quello esistente.
 
 ## File toccati / non toccati
 
@@ -290,11 +322,17 @@ Non toccati:
 - `node tests/character-system.test.mjs`;
 - `npm test`, `npm run typecheck`, `npm run build`;
 - headless Chromium mobile/desktop: cambio 10 personaggi ripetuto, slot unici,
-  movimenti/espressioni, screenshot, 0 richieste esterne, 0 errori console.
+  movimenti/espressioni, screenshot, 0 richieste esterne, 0 errori console;
+- headless animazioni: matrice 10 personaggi × 11 movimenti portrait,
+  copertura movimenti nuovi landscape/desktop, sequenze screenshot
+  Cammina/Inchino/Seduto/Bravo, ingombro proiettato sopra il pannello,
+  altezza rispetto al pavimento, transizioni, reduced-motion,
+  storage read-only sentinella.
 
 Evidenze fuori repo:
 `workspace/your_files/robottino-adult/check-personaggi-prototipo-18dic/`
-con report, headless JSON, screenshot/contact sheet e diff.
+con report, headless JSON, screenshot/contact sheet e diff; passata
+animazioni in `animazioni/` nella stessa cartella.
 
 Galaxy A15 reale: **NON TESTATO** — fluidità, leggibilità pannello, orecchie
 lunghe/corona/corno in portrait, code durante rotazione, batteria/calore e tocco restano da

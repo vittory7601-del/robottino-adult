@@ -9,7 +9,7 @@ import {
 export type ActionRisk = 'safe' | 'confirm' | 'touch';
 export type NavigationTarget =
   | 'chat' | 'movimenti' | 'personalizza' | 'altro' | 'animazioni'
-  | 'organizza' | 'benessere' | 'fotocamera' | 'dati';
+  | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | 'studio';
 export type PersonalizationSection =
   | 'nome' | 'colori' | 'maschera' | 'aspetto' | 'accessori'
   | 'personalita' | 'sfondo' | 'fumetto' | 'salva';
@@ -84,7 +84,7 @@ const def = (
 ): ActionDefinition => ({ id, description, parameters, risk, reversible, examples });
 
 export const ACTION_REGISTRY: readonly ActionDefinition[] = [
-  def('navigation.open', 'Apri una sezione o pannello', { target: 'chat|movimenti|personalizza|altro|animazioni|organizza|benessere|fotocamera|dati', section: 'sezione Personalizza facoltativa' }, 'safe', true, ['Apri Personalizza, sezione Accessori', 'Apri Organizza']),
+  def('navigation.open', 'Apri una sezione o pannello', { target: 'chat|movimenti|personalizza|altro|animazioni|organizza|benessere|fotocamera|dati|studio', section: 'sezione Personalizza facoltativa' }, 'safe', true, ['Apri Personalizza, sezione Accessori', 'Apri Organizza']),
   def('navigation.close', 'Chiudi pannello o sezione', { target: 'destinazione facoltativa' }, 'safe', true, ['Chiudi Chat']),
   def('navigation.home', 'Mostra solo Robottino', {}, 'safe', true, ['Mostra solo Robottino']),
   def('navigation.back', 'Torna alla vista precedente', {}, 'safe', true, ['Torna indietro']),
@@ -146,14 +146,14 @@ export function validateVoiceAction(value: unknown): ValidationResult {
   const fail = (error: string): ValidationResult => ({ ok: false, error });
   switch (value.id) {
     case 'navigation.open':
-      if (!oneOf(value.target, ['chat', 'movimenti', 'personalizza', 'altro', 'animazioni', 'organizza', 'benessere', 'fotocamera', 'dati'])) return fail('Destinazione non consentita.');
+      if (!oneOf(value.target, ['chat', 'movimenti', 'personalizza', 'altro', 'animazioni', 'organizza', 'benessere', 'fotocamera', 'dati', 'studio'])) return fail('Destinazione non consentita.');
       if (value.section !== undefined && !oneOf(value.section, ['nome', 'colori', 'maschera', 'aspetto', 'accessori', 'personalita', 'sfondo', 'fumetto', 'salva'])) return fail('Sezione non consentita.');
       break;
     case 'navigation.close':
-      if (value.target !== undefined && !oneOf(value.target, ['chat', 'movimenti', 'personalizza', 'altro', 'animazioni', 'organizza', 'benessere', 'fotocamera', 'dati'])) return fail('Destinazione non consentita.');
+      if (value.target !== undefined && !oneOf(value.target, ['chat', 'movimenti', 'personalizza', 'altro', 'animazioni', 'organizza', 'benessere', 'fotocamera', 'dati', 'studio'])) return fail('Destinazione non consentita.');
       break;
     case 'help.context':
-      if (!oneOf(value.topic, ['chat', 'movimenti', 'personalizza', 'altro', 'animazioni', 'organizza', 'benessere', 'fotocamera', 'dati', 'nome', 'colori', 'maschera', 'aspetto', 'accessori', 'personalita', 'sfondo', 'fumetto', 'salva', 'personalizzazione', 'timer', 'generale'])) return fail('Argomento aiuto non consentito.');
+      if (!oneOf(value.topic, ['chat', 'movimenti', 'personalizza', 'altro', 'animazioni', 'organizza', 'benessere', 'fotocamera', 'dati', 'studio', 'nome', 'colori', 'maschera', 'aspetto', 'accessori', 'personalita', 'sfondo', 'fumetto', 'salva', 'personalizzazione', 'timer', 'generale'])) return fail('Argomento aiuto non consentito.');
       break;
     case 'personalization.color':
       if (!oneOf(value.part, ['body', 'mask', 'border', 'eyes', 'skin']) || !HEX.test(String(value.color)) || typeof value.label !== 'string' || !value.label.trim()) return fail('Colore non valido.');
@@ -416,7 +416,8 @@ export const HELP_TEXTS: Record<HelpTopic, string> = {
   sfondo: 'Puoi dire: “vai allo Studio moderno”, “ambiente spiaggia”, “stanza di notte”, “sfondo originale” o “grandezza in scena media”.',
   fumetto: 'Puoi dire: “accendi il fumetto”, “spegni il fumetto”, “simbolo cuore” o “nessun simbolo”.',
   salva: 'Puoi dire: “salva questo look come Sera”, “richiama configurazione Sera”, “duplica configurazione Sera” o “elimina configurazione Sera”.',
-  altro: 'Puoi dire: “apri Organizza”, “apri Benessere”, “apri Fotocamera”, “apri Dati” o “Studio moderno”.',
+  altro: 'Puoi dire: “apri Studio storie”, “apri Organizza”, “apri Benessere”, “apri Fotocamera”, “apri Dati” o “Studio moderno”.',
+  studio: 'In Studio trovi storie, aiuto per studiare, quiz, lettura e parole. Tocca un ambiente, per esempio la Biblioteca, poi un oggetto.',
   organizza: 'Puoi dire: “timer pasta otto minuti”, “cosa devo fare oggi?”, “aggiungi latte alla lista della spesa” o “nota: chiama Marco”.',
   timer: 'Puoi dire: “timer pasta otto minuti”. Pausa, ripresa e tempo rimasto completi arrivano nella Fase 12B.',
   benessere: 'Puoi dire: “respirazione”, “pausa occhi”, “stretching” o aprire Benessere con la voce.',
@@ -637,7 +638,7 @@ function parseNavigation(text: string): ParseResult | null {
   if (/^(torna indietro|indietro|torna alla vista precedente)$/.test(text)) {
     return { status: 'actions', actions: [{ id: 'navigation.back' }], reply: 'Torno indietro.', toneKind: 'neutral' };
   }
-  const close = text.match(/^(?:chiudi|nascondi)(?: la| il| le| lo)? ?(chat|movimenti|personalizza|personalizzazione|altro|animazioni|organizza|benessere|fotocamera|dati)?$/);
+  const close = text.match(/^(?:chiudi|nascondi)(?: la| il| le| lo)? ?(chat|movimenti|personalizza|personalizzazione|altro|animazioni|organizza|benessere|fotocamera|dati|studio)?$/);
   if (close) {
     const target = close[1] === 'personalizzazione' ? 'personalizza' : close[1] as NavigationTarget | undefined;
     return { status: 'actions', actions: [{ id: 'navigation.close', target }], reply: 'Chiudo.', toneKind: 'neutral' };
@@ -667,6 +668,7 @@ function parseNavigation(text: string): ParseResult | null {
     ['organizza', 'Organizza', ['organizza']], ['benessere', 'Benessere', ['benessere']],
     ['fotocamera', 'Fotocamera', ['fotocamera', 'camera fotografica']],
     ['dati', 'Dati', ['dati', 'dati e privacy', 'backup']],
+    ['studio', 'Studio', ['sezione studio', 'studio storie', 'storie e studio']],
   ];
   for (const [target, label, words] of targets) {
     if (words.some((word) => hasPhrase(text, word))) {
@@ -691,7 +693,7 @@ function parseHelp(text: string, context: VoiceContext): ParseResult | null {
     ['sfondo', ['sfondo']], ['fumetto', ['fumetto']], ['salva', ['configurazioni', 'salva']],
     ['timer', ['timer']], ['organizza', ['organizza']], ['benessere', ['benessere']],
     ['fotocamera', ['fotocamera']], ['dati', ['dati']], ['movimenti', ['movimenti']],
-    ['animazioni', ['animazioni']], ['chat', ['chat']],
+    ['animazioni', ['animazioni']], ['chat', ['chat']], ['studio', ['studio storie', 'sezione studio']],
   ];
   for (const [candidate, words] of topics) {
     if (words.some((word) => hasPhrase(text, word))) { topic = candidate; break; }
@@ -922,7 +924,7 @@ function parsePersonalization(text: string): ParseResult | null {
     return { status: 'clarify', reply: 'Quale parte e di che colore? Per esempio: “tuta rosso corallo”.', toneKind: 'error' };
   }
   if (/^(?:vai|apri|portami)(?: allo| alla| a| in)? studio$/.test(text)) {
-    return { status: 'clarify', reply: 'Intendi Studio moderno o Studio domestico?', toneKind: 'error' };
+    return { status: 'clarify', reply: 'Intendi la sezione Studio con storie e quiz, lo Studio moderno o lo Studio domestico? Di’ “apri studio storie” per la sezione.', toneKind: 'error' };
   }
   return null;
 }

@@ -69,6 +69,7 @@ import {
 } from './assistant/backup';
 import type { DataCategory } from './assistant/DataPanel';
 const DataPanel = lazy(() => import('./assistant/DataPanel'));
+const StudioPanel = lazy(() => import('./assistant/StudioPanel'));
 import {
   cameraFacingLabel, parseVisionCommand, type CameraFacing,
 } from './assistant/vision';
@@ -104,8 +105,8 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'parla', label: 'Parla' },
 ];
 
-type Panel = 'chat' | 'movimenti' | 'altro' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | null;
-type SecondaryPanel = 'chat' | 'organizza' | 'benessere' | 'fotocamera' | 'dati';
+type Panel = 'chat' | 'movimenti' | 'altro' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | 'studio' | null;
+type SecondaryPanel = 'chat' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | 'studio';
 
 const CHOICES_KEY = 'robottino-adult-personalizzazione-v1';
 const BACKGROUND_KEY = 'robottino-adult-sfondo-v1';
@@ -858,6 +859,7 @@ export default function App() {
     if (panel === 'chat' && next !== 'chat') stopVoiceAndListening();
     if (panel === 'chat' && next === 'chat') stopVoiceAndListening();
     if (panel === 'benessere' && next !== 'benessere') speechRef.current?.stop();
+    if (panel === 'studio' && next !== 'studio') speechRef.current?.stop();
     setSheetUi(null);
     setPanel((current) => (current === next ? null : next));
   };
@@ -889,9 +891,14 @@ export default function App() {
     const active = document.activeElement as HTMLElement | null;
     if (active && active.matches('input, textarea, select, [contenteditable="true"]')) return true;
     // Confirmation/editing surfaces and open detail sections stay put.
+    // Solo il pannello visibile: i pulsanti .danger esistono solo durante
+    // una conferma di cancellazione; details aperti non devono bloccare
+    // per sempre la chiusura (audit 19 dic), conferme sì.
     return Boolean(document.querySelector(
-      '.panel:not([hidden]) [role="alertdialog"], .panel:not([hidden]) .data-preview, '
-      + '.panel:not([hidden]) button.danger, .panel:not([hidden]) details[open]',
+      '.panel-shell:not([hidden]) button.danger, '
+      + '.panel-shell:not([hidden]) [role="alertdialog"], '
+      + '.panel-shell:not([hidden]) .data-preview, '
+      + 'main > .panel [role="alertdialog"]',
     ));
   };
 
@@ -1039,7 +1046,7 @@ export default function App() {
       const idle = Date.now() - lastActivityRef.current;
       if ((panel || sheetUi) && idle >= 14_000 && !autoHideBlocked()) {
         if (panel === 'chat') stopVoiceAndListening();
-        if (panel === 'benessere') speechRef.current?.stop();
+        if (panel === 'benessere' || panel === 'studio') speechRef.current?.stop();
         setPanel(null);
         setSheetUi(null);
         lastActivityRef.current = Date.now();
@@ -1073,7 +1080,7 @@ export default function App() {
     lastActivityRef.current = Date.now();
     if (panel && panel !== 'fotocamera' && !autoHideBlocked()) {
       if (panel === 'chat') stopVoiceAndListening();
-      if (panel === 'benessere') speechRef.current?.stop();
+      if (panel === 'benessere' || panel === 'studio') speechRef.current?.stop();
       setPanel(null);
       setDockVisible(true);
     } else if (sheetUi && !autoHideBlocked()) {
@@ -1159,6 +1166,13 @@ export default function App() {
         && sessionStorage.getItem('robottino-studio-param') !== 'done') {
         sessionStorage.setItem('robottino-studio-param', 'done');
         applyStudioPreset();
+      }
+      // Link anteprima: ?pannello=studio|movimenti|altro apre quel pannello.
+      const pannello = params.get('pannello');
+      if (pannello === 'studio' || pannello === 'movimenti' || pannello === 'altro') {
+        setPanel(pannello);
+        setDockVisible(true);
+        lastActivityRef.current = Date.now();
       }
     } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3168,7 +3182,7 @@ export default function App() {
           onActivity={markActivity}
           onStudioPreset={applyStudioPreset}
           onRestorePreset={restoreStudioPreset}
-          panelOpen={speaking ? false : panel === 'chat' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' ? 'chat' : panel !== null}
+          panelOpen={speaking ? false : panel === 'chat' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
         />
       </section>
 
@@ -3266,7 +3280,7 @@ export default function App() {
 
       {panel === 'movimenti' && (
         <section className="panel micro-panel" aria-label="Movimenti, espressioni e micro-interazioni">
-          <div className="panel-row" aria-label="Movimenti base">
+          <div className="motion-grid" aria-label="Movimenti base">
             {MOTION_BUTTONS.map(({ motion, label }) => (
               <button key={motion} type="button"
                 onClick={() => { clearMicroInteraction(false); avatarRef.current?.sendMotion(motion); markActivity(); }}>
@@ -3274,7 +3288,7 @@ export default function App() {
               </button>
             ))}
           </div>
-          <div className="panel-row" aria-label="Espressioni base">
+          <div className="motion-grid expressions" aria-label="Espressioni base">
             {EXPRESSION_BUTTONS.map(({ expression, label }) => (
               <button key={expression} type="button"
                 onClick={() => { clearMicroInteraction(false); finalExpressionRef.current = expression; avatarRef.current?.sendExpression(expression); markActivity(); }}>
@@ -3283,8 +3297,8 @@ export default function App() {
             ))}
           </div>
           <div className="micro-heading">
-            <strong>Archivio micro-interazioni</strong>
-            <span>{microArchiveItems.length} filtrati · {MICRO_INTERACTIONS.length} stati · lotti A–E · IMPLEMENTATO</span>
+            <strong>Altri movimenti e gesti</strong>
+            <span>{microArchiveItems.length} di {MICRO_INTERACTIONS.length}</span>
           </div>
           <input className="micro-search" type="search" value={microSearch}
             onChange={(event) => {
@@ -3706,9 +3720,45 @@ export default function App() {
         </div>
       )}
 
+      {(panel === 'studio' || visitedPanels.includes('studio')) && (
+        <div className="panel-shell" hidden={panel !== 'studio'}>
+          <Suspense fallback={<section className="panel" aria-label="Studio"><p role="status">Carico Studio…</p></section>}>
+            <StudioPanel
+              voiceEnabled={voiceSettings.enabled}
+              onSpeak={(text) => {
+                finalExpressionRef.current = 'calmo';
+                speakReply(text, voiceSettingsRef.current, toneFor('wellbeing'));
+              }}
+              onStopSpeech={() => speechRef.current?.stop()}
+              onAvatarCue={(motion, expression) => {
+                setView('personalizzazione');
+                setSheetUi(null);
+                finalExpressionRef.current = expression;
+                avatarRef.current?.sendExpression(expression);
+                if (motion) avatarRef.current?.sendMotion(motion);
+              }}
+              onEnvironment={(background) => {
+                snapshotVoiceUndo('ambiente Studio');
+                applyPersonalizationPatch({
+                  backgroundMode: 'galleria', backgroundGallery: background,
+                  backgroundFit: 'cover', sceneSize: 'automatica',
+                });
+              }}
+              onLampada={(evening) => {
+                snapshotVoiceUndo('lampada Biblioteca');
+                applyPersonalizationPatch(evening
+                  ? { backgroundMode: 'stanza', roomLight: 'notte', sceneSize: 'automatica' }
+                  : { backgroundMode: 'galleria', backgroundGallery: 'biblioteca-elegante', backgroundFit: 'cover', sceneSize: 'automatica' });
+              }}
+            />
+          </Suspense>
+        </div>
+      )}
+
       {panel === 'altro' && (
         <section className="panel altro-panel" aria-label="Altre funzioni">
           <div className="altro-grid">
+            <button type="button" onClick={() => togglePanel('studio')}>Studio: storie e aiuto</button>
             <button type="button" className={sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={sheetUi === 'animazioni'} onClick={() => toggleSheet('animazioni')}>Animazioni</button>
             <button type="button" onClick={() => togglePanel('organizza')}>Organizza</button>
             <button type="button" onClick={() => togglePanel('benessere')}>Benessere</button>
@@ -3731,7 +3781,7 @@ export default function App() {
         <button type="button" className={panel === 'chat' ? 'on' : ''} aria-pressed={panel === 'chat'} onClick={() => togglePanel('chat')}>Chat</button>
         <button type="button" className={panel === 'movimenti' ? 'on' : ''} aria-pressed={panel === 'movimenti'} onClick={() => togglePanel('movimenti')}>Movimenti</button>
         <button type="button" className={sheetUi === 'personalizzazione' ? 'on' : ''} aria-pressed={sheetUi === 'personalizzazione'} onClick={() => toggleSheet('personalizzazione')}>Personalizza</button>
-        <button type="button" className={panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={panel === 'altro'} onClick={() => togglePanel('altro')}>Altro</button>
+        <button type="button" className={panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' || sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={panel === 'altro'} onClick={() => togglePanel('altro')}>Altro</button>
       </footer>
     </main>
   );

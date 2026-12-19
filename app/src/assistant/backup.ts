@@ -599,7 +599,8 @@ export async function writePersonalization(
   }
 }
 export async function clearPersonalization(): Promise<void> {
-  [CHOICES_KEY, BACKGROUND_KEY, COMIC_KEY, CONFIG_FALLBACK]
+  [CHOICES_KEY, BACKGROUND_KEY, COMIC_KEY, COMIC_TEXT_KEY, CONFIG_FALLBACK,
+    'robottino-adult-studio-moderno-snapshot-v1']
     .forEach((key) => { try { localStorage.removeItem(key); } catch { /* ignore */ } });
   try {
     const db = await openIdb('robottino-adult', 'configurazioni');
