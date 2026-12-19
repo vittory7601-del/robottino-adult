@@ -104,6 +104,46 @@ export const STUDIO_ENVIRONMENTS: StudioEnvironment[] = [
       { id: 'libro-aula', label: 'Libro', phrase: 'Apriamo il libro insieme: ti leggo e ti spiego.', expression: 'felice', motion: 'bravo', action: 'storia' },
     ],
   },
+  {
+    id: 'officina', label: 'Officina robotica', background: 'studio-moderno',
+    intro: 'Benvenuto nell’officina robotica! Qui possiamo progettare, riparare e provare nuove idee.',
+    objects: [
+      { id: 'robot', label: 'Robot', phrase: 'Controlliamo insieme i circuiti e troviamo una soluzione.', expression: 'sorpreso', motion: 'think' },
+      { id: 'ingranaggio', label: 'Ingranaggio', phrase: 'Ogni ingranaggio aiuta gli altri a muoversi: lavorano in squadra.', expression: 'felice', motion: 'bravo' },
+      { id: 'pannello', label: 'Pannello', phrase: 'Sul pannello possiamo osservare i comandi e fare una prova.', expression: 'ascolta', motion: 'wave' },
+      { id: 'attrezzi', label: 'Attrezzi', phrase: 'Gli attrezzi giusti ci aiutano a costruire con attenzione.', expression: 'calmo', motion: 'bow' },
+    ],
+  },
+  {
+    id: 'salotto', label: 'Salotto musicale', background: 'salotto-moderno',
+    intro: 'Siamo nel salotto musicale: scegli uno strumento e divertiamoci con il ritmo.',
+    objects: [
+      { id: 'pianoforte', label: 'Pianoforte', phrase: 'Immaginiamo una melodia tranquilla al pianoforte.', expression: 'felice', motion: 'dance' },
+      { id: 'chitarra', label: 'Chitarra', phrase: 'Una chitarra può accompagnare tante canzoni diverse.', expression: 'sorpreso', motion: 'bravo' },
+      { id: 'altoparlante', label: 'Altoparlante', phrase: 'Il ritmo arriva dagli altoparlanti: ascoltiamo con attenzione.', expression: 'ascolta', motion: 'wave' },
+      { id: 'divano', label: 'Divano', phrase: 'Facciamo una pausa comoda e ascoltiamo una musica calma.', expression: 'calmo', motion: 'sitting' },
+    ],
+  },
+  {
+    id: 'camera', label: 'Camera relax', background: 'camera-letto',
+    intro: 'Questa è la camera relax: un luogo tranquillo per rallentare e riposare.',
+    objects: [
+      { id: 'cuscino', label: 'Cuscino', phrase: 'Un cuscino morbido invita a una pausa tranquilla.', expression: 'calmo', motion: 'sitting' },
+      { id: 'orologio', label: 'Orologio', phrase: 'Possiamo prenderci il tempo che serve, senza fretta.', expression: 'calmo', motion: 'bow' },
+      { id: 'comodino', label: 'Comodino', phrase: 'Sul comodino teniamo a portata di mano le cose utili.', expression: 'felice', motion: 'wave' },
+      { id: 'finestra-camera', label: 'Finestra', phrase: 'Guardiamo fuori e lasciamo riposare un momento i pensieri.', expression: 'sorpreso', motion: 'wave' },
+    ],
+  },
+  {
+    id: 'castello', label: 'Castello fantasy', background: 'castello-fantasy',
+    intro: 'Entriamo in un castello fantastico: esploriamo la torre, il ponte e la sala dei tesori.',
+    objects: [
+      { id: 'torre', label: 'Torre', phrase: 'Dalla torre possiamo osservare tutto il paesaggio.', expression: 'sorpreso', motion: 'wave' },
+      { id: 'scudo', label: 'Scudo', phrase: 'Lo scudo rappresenta coraggio e protezione.', expression: 'felice', motion: 'bravo' },
+      { id: 'scrigno', label: 'Scrigno', phrase: 'Chissà quale sorpresa gentile si nasconde nello scrigno!', expression: 'sorpreso', motion: 'jump' },
+      { id: 'ponte', label: 'Ponte', phrase: 'Un ponte collega luoghi diversi: ogni passo apre una possibilità.', expression: 'calmo', motion: 'walking' },
+    ],
+  },
 ];
 
 export const studioEnvironmentById = (id: string): StudioEnvironment | undefined =>
