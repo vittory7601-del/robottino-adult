@@ -898,8 +898,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   padding:8px 10px!important;gap:5px!important;
 }
 .chat-messages{min-height:30px!important;max-height:9dvh!important}
-.chat-quick{gap:4px}
-.chat-quick button{padding:5px 8px;font-size:.78rem}
+.chat-quick{display:none!important}
 .voice-status{font-size:.72rem;opacity:.72}
 .voice-settings summary{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%;font-size:0}
 .voice-settings summary::after{content:"•••";font-size:14px;letter-spacing:1px}
