@@ -11,7 +11,8 @@ const loadSheet = (view: AvatarView): Promise<string> =>
 export type AvatarView = 'animazioni' | 'personalizzazione';
 export type Motion =
   | 'idle' | 'wave' | 'walking' | 'dance' | 'jump' | 'yes' | 'no'
-  | 'bow' | 'sitting' | 'bravo' | 'hug';
+  | 'bow' | 'sitting' | 'bravo' | 'hug'
+  | 'look_left' | 'look_right' | 'think' | 'come_here' | 'pick_object' | 'umbrella';
 export type Expression = 'felice' | 'calmo' | 'sorpreso' | 'triste' | 'ascolta' | 'parla';
 
 export type PersonalizationSection =
@@ -33,7 +34,10 @@ export interface AvatarHandle {
   sendAssistantCommand: (command: AssistantCommand) => void;
 }
 
-const MOTIONS: Motion[] = ['idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no', 'bow', 'sitting', 'bravo', 'hug'];
+const MOTIONS: Motion[] = [
+  'idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no', 'bow', 'sitting', 'bravo', 'hug',
+  'look_left', 'look_right', 'think', 'come_here', 'pick_object', 'umbrella',
+];
 const EXPRESSIONS: Expression[] = ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'];
 const BACKGROUNDS = ['studio-moderno','salotto-moderno','studio-domestico','camera-letto','giardino-parco','spiaggia-tropicale','montagna-natura','paesaggio-invernale','ambiente-spaziale','aula-scolastica','castello-fantasy','caffetteria','biblioteca-elegante'];
 const PRESETS = ['azzurro','rosa','notte','verde','tramonto'];
