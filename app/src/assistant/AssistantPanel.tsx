@@ -115,7 +115,7 @@ export default function AssistantPanel({
           aria-label={continuousNeedsTap ? 'Riprendi ascolto continuo' : continuousListening ? 'Ferma ascolto continuo' : 'Attiva ascolto continuo'}
           aria-pressed={continuousListening} disabled={!recognitionSupported}
           title={continuousNeedsTap ? 'Ascolto in pausa' : continuousListening ? 'Ascolto continuo attivo' : 'Ascolto continuo'}
-          onClick={() => onToggleContinuousListening(!continuousListening)}><span aria-hidden="true" /></button>
+          onClick={() => onToggleContinuousListening(continuousNeedsTap || !continuousListening)}><span aria-hidden="true" /></button>
         {speaking && <button type="button" className="connection-dot is-speaking"
           aria-label="Ferma voce" title="Ferma voce" onClick={onStopVoice}><span aria-hidden="true" /></button>}
         <button type="button" className={`connection-dot local-ai-quick ${localAiChecking ? 'is-checking' : localAiBusy ? 'is-speaking' : localAiSettings.enabled ? 'is-on' : ''}`}
