@@ -160,7 +160,7 @@ export default function App() {
     try { return localStorage.getItem(STUDIO_SNAPSHOT_KEY) !== null; } catch { return false; }
   });
   const [studioSceneObjectRequest, setStudioSceneObjectRequest] = useState<{ id: string; nonce: number } | null>(null);
-  const [studioSceneEnvironment, setStudioSceneEnvironment] = useState<string | null>(null);
+  const [studioSceneEnvironment, setStudioSceneEnvironment] = useState<string | null>('biblioteca');
   const lastActivityRef = useRef(Date.now());
   useEffect(() => {
     if (panel === 'studio' && studioSceneEnvironment) {
