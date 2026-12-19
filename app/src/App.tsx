@@ -5,7 +5,19 @@ import AvatarFrame, {
   type Expression,
   type Motion,
 } from './avatar/AvatarFrame';
-const AssistantPanel = lazy(() => import('./assistant/AssistantPanel'));
+// Primo lotto rifiniture: scalda il modulo della chat subito dopo il primo
+// paint (o al primo tocco). `lazy` riusa la stessa promise, quindi se e'
+// gia' risolta la prima apertura non mostra il fallback "Carico…" e il 3D
+// non viene bloccato.
+type AssistantPanelModule = typeof import('./assistant/AssistantPanel');
+let assistantPanelPrefetch: Promise<AssistantPanelModule> | null = null;
+const prefetchAssistantPanel = () => {
+  if (!assistantPanelPrefetch) assistantPanelPrefetch = import('./assistant/AssistantPanel');
+};
+const AssistantPanel = lazy(() => {
+  if (!assistantPanelPrefetch) prefetchAssistantPanel();
+  return assistantPanelPrefetch as Promise<AssistantPanelModule>;
+});
 import PwaStatus from './pwa/PwaStatus';
 import { interpret, normalize } from './assistant/intents';
 import {
@@ -151,6 +163,7 @@ type SheetUi = AvatarView | null;
 
 export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
+  const appRef = useRef<HTMLElement>(null);
   const [view, setView] = useState<AvatarView>('animazioni');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
@@ -162,6 +175,45 @@ export default function App() {
   const [studioSceneObjectRequest, setStudioSceneObjectRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [studioSceneEnvironment, setStudioSceneEnvironment] = useState<string | null>('biblioteca');
   const lastActivityRef = useRef(Date.now());
+  useEffect(() => {
+    // Dopo il primo paint, in idle: nessun lavoro durante il primo frame 3D.
+    const frame = requestAnimationFrame(() => {
+      const idle = (window as typeof window & {
+        requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      }).requestIdleCallback;
+      if (idle) idle(() => prefetchAssistantPanel(), { timeout: 1000 });
+      else window.setTimeout(prefetchAssistantPanel, 0);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
+    // Il banner PWA puo' andare a capo con "Aggiornamento pronto": misuriamo
+    // la sua altezza reale in --pwa-h, cosi' il badge IA resta sempre sotto.
+    const app = appRef.current;
+    if (!app) return;
+    const applyHeight = () => {
+      const banner = app.querySelector<HTMLElement>('.pwa-status');
+      const height = banner && getComputedStyle(banner).display !== 'none'
+        ? banner.getBoundingClientRect().height : 0;
+      app.style.setProperty('--pwa-h', `${Math.round(Math.max(44, height))}px`);
+    };
+    applyHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    let observer: ResizeObserver | null = null;
+    const attach = () => {
+      observer?.disconnect();
+      const banner = app.querySelector<HTMLElement>('.pwa-status');
+      if (!banner) return;
+      observer = new ResizeObserver(applyHeight);
+      observer.observe(banner);
+      applyHeight();
+    };
+    attach();
+    // Il banner compare e scompare (offline, aggiornamento, help).
+    const mutations = new MutationObserver(attach);
+    mutations.observe(app, { childList: true });
+    return () => { observer?.disconnect(); mutations.disconnect(); };
+  }, []);
   useEffect(() => {
     if (panel === 'studio' && studioSceneEnvironment) {
       avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: studioSceneEnvironment });
@@ -891,6 +943,8 @@ export default function App() {
   };
 
   const markActivity = () => {
+    // Primo tocco sul dock (o altrove): la chat e' gia' pronta all'apertura.
+    prefetchAssistantPanel();
     lastActivityRef.current = Date.now();
     if (!speakingRef.current) setDockVisible(true);
   };
@@ -3171,6 +3225,7 @@ export default function App() {
 
   return (
     <main
+      ref={appRef}
       className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}${dockVisible ? '' : ' dock-hidden'}${!pwaOnline || pwaUpdateReady ? ' pwa-alert' : ''}`}
       onPointerDown={handleOutsidePointer}
       onKeyDown={markActivity}
