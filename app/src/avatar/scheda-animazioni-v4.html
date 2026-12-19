@@ -466,15 +466,17 @@ input[type=range]{width:100%;height:32px}
     var labels = { idle: 'Fermo', wave: 'Saluta', walking: 'Cammina', dance: 'Balla', jump: 'Salta', yes: 'Sì', no: 'No', bow: 'Inchino', sitting: 'Seduto', bravo: 'Bravo', hug: 'Abbraccio', look_left: 'Guarda sinistra', look_right: 'Guarda destra', think: 'Pensa', come_here: 'Vieni qui', umbrella: 'Ombrello', pick_object: 'Prendi' };
     var groups = { idle:'group-base', wave:'group-base', walking:'group-base', dance:'group-divertimento', jump:'group-divertimento', bravo:'group-divertimento', yes:'group-emozioni', no:'group-emozioni', bow:'group-emozioni', hug:'group-emozioni', sitting:'group-emozioni', look_left:'group-emozioni', look_right:'group-emozioni', think:'group-emozioni', come_here:'group-emozioni', umbrella:'group-emozioni', pick_object:'group-emozioni' };
     var btns = document.getElementById('btns');
+    // Motore interno: ogni comando ha una durata esplicita e puo' essere riavviato.
+    // Le azioni brevi tornano a idle; seduto resta attivo finche' arriva un altro comando.
+    var MOTION_DURATION = { idle: Infinity, wave: 3.4, walking: 4.8, dance: 4.8, jump: 1.6, yes: 2.4, no: 2.6, bow: 3.2, sitting: Infinity, bravo: 2.8, hug: 3.8, look_left: 2.8, look_right: 2.8, think: 4.2, come_here: 2.7, umbrella: 3.5, pick_object: 2.9 };
     function setMotion(name){
       if (!Object.prototype.hasOwnProperty.call(labels, name)) return false;
-      if (name !== motion) {
-        previousMotion = motion;
-        previousMotionStarted = motionStarted;
-        motion = name;
-        motionStarted = elapsed;
-        blendStarted = elapsed;
-      }
+      // Riavvia anche quando arriva due volte lo stesso comando vocale.
+      previousMotion = motion;
+      previousMotionStarted = motionStarted;
+      motion = name;
+      motionStarted = elapsed;
+      blendStarted = elapsed;
       document.querySelectorAll('[data-motion]').forEach(function(x){
         x.classList.toggle('on', x.dataset.motion === name);
       });
@@ -1768,6 +1770,11 @@ input[type=range]{width:100%;height:32px}
       var dt = Math.min(clock.getDelta(), 0.05);
       elapsed += dt;
 
+      // Le azioni finite si concludono automaticamente e tornano alla posa neutra.
+      var activeDuration = MOTION_DURATION[motion];
+      if (motion !== 'idle' && motion !== 'sitting' && Number.isFinite(activeDuration) && elapsed - motionStarted >= activeDuration) {
+        setMotion('idle');
+      }
       var target = computePose(motion, elapsed - motionStarted);
       var blendAge = elapsed - blendStarted;
       var blendTime = (motion === 'sitting' || previousMotion === 'sitting')
