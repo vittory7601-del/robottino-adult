@@ -1348,29 +1348,35 @@ input[type=range]{width:100%;height:32px}
     var characterStyle = document.createElement('style');
     characterStyle.textContent = [
       '#previewName,#hint,#sheetLink,#btns,#sheet{display:none!important}',
-      '#app{bottom:200px!important}',
+      '#app{bottom:208px!important;transition:none!important}',
       '#app canvas{transform:scale(.84);transform-origin:50% 56%;transition:none}',
       // Coniglietto: bounds includono orecchie lunghe. Portrait appena più
       // piccolo; landscape/desktop scala 0.70 con origine bassa (64%) così
       // punte orecchie entrano nel viewport senza sollevare troppo i piedi.
       'body[data-character="coniglietto"] #app canvas{transform:scale(.80);transform-origin:50% 60%}',
       '@media (min-aspect-ratio:1/1){body[data-character="coniglietto"] #app canvas{transform:scale(.84);transform-origin:50% 56%}}',
-      'body.panel-open #app{bottom:200px!important}',
-      '#characterPrototype{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(7,18,36,.78);backdrop-filter:blur(10px);border-top:1px solid rgba(148,197,255,.28);color:#eef6ff}',
-      '#characterPrototype .row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px 0}',
-      '#characterPrototype .row:first-child{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}',
-      '#characterPrototype .row:first-child button{min-width:0;padding:8px 4px;font-size:12.5px;white-space:nowrap}',
-      '#characterPrototype .row::-webkit-scrollbar{display:none}',
-      '#characterPrototype button{flex:1 0 auto;min-height:38px;padding:8px 11px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16)}',
+      'body.panel-open #app{bottom:208px!important;transition:none!important}',
+      '#characterPrototype{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:rgba(7,18,36,.78);backdrop-filter:blur(10px);border-top:1px solid rgba(148,197,255,.28);color:#eef6ff}',
+      // 10 personaggi + 11 movimenti + 6 espressioni sempre visibili:
+      // portrait/desktop personaggi 5x2, movimenti 6+5, espressioni 6.
+      // Niente scorrimento nascosto; pannello circa 204px, personaggio
+      // intero nell'area sopra (app bottom 208px).
+      '#characterPrototype .row{display:grid;gap:5px;overflow:visible;padding:0}',
+      '#characterPrototype .row + .row{margin-top:5px}',
+      '#characterPrototype .row:nth-child(1){grid-template-columns:repeat(5,minmax(0,1fr))}',
+      '#characterPrototype .row:nth-child(2){grid-template-columns:repeat(6,minmax(0,1fr))}',
+      '#characterPrototype .row:nth-child(3){grid-template-columns:repeat(6,minmax(0,1fr))}',
+      '#characterPrototype button{min-width:0;min-height:34px;padding:7px 3px;font-size:12px;white-space:nowrap;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16)}',
       '#characterPrototype button.on{background:#7dd3fc;color:#082f49;font-weight:800}',
       '#characterPrototype button:disabled{opacity:.42}',
       '#characterStatus{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;z-index:20;text-align:center;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.55);pointer-events:none}',
       '#characterStatus small{display:block;margin-top:3px;font-size:12px;font-weight:600;opacity:.9}',
-      '@media (max-width:520px){#app{bottom:200px!important}#characterPrototype button{font-size:12.5px;padding:8px 6px}#characterPrototype .row:first-child button{font-size:11.5px;padding:8px 2px}}',
-      // Landscape mobile (es. 844x390): pannello compatto su due righe
-      // (personaggi+movimenti, poi espressioni), personaggio grande e
-      // intero sopra, stato a sinistra senza coprire orecchie/testa.
-      '@media (orientation:landscape) and (max-height:540px){#app{bottom:80px!important}body.panel-open #app{bottom:80px!important}#characterPrototype{display:flex;flex-wrap:wrap;gap:4px;padding:5px 8px calc(5px + env(safe-area-inset-bottom))}#characterPrototype .row{flex:1 1 auto;padding:0;gap:4px}#characterPrototype .row:nth-child(1){flex-basis:100%;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}#characterPrototype .row:nth-child(2){flex-basis:53%}#characterPrototype .row:nth-child(3){flex-basis:45%}#characterPrototype button{min-height:30px;padding:4px 3px;font-size:11px;min-width:0;white-space:nowrap}#characterStatus{left:12px;right:auto;max-width:34%;text-align:left;font-size:14px}#characterStatus small{display:none}}',
+      '@media (max-width:520px){#app{bottom:208px!important}#characterPrototype button{font-size:11.5px;padding:7px 2px}}',
+      // Landscape mobile (es. 844x390): tre righe compatte sempre visibili
+      // (10 personaggi, 11 movimenti, 6 espressioni), pannello circa
+      // 102px, personaggio intero sopra, stato a sinistra senza coprire
+      // orecchie/corona/corno/testa.
+      '@media (orientation:landscape) and (max-height:540px){#app{bottom:106px!important;transition:none!important}body.panel-open #app{bottom:106px!important;transition:none!important}#characterPrototype{padding:5px 8px calc(5px + env(safe-area-inset-bottom))}#characterPrototype .row{gap:4px}#characterPrototype .row + .row{margin-top:4px}#characterPrototype .row:nth-child(1){grid-template-columns:repeat(10,minmax(0,1fr))}#characterPrototype .row:nth-child(2){grid-template-columns:repeat(11,minmax(0,1fr))}#characterPrototype .row:nth-child(3){grid-template-columns:repeat(6,minmax(0,1fr))}#characterPrototype button{min-height:28px;padding:3px 2px;font-size:10.5px}#characterStatus{left:12px;right:auto;max-width:34%;text-align:left;font-size:14px}#characterStatus small{display:none}}',
       '@media (prefers-reduced-motion:reduce){#characterPrototype button{transition:none}}'
     ].join('\n');
     document.head.appendChild(characterStyle);
@@ -1388,6 +1394,12 @@ input[type=range]{width:100%;height:32px}
       [heartGroup, heartGroup.visible], [headphonesGroup, headphonesGroup.visible],
       [scarfGroup, scarfGroup.visible]
     ];
+    // Posizioni originali maschera/occhi: nei personaggi la maschera
+    // avanza al livello del viso (Betty 19 dic 01:45), in Robottino
+    // tornano esattamente quelle originali incassate con montatura.
+    var originalFacePlateZ = rig.head.getObjectByName('FacePlate').position.z;
+    var originalEyeZ = rig.eyes.map(function (eye) { return eye.position.z; });
+    var CHARACTER_MASK_FORWARD = 0.075;
     function applyCharacterPalette(palette, definition) {
       rig.setPlushColor(palette.body);
       rig.setMaskColor(palette.mask);
@@ -1410,6 +1422,17 @@ input[type=range]{width:100%;height:32px}
       if (facePlate) {
         var shape = definition.maskShape || { x: 1, y: 1 };
         facePlate.scale.set(shape.x, shape.y, 1);
+        // Fronte maschera originale z circa 0,340, fronte testa 0,409:
+        // +0,075 porta la superficie a circa 0,415, allineata/leggermente
+        // avanzata rispetto al viso, senza sporgere come scatola staccata.
+        // Occhi avanzano della stessa misura; muso/becco/guance/dettagli
+        // slot mask erano già a z 0,42-0,50 e restano aderenti.
+        facePlate.position.z = originalFacePlateZ +
+          (isOriginal ? 0 : CHARACTER_MASK_FORWARD);
+        rig.eyes.forEach(function (eye, index) {
+          eye.position.z = originalEyeZ[index] +
+            (isOriginal ? 0 : CHARACTER_MASK_FORWARD);
+        });
       }
       var maskSetting = rig.head.getObjectByName('MaskSetting');
       if (maskSetting) maskSetting.visible = isOriginal;
@@ -1464,8 +1487,8 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'gattino',
       label: 'Gattino',
-      description: 'Maschera albicocca/corallo senza bordo, orecchie triangolari, strisce, baffi luminosi e coda curva; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#b85c38', border: '#b85c38', eyes: '#7df9ff' },
+      description: 'Maschera albicocca/corallo senza bordo, orecchie triangolari, strisce, baffi luminosi e coda curva; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#b85c38', mask: '#b85c38', border: '#b85c38', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 36 },
       maskShape: { x: 1.08, y: 1.02 },
       colors: {
@@ -1477,8 +1500,8 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'orsetto',
       label: 'Orsetto',
-      description: 'Maschera miele/marrone senza bordo, orecchie tonde, muso crema, sopracciglia miele e coda corta; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#6f421f', border: '#6f421f', eyes: '#7df9ff' },
+      description: 'Maschera miele/marrone senza bordo, orecchie tonde, muso crema, sopracciglia miele e coda corta; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#6f421f', mask: '#6f421f', border: '#6f421f', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 35 },
       maskShape: { x: 1.05, y: 1.08 },
       colors: {
@@ -1490,8 +1513,8 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'coniglietto',
       label: 'Coniglietto',
-      description: 'Maschera lavanda/rosa senza bordo, orecchie lunghe con punta piegata, ciuffo lavanda e ponpon; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#6d5aa8', border: '#6d5aa8', eyes: '#7df9ff' },
+      description: 'Maschera lavanda/rosa senza bordo, orecchie lunghe con punta piegata, ciuffo lavanda e ponpon; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#6d5aa8', mask: '#6d5aa8', border: '#6d5aa8', eyes: '#7df9ff' },
       framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 38, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 39 },
       maskShape: { x: 1.04, y: 1.12 },
       colors: {
@@ -1503,8 +1526,8 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'principessa',
       label: 'Principessa',
-      description: 'Volto rosa/porpora senza bordo, corona oro aderente, capelli morbidi ai lati e guance rosa; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#9b4d86', border: '#9b4d86', eyes: '#7df9ff' },
+      description: 'Volto rosa/porpora senza bordo, corona oro aderente, capelli morbidi ai lati e guance rosa; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#9b4d86', mask: '#9b4d86', border: '#9b4d86', eyes: '#7df9ff' },
       framing: { portraitScale: 0.82, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 32, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 35 },
       maskShape: { x: 1.02, y: 1.10 },
       colors: {
@@ -1516,8 +1539,8 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'unicorno',
       label: 'Unicorno',
-      description: 'Volto lavanda senza bordo, corno oro spiralato, criniera arcobaleno integrata e coda arcobaleno; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#7c5cbf', border: '#7c5cbf', eyes: '#7df9ff' },
+      description: 'Volto lavanda senza bordo, corno oro spiralato, criniera arcobaleno integrata e coda arcobaleno; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#7c5cbf', mask: '#7c5cbf', border: '#7c5cbf', eyes: '#7df9ff' },
       framing: { portraitScale: 0.80, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 36, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 38 },
       maskShape: { x: 1.00, y: 1.12 },
       colors: {
@@ -1529,8 +1552,8 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'dinosauro',
       label: 'Dinosauro',
-      description: 'Volto verde senza bordo, placche morbide su testa e coda, musetto chiaro e narici; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#3e7d4e', border: '#3e7d4e', eyes: '#7df9ff' },
+      description: 'Volto verde senza bordo, placche morbide su testa e coda, musetto chiaro e narici; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#3e7d4e', mask: '#3e7d4e', border: '#3e7d4e', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 31, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 34 },
       maskShape: { x: 1.10, y: 1.00 },
       colors: {
@@ -1542,8 +1565,8 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'leoncino',
       label: 'Leoncino',
-      description: 'Volto miele/arancio senza bordo, criniera folta aderente intorno alla testa, muso crema e coda con ciuffo; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#c47a1e', border: '#c47a1e', eyes: '#7df9ff' },
+      description: 'Volto miele/arancio senza bordo, criniera folta aderente intorno alla testa, muso crema e coda con ciuffo; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#c47a1e', mask: '#c47a1e', border: '#c47a1e', eyes: '#7df9ff' },
       framing: { portraitScale: 0.82, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 33, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 36 },
       maskShape: { x: 1.06, y: 1.06 },
       colors: {
@@ -1555,8 +1578,8 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'cagnolino',
       label: 'Cagnolino',
-      description: 'Volto caramello senza bordo, orecchie lunghe cadenti, macchia sull\'occhio, muso crema e coda curva; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#7a4a2b', border: '#7a4a2b', eyes: '#7df9ff' },
+      description: 'Volto caramello senza bordo, orecchie lunghe cadenti, macchia sull\'occhio, muso crema e coda curva; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#7a4a2b', mask: '#7a4a2b', border: '#7a4a2b', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 30, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 33 },
       maskShape: { x: 1.08, y: 1.04 },
       colors: {
@@ -1568,8 +1591,8 @@ input[type=range]{width:100%;height:32px}
     {
       id: 'pulcino',
       label: 'Pulcino',
-      description: 'Volto giallo caldo senza bordo, ciuffo di piume, becco arancio integrato, ali aderenti ai lati e coda di piume; pancia pulita.',
-      palette: { body: '#f4f7ff', mask: '#d99a16', border: '#d99a16', eyes: '#7df9ff' },
+      description: 'Volto giallo caldo senza bordo, ciuffo di piume, becco arancio integrato, ali aderenti ai lati e coda di piume; corpo stesso colore della maschera, maschera in avanti al livello del viso; pancia pulita.',
+      palette: { body: '#d99a16', mask: '#d99a16', border: '#d99a16', eyes: '#7df9ff' },
       framing: { portraitScale: 0.84, landscapeScale: 0.84, originY: 56, cameraFovLandscape: 31, landscapeSmallScale: 1.06, landscapeSmallOriginY: 63, landscapeSmallFov: 34 },
       maskShape: { x: 1.00, y: 1.08 },
       colors: {
@@ -1606,6 +1629,11 @@ input[type=range]{width:100%;height:32px}
         // niente oggetti su pancia/petto degli animaletti.
         if (definition.palette && definition.palette.border !== definition.palette.mask) {
           errors.push('mask-border-contrast:' + definition.id);
+        }
+        // Betty 19 dic 01:45: corpo dei personaggi dello stesso colore
+        // della maschera (Robottino originale escluso e invariato).
+        if (definition.palette && definition.palette.body !== definition.palette.mask) {
+          errors.push('body-mask-color-mismatch:' + definition.id);
         }
         if (!definition.slots || definition.slots.outfit !== 'none') {
           errors.push('torso-outfit-not-empty:' + definition.id);
@@ -2416,8 +2444,12 @@ input[type=range]{width:100%;height:32px}
 
     var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var motionRow = makeRow('Movimenti');
-    [['idle','Fermo'],['wave','Saluta'],['dance','Balla'],['jump','Salta'],
-     ['yes','Sì'],['no','No'],['hug','Abbraccio']].forEach(function (entry) {
+    // Tutti gli 11 movimenti reali del rig/scheda, stesso ordine della
+    // scheda animazioni: i pulsanti nascosti [data-motion] esistono già,
+    // qui li esponiamo nel pannello prototipo per tutti i 10 personaggi.
+    [['idle','Fermo'],['wave','Saluta'],['walking','Cammina'],['dance','Balla'],
+     ['jump','Salta'],['yes','Sì'],['no','No'],['bow','Inchino'],
+     ['sitting','Seduto'],['bravo','Bravo'],['hug','Abbraccio']].forEach(function (entry) {
       var button = makeButton(motionRow, entry[1], 'prototypeMotion', entry[0]);
       if (reducedMotion && entry[0] !== 'idle') button.disabled = true;
       button.addEventListener('click', function () {
@@ -2425,6 +2457,10 @@ input[type=range]{width:100%;height:32px}
         if (target) target.click();
         markOn('[data-prototype-motion]', entry[0]);
         document.body.dataset.prototypeMotion = entry[0];
+        var definition = RobottinoCharacterSystem.CHARACTER_DEFINITIONS.find(function (item) {
+          return item.id === document.body.dataset.character;
+        });
+        if (definition) applyPrototypeFraming(definition);
       });
     });
 
@@ -2443,21 +2479,48 @@ input[type=range]{width:100%;height:32px}
       var framing = definition.framing || { portraitScale: 0.84, landscapeScale: 0.84, originY: 56 };
       var landscape = window.innerWidth >= window.innerHeight;
       var landscapeSmall = landscape && window.innerHeight <= 540;
-      // Landscape mobile: scala canvas 1,06 con origine 63% e FOV
-      // per personaggio calcolato sulle altezze reali (orecchie incluse):
-      // personaggio grande/intero sopra il pannello compatto da ~80px.
-      // Portrait e desktop restano come prima.
+      // Landscape mobile: FOV per personaggio calcolato sulle altezze
+      // reali (orecchie incluse). Con 11 movimenti il pannello compatto
+      // cresce da ~80 a ~102px: compensazione scala -0,16 e
+      // FOV +2 così corona/corno/cresta/orecchie e piedi restano interi
+      // sopra il pannello senza rimpicciolire troppo. Portrait/desktop
+      // invariati.
       var scale = landscapeSmall
-        ? (framing.landscapeSmallScale || 1)
+        ? Math.max(0.86, (framing.landscapeSmallScale || 1) - 0.16)
         : landscape ? framing.landscapeScale : framing.portraitScale;
+      // Movimenti ampi: piccola riduzione temporanea con transizione CSS,
+      // così Salta (braccia in alto/fase aerea), Balla, Saluta e Abbraccio
+      // restano interi in portrait senza rimpicciolire gli altri movimenti.
+      if (motion === 'sitting') scale *= 0.88;
+      else if (motion === 'bow') scale *= 0.96;
+      if (!landscape) {
+        if (motion === 'jump') scale *= document.body.dataset.character === 'coniglietto' ? 0.80 : 0.85;
+        else if (motion === 'dance') scale *= 0.88;
+        else if (motion === 'wave') scale *= 0.97;
+        else if (motion === 'hug') scale *= 0.96;
+      } else if (landscapeSmall && motion === 'jump') {
+        scale *= 0.94;
+      }
+      // Area personaggio sempre sopra il pannello prototipo, anche
+      // desktop/landscape: inline per vincere su inset della scheda.
+      var appBottom = landscapeSmall ? '106px' : '208px';
+      if (host.style.bottom !== appBottom) {
+        host.style.top = '0px';
+        host.style.bottom = appBottom;
+        window.dispatchEvent(new Event('resize'));
+      }
       camera.fov = landscapeSmall
-        ? (framing.landscapeSmallFov || framing.cameraFovLandscape || 30)
+        ? (framing.landscapeSmallFov || framing.cameraFovLandscape || 30) + 2
         : landscape ? (framing.cameraFovLandscape || 30) : 30;
       camera.updateProjectionMatrix();
+      scale = Math.round(scale * 1000) / 1000;
       renderer.domElement.style.transform = 'scale(' + scale + ')';
-      renderer.domElement.style.transformOrigin = '50% ' +
-        (landscapeSmall ? (framing.landscapeSmallOriginY || framing.originY) : framing.originY) + '%';
+      var originY = landscapeSmall ? (framing.landscapeSmallOriginY || framing.originY) : framing.originY;
+      if (!landscape && motion === 'jump') originY = Math.max(originY, 62);
+      else if (!landscape && motion === 'dance') originY = Math.max(originY, 58);
+      renderer.domElement.style.transformOrigin = '50% ' + originY + '%';
       document.body.dataset.framingScale = String(scale);
+      document.body.dataset.framingOriginY = String(originY);
       document.body.dataset.cameraFov = String(camera.fov);
     }
     window.addEventListener('resize', function () {
@@ -2484,6 +2547,73 @@ input[type=range]{width:100%;height:32px}
       return result;
     }
 
+    /* Follow-through secondario leggero (19 dic): solo rotazioni piccolissime
+       degli slot ears/tail già agganciati a testa/torso, nessuna geometria
+       nuova. Attivo in Cammina/Balla/Salta con inviluppo smorzato, così
+       code/orecchie/criniera seguono con ritardo senza scatti né oggetti
+       sulla pancia. Ampiezze ridotte per corona/corno/cresta/criniera.
+       Con prefers-reduced-motion resta a zero. */
+    var secondaryAmplitude = 0;
+    var secondaryState = { motion: 'idle', amplitude: 0, earsZ: 0, tailZ: 0 };
+    var secondaryEarAmp = { gattino: 0.032, orsetto: 0.028, coniglietto: 0.034,
+      principessa: 0.012, unicorno: 0.015, dinosauro: 0.015, leoncino: 0.018,
+      cagnolino: 0.034, pulcino: 0.016 };
+    var secondaryTailAmp = { gattino: 0.055, orsetto: 0.035, coniglietto: 0.035,
+      unicorno: 0.055, dinosauro: 0.045, leoncino: 0.055, cagnolino: 0.055,
+      pulcino: 0.035 };
+    function characterSlotGroup(parent, slot) {
+      return parent.children.find(function (child) {
+        return child.userData && child.userData.characterSlot === slot;
+      }) || null;
+    }
+    var secondaryLast = performance.now();
+    function updateSecondaryMotion(now) {
+      requestAnimationFrame(updateSecondaryMotion);
+      var dt = Math.min(0.05, Math.max(0, (now - secondaryLast) / 1000));
+      secondaryLast = now;
+      var active = !reducedMotion &&
+        (motion === 'walking' || motion === 'dance' || motion === 'jump');
+      var target = active ? 1 : 0;
+      secondaryAmplitude += (target - secondaryAmplitude) * Math.min(1, dt * 10);
+      if (Math.abs(target - secondaryAmplitude) < 0.001) secondaryAmplitude = target;
+      var sway = 0, bounce = 0;
+      if (motion === 'walking') {
+        sway = Math.sin(elapsed * 5.6 - 0.75);
+        bounce = Math.sin(elapsed * 11.2 - 0.75);
+      } else if (motion === 'dance') {
+        sway = Math.sin(elapsed * 7.0 - 0.85);
+        bounce = Math.sin(elapsed * 14.0 - 0.85);
+      } else if (motion === 'jump') {
+        var jumpPhase = (elapsed - motionStarted) % 1.6;
+        var jumpEnv = jumpPhase >= 0.38 && jumpPhase <= 1.25
+          ? Math.sin(Math.PI * (jumpPhase - 0.38) / 0.87) : 0;
+        sway = Math.sin((jumpPhase - 0.38) * 7.0) * jumpEnv;
+        bounce = jumpEnv;
+      }
+      var id = document.body.dataset.character || 'robottino';
+      var ears = characterSlotGroup(rig.head, 'ears');
+      var tail = characterSlotGroup(rig.torso, 'tail');
+      var earAmp = (secondaryEarAmp[id] || 0) * secondaryAmplitude;
+      var tailAmp = (secondaryTailAmp[id] || 0) * secondaryAmplitude;
+      if (ears) {
+        ears.rotation.z = sway * earAmp;
+        ears.rotation.x = bounce * earAmp * 0.45;
+      }
+      if (tail) {
+        tail.rotation.z = -sway * tailAmp;
+        tail.rotation.x = bounce * tailAmp * 0.5;
+      }
+      secondaryState = {
+        motion: motion,
+        amplitude: secondaryAmplitude,
+        earsZ: ears ? ears.rotation.z : 0,
+        earsX: ears ? ears.rotation.x : 0,
+        tailZ: tail ? tail.rotation.z : 0,
+        tailX: tail ? tail.rotation.x : 0
+      };
+    }
+    requestAnimationFrame(updateSecondaryMotion);
+
     window.__robottinoCharacters = {
       manager: characterManager,
       definitions: RobottinoCharacterSystem.CHARACTER_DEFINITIONS,
@@ -2501,9 +2631,98 @@ input[type=range]{width:100%;height:32px}
           .map(function (child) { return child.userData.characterSlot; });
       },
       readOnlyStorage: true,
+      paletteState: function () {
+        function meshColor(name) {
+          var mesh = rig.root.getObjectByName(name);
+          return mesh && mesh.material && mesh.material.color
+            ? '#' + mesh.material.color.getHexString() : null;
+        }
+        var plate = rig.head.getObjectByName('FacePlate');
+        var headShell = rig.head.getObjectByName('HeadShell');
+        function frontZ(mesh) {
+          if (!mesh || !mesh.geometry) return null;
+          if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+          return mesh.position.z + mesh.geometry.boundingBox.max.z * mesh.scale.z;
+        }
+        return {
+          torso: meshColor('TorsoShell'),
+          head: meshColor('HeadShell'),
+          arm: meshColor('UpperArm'),
+          hand: meshColor('FingerPad'),
+          leg: meshColor('ShortLeg'),
+          foot: meshColor('RoundedFoot'),
+          mask: meshColor('FacePlate'),
+          facePlateZ: plate ? plate.position.z : null,
+          facePlateFrontZ: frontZ(plate),
+          headFrontZ: frontZ(headShell),
+          eyeZ: rig.eyes.map(function (eye) { return eye.position.z; }),
+          originalFacePlateZ: originalFacePlateZ,
+          originalEyeZ: originalEyeZ.slice(),
+          maskForward: CHARACTER_MASK_FORWARD
+        };
+      },
       facePlateScale: function () {
         var plate = rig.head.getObjectByName('FacePlate');
         return plate ? { x: plate.scale.x, y: plate.scale.y } : null;
+      },
+      motions: ['idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no',
+        'bow', 'sitting', 'bravo', 'hug'],
+      currentMotion: function () { return motion; },
+      secondaryMotion: function () { return Object.assign({}, secondaryState); },
+      // Diagnostica collaudo: ingombro reale personaggio proiettato a
+      // schermo (canvas con transform CSS incluso) + altezza mondo rispetto
+      // al pavimento della scheda (y=-1,22). Serve a verificare personaggio
+      // intero sopra il pannello e piedi/code senza affondare evidenti.
+      bounds: function () {
+        // Ingombro per singola mesh visibile (non Box3 globale: i suoi
+        // angoli profondi proiettati sovrastimano larghezza/altezza).
+        var rect = renderer.domElement.getBoundingClientRect();
+        var panelRect = panel.getBoundingClientRect();
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        var worldMinY = Infinity, worldMaxY = -Infinity;
+        rig.root.updateMatrixWorld(true);
+        rig.root.traverse(function (mesh) {
+          if (!mesh.isMesh || !mesh.geometry) return;
+          var node = mesh, visible = true;
+          while (node) { if (!node.visible) { visible = false; break; } node = node.parent; }
+          if (!visible) return;
+          var position = mesh.geometry.attributes && mesh.geometry.attributes.position;
+          if (!position) return;
+          var step = Math.max(1, Math.ceil(position.count / 700));
+          for (var i = 0; i < position.count; i += step) {
+            var world = new THREE.Vector3(
+              position.getX(i), position.getY(i), position.getZ(i)
+            ).applyMatrix4(mesh.matrixWorld);
+            worldMinY = Math.min(worldMinY, world.y);
+            worldMaxY = Math.max(worldMaxY, world.y);
+            var point = world.clone().project(camera);
+            var sx = rect.left + (point.x + 1) / 2 * rect.width;
+            var sy = rect.top + (1 - point.y) / 2 * rect.height;
+            minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+            minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
+          }
+        });
+        return {
+          left: minX, top: minY, right: maxX, bottom: maxY,
+          width: maxX - minX, height: maxY - minY,
+          panelTop: panelRect.top, panelHeight: panelRect.height,
+          viewportWidth: window.innerWidth, viewportHeight: window.innerHeight,
+          worldMinY: worldMinY, worldMaxY: worldMaxY, floorY: -1.22,
+          rootY: rig.root.position.y
+        };
+      },
+      motionPhase: function () { return elapsed - motionStarted; },
+      // Solo collaudo headless (SwiftShader lento, dt cappato nella scheda):
+      // porta la fase del movimento corrente al valore richiesto usando la
+      // stessa computePose del rig, senza cambiare personaggio o storage.
+      seekMotionPhase: function (seconds) {
+        var delta = seconds - (elapsed - motionStarted);
+        elapsed += delta;
+        motionStarted = elapsed - seconds;
+        blendStarted = elapsed - 10;
+        pose = computePose(motion, seconds);
+        poseVelocity = zeroPose();
+        return elapsed - motionStarted;
       }
     };
     setPrototypeCharacter('robottino');
