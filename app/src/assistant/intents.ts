@@ -50,7 +50,7 @@ const MOTIONS: [Motion, string, string[]][] = [
     'prendi', 'raccogli', 'prendi oggetto', 'raccogli oggetto',
     'prendi qualcosa', 'raccogli qualcosa', 'abbassati e prendi',
   ]],
-];;
+];
 
 const BACKGROUNDS: [BackgroundId, string, string[]][] = [
   ['studio-moderno', 'Studio moderno', ['studio moderno']],
