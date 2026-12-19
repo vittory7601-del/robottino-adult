@@ -816,6 +816,9 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 .studio-field{display:grid;gap:5px;font-size:.9rem}
 .studio-field select,.studio-field textarea{min-height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(7,24,46,.92);color:inherit;padding:9px 11px;font:inherit;width:100%}
 @media (orientation:landscape) and (max-height:540px){.studio-panel{max-height:64dvh}.studio-tabs button{min-height:40px}}
+.character-picker-label{display:block;margin:2px 0 5px;font-size:.88rem;font-weight:700;color:var(--text,#eef2f7)}
+.character-picker{width:100%;min-height:46px;margin:0 0 10px;padding:9px 12px;border:1px solid var(--line,rgba(255,255,255,.2));border-radius:12px;background:rgba(7,24,46,.94);color:inherit;font:inherit;font-weight:600}
+.character-picker:focus-visible{outline:2px solid #7cc4ff;outline-offset:2px}
 /* Movimenti base: griglia sempre visibile, Salta compreso, niente scorrimento nascosto. */
 .motion-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px}
 .motion-grid button{min-height:48px;font-size:.95rem;font-weight:600}
