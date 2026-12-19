@@ -1022,11 +1022,15 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
           Number.isFinite(curveDuration) ? curveDuration / duration : 1;
         var blendAge = Math.max(0, now - state.blendStarted);
         var previousAge = Math.max(0, now - state.previousStarted);
+        var previousDuration = MOTION_DURATION[state.previous];
+        var previousCurveDuration = MOTION_CURVE_DURATION[state.previous];
+        var previousScale = Number.isFinite(previousDuration) && previousDuration > 0 &&
+          Number.isFinite(previousCurveDuration) ? previousCurveDuration / previousDuration : 1;
         return {
           name: state.name,
           phase: age * phaseScale,
           previous: state.previous,
-          previousPhase: previousAge,
+          previousPhase: previousAge * previousScale,
           blendAge: blendAge,
           blendDuration: state.blendDuration,
           finished: state.name !== 'idle' && state.name !== 'sitting' &&
