@@ -65,14 +65,17 @@ body:not(.app-ui) #app{bottom:0!important}
    stage shrinking (which made the character visibly smaller). */
 #app{transition:bottom .35s ease,transform .35s ease!important}
 body.app-ui section.panel{max-height:24dvh}
-body.app-ui.panel-open #app{bottom:0!important;transform:translateY(-15dvh)}
-body.app-panel-open #app{bottom:0!important;transform:translateY(-56px)}
-body.app-chat-open #app{bottom:0!important;transform:translateY(-23dvh)}
+/* Pannelli bassi: rialzo moderato e fisso. I vecchi valori in dvh, sommati
+   all'altezza del canvas, spingevano il volto fuori dal bordo superiore;
+   cosi' la faccia resta intera e sopra il pannello anche sul telefono. */
+body.app-ui.panel-open #app{bottom:0!important;transform:translateY(-40px)}
+body.app-panel-open #app{bottom:0!important;transform:translateY(-44px)}
+body.app-chat-open #app{bottom:0!important;transform:translateY(-48px)}
 @media (orientation:landscape) and (max-height:540px){
   body.app-ui section.panel{max-height:26dvh}
   body.app-ui.panel-open #app{bottom:calc(64px + 26dvh)!important;transform:none}
-  body.app-panel-open #app{transform:translateY(-44px)}
-  body.app-chat-open #app{transform:translateY(-24dvh)}
+  body.app-panel-open #app{transform:translateY(-40px)}
+  body.app-chat-open #app{transform:translateY(-40px)}
 }
 /* Mentre parla: niente finestre della scheda sopra Robottino. Le classi
    .open restano intatte per il ripristino; fumetto robot ridotto in alto,

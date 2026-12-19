@@ -740,8 +740,9 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 
 /* Indicatore IA locale molto visibile per Betty: pillola testuale sempre
    presente in basso a sinistra, sopra dock/maniglia, mai su faccia/corpo.
-   Con pannello aperto sale in alto a sinistra per non coprire i controlli;
-   mentre Robottino parla resta piccola in basso a sinistra, Ferma voce a destra. */
+   Con pannello aperto passa alla seconda riga in alto a sinistra, compatta:
+   non copre la riga di stato PWA, l'aggiornamento, l'ascolto continuo a destra
+   né il volto del Robottino. Mentre parla resta in basso, Ferma voce a destra. */
 .local-ai-indicator{
   position:absolute;z-index:12;left:calc(10px + env(safe-area-inset-left));
   bottom:calc(78px + env(safe-area-inset-bottom));
@@ -760,7 +761,8 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 }
 .app.dock-hidden .local-ai-indicator{bottom:calc(52px + env(safe-area-inset-bottom))}
 .app.panel-open .local-ai-indicator{
-  top:calc(10px + env(safe-area-inset-top));bottom:auto;
+  top:calc(60px + env(safe-area-inset-top));bottom:auto;
+  max-width:min(46vw,300px);min-height:40px;padding:7px 11px;font-size:.84rem;
 }
 .app.speaking .local-ai-indicator{
   top:auto;bottom:calc(18px + env(safe-area-inset-bottom));
@@ -768,12 +770,13 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 }
 @media (max-width:699px){
   .local-ai-indicator{font-size:.88rem;max-width:calc(100vw - 20px)}
+  .app.panel-open .local-ai-indicator{max-width:min(52vw,220px);white-space:normal}
   .app.speaking .local-ai-indicator{max-width:calc(100vw - 150px)}
 }
 @media (orientation:landscape) and (max-height:540px){
   .local-ai-indicator{bottom:calc(62px + env(safe-area-inset-bottom));min-height:40px;font-size:.84rem}
   .app.dock-hidden .local-ai-indicator{bottom:calc(48px + env(safe-area-inset-bottom))}
-  .app.panel-open .local-ai-indicator{top:calc(6px + env(safe-area-inset-top));bottom:auto}
+  .app.panel-open .local-ai-indicator{top:calc(58px + env(safe-area-inset-top));bottom:auto;max-width:min(50vw,300px)}
   .app.speaking .local-ai-indicator{top:auto;bottom:calc(12px + env(safe-area-inset-bottom))}
 }
 .app.panel-open.pwa-alert .local-ai-indicator{top:calc(64px + env(safe-area-inset-top))}
@@ -799,6 +802,12 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   .micro-panel{max-height:62dvh}
   .micro-filter-row button{min-height:36px}
   .micro-category-filter select{min-height:38px}
+}
+/* Rifinitura D: testi dell'archivio un po' piu' leggibili sui telefoni,
+   senza cambiare griglia, altezze di tocco o struttura dei pannelli. */
+@media (max-width:699px){
+  .micro-card small{font-size:.74rem;line-height:1.35;opacity:.9}
+  .micro-count,.micro-heading span{font-size:.84rem}
 }
 
 /* Studio 19 dic: pannello basso, pulsanti grandi, personaggio in primo piano. */

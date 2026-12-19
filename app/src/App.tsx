@@ -6,7 +6,19 @@ import AvatarFrame, {
   type Expression,
   type Motion,
 } from './avatar/AvatarFrame';
-const AssistantPanel = lazy(() => import('./assistant/AssistantPanel'));
+// Primo lotto rifiniture: scalda il modulo della chat subito dopo il primo
+// paint (o al primo tocco). `lazy` riusa la stessa promise, quindi se e'
+// gia' risolta la prima apertura non mostra il fallback "Carico…" e il 3D
+// non viene bloccato.
+type AssistantPanelModule = typeof import('./assistant/AssistantPanel');
+let assistantPanelPrefetch: Promise<AssistantPanelModule> | null = null;
+const prefetchAssistantPanel = () => {
+  if (!assistantPanelPrefetch) assistantPanelPrefetch = import('./assistant/AssistantPanel');
+};
+const AssistantPanel = lazy(() => {
+  if (!assistantPanelPrefetch) prefetchAssistantPanel();
+  return assistantPanelPrefetch as Promise<AssistantPanelModule>;
+});
 import PwaStatus from './pwa/PwaStatus';
 import { interpret, normalize } from './assistant/intents';
 import {
@@ -192,6 +204,17 @@ export default function App() {
   const [studioSceneObjectRequest, setStudioSceneObjectRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [studioSceneEnvironment, setStudioSceneEnvironment] = useState<string | null>('biblioteca');
   const lastActivityRef = useRef(Date.now());
+  useEffect(() => {
+    // Dopo il primo paint, in idle: nessun lavoro durante il primo frame 3D.
+    const frame = requestAnimationFrame(() => {
+      const idle = (window as typeof window & {
+        requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      }).requestIdleCallback;
+      if (idle) idle(() => prefetchAssistantPanel(), { timeout: 1000 });
+      else window.setTimeout(prefetchAssistantPanel, 0);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   useEffect(() => {
     if (panel === 'studio' && studioSceneEnvironment) {
       avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: studioSceneEnvironment });
@@ -927,6 +950,8 @@ export default function App() {
   };
 
   const markActivity = () => {
+    // Primo tocco sul dock (o altrove): la chat e' gia' pronta all'apertura.
+    prefetchAssistantPanel();
     lastActivityRef.current = Date.now();
     if (!speakingRef.current) setDockVisible(true);
   };
