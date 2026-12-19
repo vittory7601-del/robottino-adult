@@ -4,11 +4,12 @@ export const HELP =
   '“look elegante”, “più scuro”, “annulla”, “apri Personalizza, sezione Accessori”, ' +
   '“cosa posso dire qui?”, “timer pasta otto minuti”, “cosa devo fare oggi?”, ' +
   '“aggiungi latte alla lista della spesa”, “che ore sono?” o “raccontami una storia”. ' +
-  'Con Ascolto continuo attivo puoi parlare senza toccare ogni volta; mentre parlo io, l’ascolto si mette in pausa e riprende dopo la risposta.';
+  'Con Ascolto continuo attivo puoi parlare senza toccare ogni volta; mentre parlo io, l’ascolto si mette in pausa e riprende dopo la risposta. ' +
+  'Per i movimenti prova: “pensa”, “guarda a sinistra”, “guarda a destra”, “vieni qui”, “prendi”, “ombrello” o “prendi ombrello”.';
 
 export const FALLBACKS = [
   'Questo non lo so ancora. Sono un assistente locale semplice: posso però salutare, ballare, cambiare sfondo o dirti l’ora. Prova “aiuto”.',
-  'Non ho una risposta affidabile per questo e non voglio inventarla. Posso eseguire comandi come “salta”, “metti il castello” o “stanza azzurra”.',
+  'Non ho una risposta affidabile per questo e non voglio inventarla. Posso eseguire comandi come “salta”, “pensa”, “guarda a destra”, “metti il castello” o “stanza azzurra”.',
   'Non lo so ancora. Se vuoi, chiedimi “cosa sai fare?” oppure dammi un comando come “abbracciami”.',
 ];
 
