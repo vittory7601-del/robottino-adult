@@ -26,7 +26,7 @@ const check = (name, fn) => {
 check('ambienti interattivi completi e oggetti unici', () => {
   assert.deepEqual(
     mod.STUDIO_ENVIRONMENTS.map((env) => env.id),
-    ['biblioteca', 'giardino', 'cucina', 'spiaggia', 'spazio', 'aula'],
+    ['biblioteca', 'giardino', 'cucina', 'spiaggia', 'spazio', 'aula', 'officina', 'salotto', 'camera', 'castello'],
   );
   for (const env of mod.STUDIO_ENVIRONMENTS) {
     assert.ok(env.objects.length >= 3, env.id);
