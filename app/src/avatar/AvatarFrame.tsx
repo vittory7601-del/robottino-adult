@@ -231,6 +231,24 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   box-shadow:0 5px 18px rgba(0,0,0,.24);font:600 10px/1.1 system-ui,sans-serif;
   pointer-events:auto;touch-action:manipulation;backdrop-filter:blur(5px)}
 .studio-scene-object .symbol{font-size:25px;line-height:1.1}
+ /* Biblioteca pilota: illustrazioni senza tessera, con area di tocco accessibile. */
+ .studio-scene-object.is-illustrated{width:104px;min-height:96px;padding:0;border:0;
+   border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;
+   grid-template-rows:76px auto;gap:0;color:#26364b;font-size:11px;font-weight:750;
+   text-shadow:0 1px 0 rgba(255,255,255,.85)}
+ .studio-scene-object.is-illustrated .illustration{display:grid;place-items:center;width:100%;height:76px;
+   filter:drop-shadow(0 5px 4px rgba(20,35,50,.22));transition:transform .16s ease}
+ .studio-scene-object.is-illustrated .illustration svg{display:block;width:100%;height:100%;overflow:visible}
+ .studio-scene-object.is-illustrated:active .illustration{transform:translateY(2px) scale(.96)}
+ .studio-scene-object.is-illustrated span:last-child{padding:2px 8px;border-radius:999px;
+   background:rgba(255,250,235,.78);box-shadow:0 1px 4px rgba(20,35,50,.12)}
+ .studio-scene-object.is-illustrated[data-position="left-top"]{top:18%;left:max(3px,1vw)}
+ .studio-scene-object.is-illustrated[data-position="right-top"]{top:18%;right:max(3px,1vw)}
+ .studio-scene-object.is-illustrated[data-position="left-bottom"]{bottom:17%;left:max(3px,1vw)}
+ .studio-scene-object.is-illustrated[data-position="right-bottom"]{bottom:17%;right:max(3px,1vw)}
+ @media (max-width:380px){.studio-scene-object.is-illustrated{width:82px;min-height:82px;grid-template-rows:64px auto}
+   .studio-scene-object.is-illustrated .illustration{height:64px}}
+ @media (prefers-reduced-motion:reduce){.studio-scene-object.is-illustrated .illustration{transition:none}}
 .studio-scene-object[data-position="left-top"]{top:27%;left:max(8px,2.5vw)}
 .studio-scene-object[data-position="right-top"]{top:31%;right:max(8px,2.5vw)}
 .studio-scene-object[data-position="left-bottom"]{bottom:25%;left:max(8px,2.5vw)}
@@ -259,6 +277,14 @@ body.app-speaking #studioSceneObjects{display:none!important}
     spiaggia: [['ombrellone','Ombrellone','⛱️'],['barchetta','Barchetta','⛵'],['onde','Onde','🌊'],['sabbia','Sabbia','🏖️']],
     spazio: [['telescopio','Telescopio','🔭'],['pianeta','Pianeta','🪐'],['stella','Stella','⭐'],['luna','Luna','🌙']],
     aula: [['colori','Colori','🎨'],['banco','Banco','✏️'],['lavagna-aula','Lavagna','🖍️'],['libro-aula','Libro','📚']]
+  };
+  // Illustrazioni vettoriali originali per il primo ambiente pilota.
+  // Restano dentro i pulsanti accessibili: il disegno non cambia il bridge.
+  var STUDIO_OBJECT_ART = {
+    libro: '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="88" rx="43" ry="7" fill="#172b45" opacity=".18"/><path d="M12 19 Q35 10 59 25 V83 Q34 69 12 78Z" fill="#b85d45" stroke="#713e35" stroke-width="3"/><path d="M108 19 Q84 10 60 25 V83 Q85 69 108 78Z" fill="#d77b50" stroke="#713e35" stroke-width="3"/><path d="M17 25 Q36 19 55 30 V75 Q35 65 17 70Z" fill="#fff3c4"/><path d="M103 25 Q84 19 65 30 V75 Q85 65 103 70Z" fill="#fff9df"/><path d="M60 25 V84" stroke="#70463b" stroke-width="3"/><path d="M25 35 Q39 31 50 38 M25 44 Q39 40 50 47 M70 38 Q83 31 96 35 M70 47 Q83 40 96 44" fill="none" stroke="#b48b55" stroke-width="2.5" stroke-linecap="round"/></svg>',
+    lavagna: '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="89" rx="43" ry="6" fill="#172b45" opacity=".18"/><rect x="22" y="14" width="76" height="54" rx="4" fill="#8a593b" stroke="#5b382b" stroke-width="4"/><rect x="29" y="21" width="62" height="40" rx="2" fill="#28594d"/><path d="M40 43 Q52 28 64 43 T84 40 M40 52 H78" fill="none" stroke="#f6edce" stroke-width="3" stroke-linecap="round"/><path d="M34 68 L27 88 M86 68 L93 88" stroke="#8a593b" stroke-width="6" stroke-linecap="round"/><path d="M47 68 V76 H73 V68" fill="none" stroke="#d6a56c" stroke-width="4"/></svg>',
+    lampada: '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="89" rx="36" ry="6" fill="#172b45" opacity=".18"/><path d="M59 73 L59 42 L79 24" fill="none" stroke="#53677b" stroke-width="7" stroke-linecap="round"/><path d="M42 78 H78 Q82 78 82 83 V87 H38 V83 Q38 78 42 78Z" fill="#53677b"/><path d="M63 16 Q78 9 94 22 L83 45 H51Z" fill="#f3bd55" stroke="#9c6a2f" stroke-width="3" stroke-linejoin="round"/><path d="M58 48 L45 69 M71 48 L84 69" stroke="#f6d78e" stroke-width="2" opacity=".7"/></svg>',
+    scrivania: '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="89" rx="42" ry="6" fill="#172b45" opacity=".18"/><path d="M17 35 Q60 26 103 35 L98 52 Q60 45 22 52Z" fill="#c88a50" stroke="#85542f" stroke-width="3"/><path d="M25 50 L22 84 M95 50 L98 84" stroke="#85542f" stroke-width="6" stroke-linecap="round"/><path d="M40 34 L48 20 H72 L80 34" fill="#e9c18b" stroke="#85542f" stroke-width="3"/><rect x="51" y="23" width="18" height="10" rx="2" fill="#f5e8c9"/><path d="M44 56 H76" stroke="#f4d6a8" stroke-width="2" opacity=".8"/></svg>'
   };
   var pending = [];
   function clickSelector(selector) {
@@ -607,13 +633,22 @@ body.app-speaking #studioSceneObjects{display:none!important}
       button.dataset.objectId = item[0];
       button.dataset.position = ['left-top','right-top','left-bottom','right-bottom'][index];
       button.setAttribute('aria-label', 'Tocca ' + item[1]);
-      var symbol = document.createElement('span');
-      symbol.className = 'symbol';
-      symbol.setAttribute('aria-hidden', 'true');
-      symbol.textContent = item[2];
+      if (sceneId === 'biblioteca' && STUDIO_OBJECT_ART[item[0]]) {
+        button.classList.add('is-illustrated');
+        var illustration = document.createElement('span');
+        illustration.className = 'illustration';
+        illustration.setAttribute('aria-hidden', 'true');
+        illustration.innerHTML = STUDIO_OBJECT_ART[item[0]];
+        button.appendChild(illustration);
+      } else {
+        var symbol = document.createElement('span');
+        symbol.className = 'symbol';
+        symbol.setAttribute('aria-hidden', 'true');
+        symbol.textContent = item[2];
+        button.appendChild(symbol);
+      }
       var label = document.createElement('span');
       label.textContent = item[1];
-      button.appendChild(symbol);
       button.appendChild(label);
       layer.appendChild(button);
     });
