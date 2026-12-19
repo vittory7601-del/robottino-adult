@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import characterSystemSource from './character-system.js?raw';
 // Avatar code moved into app/src/ unchanged (brief: do not rewrite it).
 // The standalone sheets are imported as raw HTML modules and shown via srcDoc,
 // so their embedded 3D library keeps working offline with no CDN. Each sheet
@@ -9,6 +10,7 @@ const loadSheet = (view: AvatarView): Promise<string> =>
     : import('./scheda-personalizzazione-v23.html?raw').then((m) => m.default);
 
 export type AvatarView = 'animazioni' | 'personalizzazione';
+export type CharacterId = 'robottino' | 'gattino' | 'orsetto' | 'coniglietto' | 'principessa' | 'unicorno' | 'dinosauro' | 'leoncino' | 'cagnolino' | 'pulcino';
 export type Motion =
   | 'idle' | 'wave' | 'walking' | 'dance' | 'jump' | 'yes' | 'no'
   | 'bow' | 'sitting' | 'bravo' | 'hug'
@@ -26,10 +28,12 @@ export type AssistantCommand =
   | { type: 'personalization-section'; section: PersonalizationSection }
   | { type: 'micro-interaction'; microId: string; pose: string; symbol: string; chest: string }
   | { type: 'micro-clear' }
-  | { type: 'studio-scene'; value: string };
+  | { type: 'studio-scene'; value: string }
+  | { type: 'character'; value: CharacterId };
 
 export interface AvatarHandle {
   sendMotion: (motion: Motion) => void;
+  sendCharacter: (character: CharacterId) => void;
   sendExpression: (expression: Expression) => void;
   sendAssistantCommand: (command: AssistantCommand) => void;
 }
@@ -39,6 +43,7 @@ const MOTIONS: Motion[] = [
   'look_left', 'look_right', 'think', 'come_here', 'pick_object', 'umbrella',
 ];
 const EXPRESSIONS: Expression[] = ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'];
+const CHARACTERS: CharacterId[] = ['robottino','gattino','orsetto','coniglietto','principessa','unicorno','dinosauro','leoncino','cagnolino','pulcino'];
 const BACKGROUNDS = ['studio-moderno','salotto-moderno','studio-domestico','camera-letto','giardino-parco','spiaggia-tropicale','montagna-natura','paesaggio-invernale','ambiente-spaziale','aula-scolastica','castello-fantasy','caffetteria','biblioteca-elegante'];
 const PRESETS = ['azzurro','rosa','notte','verde','tramonto'];
 const EMOTIONS = ['nessuno','felicita','curiosita','sorpresa','pensiero','affetto','sonno','ascolto','comprensione','tristezza'];
@@ -687,6 +692,10 @@ body.app-speaking #studioSceneObjects{display:none!important}
     return true;
   }
   function runCommand(command) {
+    if (command.kind === 'character') {
+      return typeof window.__robottinoSetCharacter === 'function' &&
+        window.__robottinoSetCharacter(command.value);
+    }
     if (command.kind === 'motion') {
       // Direct allowlisted setter in Personalizzazione: hidden quick-motion
       // buttons must not be the only path for Salta/Abbraccio. Animazioni
@@ -763,7 +772,10 @@ body.app-speaking #studioSceneObjects{display:none!important}
     var data = event.data;
     if (!data || data.source !== 'robottino-app') return;
     var selector = null;
-    if (data.type === 'studio-scene' && (data.value === 'off' || Object.prototype.hasOwnProperty.call(STUDIO_SCENES, data.value))) {
+    if (data.type === 'character' && CHARACTERS.indexOf(data.value) >= 0) {
+      queue({ kind: 'character', value: data.value });
+      return;
+    } else if (data.type === 'studio-scene' && (data.value === 'off' || Object.prototype.hasOwnProperty.call(STUDIO_SCENES, data.value))) {
       queue({ kind: 'studio-scene', value: data.value });
       return;
     } else if (data.type === 'motion' && MOTIONS.indexOf(data.value) >= 0) {
@@ -883,7 +895,11 @@ body.app-speaking #studioSceneObjects{display:none!important}
 </script>`;
 
 function withBridge(html: string): string {
-  return html.includes('</body>') ? html.replace('</body>', `${BRIDGE}</body>`) : html + BRIDGE;
+  const characterSystem = `<script>${characterSystemSource}</script>`;
+  const withCharacters = html.replace(/<head([^>]*)>/i, (head) => `${head}${characterSystem}`);
+  return withCharacters.includes('</body>')
+    ? withCharacters.replace('</body>', `${BRIDGE}</body>`)
+    : withCharacters + BRIDGE;
 }
 
 export type AvatarBridgeError = {
@@ -971,6 +987,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
 
   useImperativeHandle(ref, () => ({
     sendMotion: (motion) => postCommand({ type: 'motion', value: motion }),
+    sendCharacter: (character) => postCommand({ type: 'character', value: character }),
     sendExpression: (expression) => postCommand({ type: 'expression', value: expression }),
     sendAssistantCommand: (command) => postCommand({ ...command }),
   }));
