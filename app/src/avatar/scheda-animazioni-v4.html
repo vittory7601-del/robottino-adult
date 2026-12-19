@@ -478,6 +478,149 @@ input[type=range]{width:100%;height:32px}
     floor.receiveShadow = true;
     scene.add(floor);
 
+    // Quattro ambienti 3D Studio, generati con geometrie native Three.js.
+    // Sono collocati dietro al personaggio: nessun cambio camera o rig.
+    var studioRoomGroup = new THREE.Group();
+    studioRoomGroup.name = 'studio-environment-3d';
+    studioRoomGroup.visible = false;
+    scene.add(studioRoomGroup);
+    function studioRoomClear(){
+      while (studioRoomGroup.children.length) {
+        var child = studioRoomGroup.children[0];
+        studioRoomGroup.remove(child);
+        child.traverse(function(node){
+          if (node.geometry && node.geometry.dispose) node.geometry.dispose();
+          if (node.material) {
+            var mats = Array.isArray(node.material) ? node.material : [node.material];
+            mats.forEach(function(mat){ if (mat && mat.dispose) mat.dispose(); });
+          }
+        });
+      }
+    }
+    function studioMat(hex, roughness, metalness){
+      return new THREE.MeshStandardMaterial({
+        color: srgbColor(hex), roughness: roughness == null ? 0.82 : roughness,
+        metalness: metalness || 0
+      });
+    }
+    function studioBox(mat, w, h, d, x, y, z, rz){
+      var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+      m.position.set(x,y,z); if (rz) m.rotation.z = rz;
+      m.castShadow = true; m.receiveShadow = true; studioRoomGroup.add(m); return m;
+    }
+    function studioCylinder(mat, rt, rb, h, x, y, z, rx, rz){
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,20),mat);
+      m.position.set(x,y,z); if(rx)m.rotation.x=rx; if(rz)m.rotation.z=rz;
+      m.castShadow=true; m.receiveShadow=true; studioRoomGroup.add(m); return m;
+    }
+    function studioSphere(mat, x,y,z,sx,sy,sz){
+      var m = new THREE.Mesh(new THREE.SphereGeometry(1,20,14),mat);
+      m.position.set(x,y,z); m.scale.set(sx,sy,sz);
+      m.castShadow=true; studioRoomGroup.add(m); return m;
+    }
+    function studioPlane(mat,w,h,x,y,z,rx,ry){
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+      m.position.set(x,y,z); if(rx)m.rotation.x=rx; if(ry)m.rotation.y=ry;
+      studioRoomGroup.add(m); return m;
+    }
+    function studioBuildRoom(id){
+      studioRoomClear();
+      if (id === 'off') { studioRoomGroup.visible = false; return true; }
+      var palettes = {
+        officina: { wall:'#263b55', side:'#1a2c43', floor:'#53677b', trim:'#38bdf8', accent:'#fbbf24', rug:'#263d58' },
+        salotto: { wall:'#e8d9c8', side:'#d7c2ac', floor:'#9a755a', trim:'#fff4e6', accent:'#d97757', rug:'#477b83' },
+        camera: { wall:'#c9d9f0', side:'#b5c9e6', floor:'#9b806f', trim:'#f8fafc', accent:'#e9a7bc', rug:'#7b9ac6' },
+        castello: { wall:'#4b4268', side:'#342d50', floor:'#80634f', trim:'#d7c6a0', accent:'#e5b94f', rug:'#674c78' }
+      };
+      var p = palettes[id]; if (!p) return false;
+      var wall=studioMat(p.wall), side=studioMat(p.side), floor=studioMat(p.floor),
+          trim=studioMat(p.trim), accent=studioMat(p.accent,0.55,0.08),
+          rug=studioMat(p.rug), dark=studioMat('#342f35'), light=studioMat('#f5ead7');
+      studioPlane(wall,5.25,3.55,0,0.55,-2.72);
+      studioPlane(side,3.7,3.55,-2.62,0.55,-0.75,0,Math.PI/2);
+      studioPlane(side,3.7,3.55,2.62,0.55,-0.75,0,-Math.PI/2);
+      studioBox(trim,5.25,0.12,0.10,0,-1.13,-2.65);
+      studioPlane(floor,5.25,3.7,0,-1.19,-0.72,-Math.PI/2);
+      var rugMesh = new THREE.Mesh(new THREE.CircleGeometry(1,40),rug);
+      rugMesh.rotation.x=-Math.PI/2; rugMesh.position.set(0,-1.17,-0.55);
+      rugMesh.scale.set(1.35,0.55,1); studioRoomGroup.add(rugMesh);
+      // Cornice, modanature e luce morbida rendono leggibile il volume.
+      studioBox(trim,5.25,0.07,0.08,0,2.30,-2.66);
+      studioBox(trim,0.07,3.45,0.08,-2.57,0.55,-2.66);
+      studioBox(trim,0.07,3.45,0.08,2.57,0.55,-2.66);
+      if (id === 'officina') {
+        var steel=studioMat('#52677b',0.42,0.55), metal=studioMat('#a9c5d8',0.32,0.7);
+        studioBox(steel,1.35,0.12,0.52,1.28,-0.42,-1.82);
+        [-0.48,0.48].forEach(function(dx){studioBox(steel,0.09,0.68,0.10,1.28+dx,-0.80,-1.82);});
+        studioBox(accent,0.68,0.10,0.08,1.28,-0.31,-1.53);
+        studioCylinder(metal,0.24,0.24,0.10,-1.25,-0.18,-2.25,Math.PI/2);
+        studioCylinder(steel,0.16,0.16,0.13,-1.25,-0.18,-2.17,Math.PI/2);
+        for(var g=0;g<8;g++){
+          var tooth=studioBox(metal,0.09,0.10,0.08,-1.25+Math.cos(g*Math.PI/4)*0.25,-0.18+Math.sin(g*Math.PI/4)*0.25,-2.12);
+          tooth.rotation.z=g*Math.PI/4;
+        }
+        studioBox(dark,0.78,0.50,0.08,0.95,1.05,-2.60);
+        studioBox(accent,0.54,0.28,0.035,0.95,1.05,-2.54);
+        studioSphere(trim,0.82,1.10,-2.49,0.055,0.055,0.025);
+        studioSphere(trim,1.08,1.10,-2.49,0.055,0.055,0.025);
+        studioBox(steel,0.18,0.45,0.18,-1.45,-0.80,-1.95);
+        studioSphere(accent,-1.45,-0.43,-1.95,0.22,0.22,0.20);
+        studioBox(metal,0.48,0.08,0.42,-1.35,-1.04,-1.95);
+      } else if (id === 'salotto') {
+        var sofa=studioMat('#477b83'), cushion=studioMat('#e4b98e');
+        studioBox(sofa,1.55,0.36,0.52,1.20,-0.78,-1.85);
+        studioBox(sofa,1.55,0.60,0.18,1.20,-0.39,-2.08);
+        [-0.52,0.52].forEach(function(dx){studioBox(sofa,0.22,0.55,0.55,1.20+dx,-0.52,-1.82);});
+        studioBox(cushion,0.58,0.12,0.38,0.88,-0.53,-1.62);
+        studioBox(cushion,0.58,0.12,0.38,1.52,-0.53,-1.62);
+        studioBox(dark,1.05,0.10,0.48,-1.25,-0.40,-1.90);
+        [-1.65,-0.85].forEach(function(x){studioBox(dark,0.07,0.70,0.07,x,-0.78,-1.90);});
+        studioBox(dark,1.08,0.10,0.50,-1.25,0.05,-2.08);
+        studioBox(light,0.94,0.025,0.36,-1.25,0.11,-2.05);
+        for(var k=0;k<12;k++) studioBox(dark,0.045,0.025,0.34,-1.69+k*0.08,0.13,-2.00);
+        studioBox(accent,0.85,0.07,0.10,-1.25,0.26,-2.12);
+        studioCylinder(trim,0.08,0.08,0.65,0.05,-0.77,-2.05);
+        studioSphere(accent,0.05,-0.38,-2.05,0.22,0.20,0.20);
+      } else if (id === 'camera') {
+        var bed=studioMat('#f2e7dc'), blanket=studioMat('#7696c6');
+        studioBox(dark,1.60,0.28,0.88,1.12,-0.91,-1.85);
+        studioBox(bed,1.62,0.18,0.90,1.12,-0.68,-1.85);
+        studioBox(blanket,1.56,0.12,0.55,1.12,-0.55,-1.66);
+        studioBox(light,0.48,0.10,0.32,0.68,-0.53,-2.08);
+        studioBox(light,0.48,0.10,0.32,1.28,-0.53,-2.08);
+        studioBox(dark,0.54,0.60,0.12,1.92,-0.55,-2.20);
+        studioBox(trim,0.82,0.06,0.08,-1.28,0.72,-2.58);
+        studioBox(trim,0.06,1.05,0.08,-1.67,0.20,-2.58);
+        studioBox(trim,0.06,1.05,0.08,-0.89,0.20,-2.58);
+        studioPlane(studioMat('#8bc5ef'),0.72,0.92,-1.28,0.20,-2.55);
+        studioCylinder(dark,0.05,0.05,0.55,-1.18,-0.72,-1.95);
+        studioCylinder(accent,0.22,0.10,0.24,-1.18,-0.35,-1.95);
+        studioSphere(light,-1.18,-0.18,-1.90,0.07,0.07,0.07);
+      } else if (id === 'castello') {
+        var stone=studioMat('#9286aa'), roof=studioMat('#6d477f'), gold=studioMat('#e5b94f',0.4,0.45);
+        [-1.65,1.65].forEach(function(x){
+          studioCylinder(stone,0.30,0.34,1.55,x,-0.18,-2.30);
+          var cone=new THREE.Mesh(new THREE.ConeGeometry(0.39,0.58,4),roof);
+          cone.position.set(x,0.90,-2.30); cone.rotation.y=Math.PI/4;
+          cone.castShadow=true; studioRoomGroup.add(cone);
+          studioBox(gold,0.05,0.55,0.05,x,1.15,-2.30);
+        });
+        studioBox(stone,1.05,1.50,0.28,0,-0.10,-2.36);
+        studioBox(dark,0.48,0.86,0.04,0,-0.48,-2.18);
+        studioBox(gold,0.08,0.08,0.04,0.14,-0.48,-2.15);
+        studioBox(stone,2.60,0.20,0.52,0,-1.00,-1.65);
+        studioBox(gold,0.62,0.08,0.30,0,-0.86,-1.65);
+        for(var c=0;c<5;c++) studioBox(stone,0.16,0.22,0.12,-1.0+c*0.5,1.03,-2.28);
+        studioSphere(gold,0,1.68,-2.30,0.10,0.10,0.10);
+      }
+      studioRoomGroup.traverse(function(node){
+        if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}
+      });
+      studioRoomGroup.visible = true;
+      return true;
+    }
+    window.__robottinoSetStudioScene = studioBuildRoom;
+
     var motion = 'idle';
     var motionStarted = 0;
     // v42: cambio movimento con dissolvenza tra le pose (niente scatti).
