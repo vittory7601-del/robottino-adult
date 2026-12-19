@@ -11,7 +11,8 @@ const loadSheet = (view: AvatarView): Promise<string> =>
 export type AvatarView = 'animazioni' | 'personalizzazione';
 export type Motion =
   | 'idle' | 'wave' | 'walking' | 'dance' | 'jump' | 'yes' | 'no'
-  | 'bow' | 'sitting' | 'bravo' | 'hug';
+  | 'bow' | 'sitting' | 'bravo' | 'hug'
+  | 'look_left' | 'look_right' | 'think' | 'come_here' | 'pick_object' | 'umbrella';
 export type Expression = 'felice' | 'calmo' | 'sorpreso' | 'triste' | 'ascolta' | 'parla';
 
 export type PersonalizationSection =
@@ -33,7 +34,10 @@ export interface AvatarHandle {
   sendAssistantCommand: (command: AssistantCommand) => void;
 }
 
-const MOTIONS: Motion[] = ['idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no', 'bow', 'sitting', 'bravo', 'hug'];
+const MOTIONS: Motion[] = [
+  'idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no', 'bow', 'sitting', 'bravo', 'hug',
+  'look_left', 'look_right', 'think', 'come_here', 'pick_object', 'umbrella',
+];
 const EXPRESSIONS: Expression[] = ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'];
 const BACKGROUNDS = ['studio-moderno','salotto-moderno','studio-domestico','camera-letto','giardino-parco','spiaggia-tropicale','montagna-natura','paesaggio-invernale','ambiente-spaziale','aula-scolastica','castello-fantasy','caffetteria','biblioteca-elegante'];
 const PRESETS = ['azzurro','rosa','notte','verde','tramonto'];
@@ -710,16 +714,45 @@ body.app-speaking #studioSceneObjects{display:none!important}
     if (command.kind === 'studio-scene') return renderStudioScene(command.value);
     return true;
   }
+  function describeCommand(command) {
+    if (!command) return '';
+    if (command.kind === 'motion') return String(command.value || '');
+    if (command.kind === 'click') return String(command.selector || '');
+    if (command.kind === 'comic-toggle') return String(command.id || 'comic');
+    if (command.kind === 'comic-text') return 'comic-text';
+    return String(command.kind || '');
+  }
+  function reportFailed(reason, command) {
+    try {
+      window.parent.postMessage({
+        source: 'robottino-avatar',
+        type: 'command-failed',
+        reason: reason,
+        value: describeCommand(command),
+        kind: command && command.kind ? command.kind : ''
+      }, '*');
+    } catch (e) { /* parent may be gone */ }
+  }
   function tryPending() {
     pending = pending.filter(function(command) { return !runCommand(command); });
   }
   function queue(command) {
     pending.push(command);
     tryPending();
+    if (!pending.length) return;
     var tries = 0;
     var timer = setInterval(function() {
       tryPending();
-      if (!pending.length || ++tries > 40) clearInterval(timer);
+      if (!pending.length) {
+        clearInterval(timer);
+        return;
+      }
+      if (++tries > 40) {
+        clearInterval(timer);
+        var failed = pending.slice();
+        pending = [];
+        failed.forEach(function(cmd) { reportFailed('timeout', cmd); });
+      }
     }, 250);
   }
   window.addEventListener('message', function (event) {
@@ -853,6 +886,12 @@ function withBridge(html: string): string {
   return html.includes('</body>') ? html.replace('</body>', `${BRIDGE}</body>`) : html + BRIDGE;
 }
 
+export type AvatarBridgeError = {
+  reason: 'timeout' | 'load-failed' | 'unknown';
+  value?: string;
+  kind?: string;
+};
+
 interface Props {
   view: AvatarView;
   onViewChange: (view: AvatarView) => void;
@@ -867,10 +906,12 @@ interface Props {
   onStudioPreset?: () => void;
   onRestorePreset?: () => void;
   onStudioObject?: (objectId: string) => void;
+  /** Optional bridge/load failures (command timeout, sheet load error). */
+  onBridgeError?: (error: AvatarBridgeError) => void;
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject },
+  { view, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onBridgeError },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -880,6 +921,8 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
   const pendingRef = useRef<Record<string, unknown>[]>([]);
   const loadedViewRef = useRef<AvatarView | null>(null);
   const readyRef = useRef(false);
+  const onBridgeErrorRef = useRef(onBridgeError);
+  onBridgeErrorRef.current = onBridgeError;
   readyRef.current = Boolean(srcDoc && srcDocView === view && loadedView === view);
 
   useEffect(() => {
@@ -891,6 +934,13 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
         setSrcDoc(withBridge(html));
         setSrcDocView(view);
       }
+    }).catch(() => {
+      if (cancelled) return;
+      setSrcDoc('');
+      setSrcDocView(null);
+      setLoadedView(null);
+      loadedViewRef.current = null;
+      onBridgeErrorRef.current?.({ reason: 'load-failed', value: view });
     });
     return () => {
       cancelled = true;
@@ -945,7 +995,13 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data as { source?: string; type?: string; value?: string };
+      const data = event.data as {
+        source?: string;
+        type?: string;
+        value?: string;
+        reason?: string;
+        kind?: string;
+      };
       if (data?.source === 'robottino-avatar' && data.type === 'view') {
         if (data.value === 'animazioni' || data.value === 'personalizzazione') {
           onViewChange(data.value);
@@ -956,6 +1012,16 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       if (data?.source === 'robottino-avatar' && data.type === 'preset-studio') onStudioPreset?.();
       if (data?.source === 'robottino-avatar' && data.type === 'preset-restore') onRestorePreset?.();
       if (data?.source === 'robottino-avatar' && data.type === 'studio-object' && typeof data.value === 'string') onStudioObject?.(data.value);
+      if (data?.source === 'robottino-avatar' && data.type === 'command-failed') {
+        const reason = data.reason === 'timeout' || data.reason === 'load-failed'
+          ? data.reason
+          : 'unknown';
+        onBridgeErrorRef.current?.({
+          reason,
+          value: typeof data.value === 'string' ? data.value : undefined,
+          kind: typeof data.kind === 'string' ? data.kind : undefined,
+        });
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
