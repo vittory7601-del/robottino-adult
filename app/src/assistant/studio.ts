@@ -108,7 +108,7 @@ export const STUDIO_ENVIRONMENTS: StudioEnvironment[] = [
     id: 'officina', label: 'Officina robotica', background: 'studio-moderno',
     intro: 'Benvenuto nell’officina robotica! Qui possiamo progettare, riparare e provare nuove idee.',
     objects: [
-      { id: 'robot', label: 'Robot', phrase: 'Controlliamo insieme i circuiti e troviamo una soluzione.', expression: 'sorpreso', motion: 'think' },
+      { id: 'robot', label: 'Robot', phrase: 'Controlliamo insieme i circuiti e troviamo una soluzione.', expression: 'sorpreso', motion: 'wave' },
       { id: 'ingranaggio', label: 'Ingranaggio', phrase: 'Ogni ingranaggio aiuta gli altri a muoversi: lavorano in squadra.', expression: 'felice', motion: 'bravo' },
       { id: 'pannello', label: 'Pannello', phrase: 'Sul pannello possiamo osservare i comandi e fare una prova.', expression: 'ascolta', motion: 'wave' },
       { id: 'attrezzi', label: 'Attrezzi', phrase: 'Gli attrezzi giusti ci aiutano a costruire con attenzione.', expression: 'calmo', motion: 'bow' },
