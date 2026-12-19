@@ -94,6 +94,12 @@ const MOTION_BUTTONS: { motion: Motion; label: string }[] = [
   { motion: 'sitting', label: 'Seduto' },
   { motion: 'bravo', label: 'Bravo' },
   { motion: 'hug', label: 'Abbraccio' },
+  { motion: 'look_left', label: 'Guarda sinistra' },
+  { motion: 'look_right', label: 'Guarda destra' },
+  { motion: 'think', label: 'Pensa' },
+  { motion: 'come_here', label: 'Vieni qui' },
+  { motion: 'pick_object', label: 'Prendi' },
+  { motion: 'umbrella', label: 'Ombrello' },
 ];
 
 const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
@@ -2855,7 +2861,7 @@ export default function App() {
           reply: `${result.reply} ${pickAvoid(JOKES7, messageId.current + 17, lastReplyRef.current)}`,
         };
       }
-      if (/\b(balla|salta|saluta|abbracciami|cammina)\b/.test(normalized)) lastTopicRef.current = 'movimenti';
+      if (/\b(balla|salta|saluta|abbracciami|cammina|pensa|rifletti|guarda|vieni|prendi|raccogli|ombrello)\b/.test(normalized)) lastTopicRef.current = 'movimenti';
       else if (/\b(spiaggia|castello|stanza|sfondo|biblioteca|giardino)\b/.test(normalized)) lastTopicRef.current = 'sfondi';
       else if (/\b(voce|parla|microfono)\b/.test(normalized)) lastTopicRef.current = 'voce';
     }
