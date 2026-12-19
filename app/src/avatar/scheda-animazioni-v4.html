@@ -466,23 +466,27 @@ input[type=range]{width:100%;height:32px}
     var labels = { idle: 'Fermo', wave: 'Saluta', walking: 'Cammina', dance: 'Balla', jump: 'Salta', yes: 'Sì', no: 'No', bow: 'Inchino', sitting: 'Seduto', bravo: 'Bravo', hug: 'Abbraccio', look_left: 'Guarda sinistra', look_right: 'Guarda destra', think: 'Pensa', come_here: 'Vieni qui', umbrella: 'Ombrello', pick_object: 'Prendi' };
     var groups = { idle:'group-base', wave:'group-base', walking:'group-base', dance:'group-divertimento', jump:'group-divertimento', bravo:'group-divertimento', yes:'group-emozioni', no:'group-emozioni', bow:'group-emozioni', hug:'group-emozioni', sitting:'group-emozioni', look_left:'group-emozioni', look_right:'group-emozioni', think:'group-emozioni', come_here:'group-emozioni', umbrella:'group-emozioni', pick_object:'group-emozioni' };
     var btns = document.getElementById('btns');
+    function setMotion(name){
+      if (!Object.prototype.hasOwnProperty.call(labels, name)) return false;
+      if (name !== motion) {
+        previousMotion = motion;
+        previousMotionStarted = motionStarted;
+        motion = name;
+        motionStarted = elapsed;
+        blendStarted = elapsed;
+      }
+      document.querySelectorAll('[data-motion]').forEach(function(x){
+        x.classList.toggle('on', x.dataset.motion === name);
+      });
+      return true;
+    }
+    window.__robottinoSetMotion = setMotion;
     Object.keys(labels).forEach(function(name){
       var b = document.createElement('button');
       b.textContent = labels[name];
       b.dataset.motion = name;
       if (name === 'idle') b.classList.add('on');
-      b.onclick = function(){
-        if (name !== motion) {
-          previousMotion = motion;
-          previousMotionStarted = motionStarted;
-          motion = name;
-          motionStarted = elapsed;
-          blendStarted = elapsed;
-        }
-        document.querySelectorAll('[data-motion]').forEach(function(x){
-          x.classList.toggle('on', x.dataset.motion === name);
-        });
-      };
+      b.onclick = function(){ setMotion(name); };
       document.getElementById(groups[name]).appendChild(b);
     });
 
