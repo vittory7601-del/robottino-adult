@@ -1000,9 +1000,11 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
 
   useEffect(() => {
     if (loadedView === view && readyRef.current) {
+      // Re-assert the app's chosen character when the Personaggi/chat panel
+      // opens: the iframe may have been recreated with its default Robottino.
       postCommand({ type: 'character', value: character });
     }
-  }, [character, loadedView, view]);
+  }, [character, loadedView, view, panelOpen]);
 
   const flushPending = () => {
     const pending = pendingRef.current;
