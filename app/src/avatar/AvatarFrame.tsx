@@ -911,10 +911,11 @@ body.app-speaking #studioSceneObjects{display:none!important}
 </script>`;
 
 function withBridge(html: string, view: AvatarView): string {
+  const characterSystem = `<script>${characterSystemSource}</script>`;
   // Il prototipo contiene già Three.js, il character system e i dieci rig 3D.
-  // Non reiniettiamo il character system una seconda volta.
+  // La scheda Personalizzazione continua invece a ricevere il modulo condiviso.
   const withCharacters = view === 'personalizzazione'
-    ? html.replace(/<head([^>]*)>/i, (head) => `${head}<script>${characterSystemSource}</script>`)
+    ? html.replace(/<head([^>]*)>/i, (head) => `${head}${characterSystem}`)
     : html;
   const prototypeBridge = view === 'animazioni' ? `<style>
 #characterPrototype,#characterStatus{display:none!important}
