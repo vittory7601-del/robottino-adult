@@ -2393,7 +2393,8 @@ export default function App() {
       if (!memoryResult && !sensitiveReason(text)) {
         const currentTopic: HelpTopic = voiceContextRef.current.section
           ?? (sheetUi === 'personalizzazione' ? 'personalizza'
-            : panel ?? (sheetUi === 'animazioni' ? 'animazioni' : 'generale'));
+            : panel === 'personaggi' ? 'generale'
+              : panel ?? (sheetUi === 'animazioni' ? 'animazioni' : 'generale'));
         const parsedVoice = parseVoiceControl(text, {
           currentTopic,
           lastColorPart: voiceContextRef.current.lastColorPart,
