@@ -255,7 +255,7 @@ select:focus-visible {
 .pwa-dot.online { background: #55e6a5; box-shadow: 0 0 9px rgba(85,230,165,.9); }
 .pwa-dot.offline { background: #ffd166; box-shadow: 0 0 9px rgba(255,209,102,.9); }
 .pwa-status-row button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 11px;
   font-size: .82rem;
   background: rgba(255,255,255,.16);
@@ -890,17 +890,10 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 .connection-dot.is-error span,.local-ai-indicator.is-unreachable .connection-status-dot{background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.18),0 0 12px rgba(239,68,68,.4)}
 .connection-dot:disabled{opacity:.35;cursor:not-allowed}
 @keyframes connection-pulse{50%{opacity:.45;transform:scale(.82)}}
-.local-ai-indicator{
-  left:auto!important;right:calc(12px + env(safe-area-inset-right))!important;
-  bottom:calc(84px + env(safe-area-inset-bottom))!important;
-  width:34px!important;height:34px!important;min-height:34px!important;
-  max-width:34px!important;padding:0!important;border:1px solid rgba(255,255,255,.24)!important;
-  border-radius:50%!important;background:rgba(10,17,28,.72)!important;
-  box-shadow:0 5px 16px rgba(0,0,0,.2)!important;
-}
-.local-ai-indicator .connection-status-dot{width:13px;height:13px}
-.app.panel-open .local-ai-indicator{display:none!important}
-.app.speaking .local-ai-indicator{top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom))!important}
+/* Mantiene la pillola testuale + la logica --pwa-h (misurata in App.tsx).
+   Qui si adattano solo colori/testo quando il dot di stato e' presente. */
+.local-ai-indicator .connection-status-dot{width:13px;height:13px;flex:0 0 auto}
+.local-ai-indicator .local-ai-indicator-label{white-space:inherit}
 .chat-panel{
   max-height:30dvh!important;overflow-y:auto!important;overflow-x:hidden!important;
   padding:8px 10px!important;gap:5px!important;
