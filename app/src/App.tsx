@@ -280,6 +280,7 @@ export default function App() {
   const [game, setGame] = useState<ActiveGame>(null);
   const [gameMessage, setGameMessage] = useState('');
   const [cameraDeleteNonce, setCameraDeleteNonce] = useState(0);
+  const [cameraAnalyzeNonce, setCameraAnalyzeNonce] = useState(0);
   const [cameraRequestedFacing, setCameraRequestedFacing] = useState<CameraFacing | null>(null);
   const [cameraRequestedFacingNonce, setCameraRequestedFacingNonce] = useState(0);
   const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
@@ -2531,9 +2532,12 @@ export default function App() {
         } else if (visionCommand.type === 'capture-request') {
           memoryResult = visionReply('Ecco Fotocamera, ancora spenta. Per privacy devi toccare tu “Attiva fotocamera”, poi “Scatta foto”.');
         } else if (visionCommand.type === 'analyze') {
-          memoryResult = visionReply(cameraPhotoPresentRef.current
-            ? 'Ecco l’analisi locale della foto in memoria: luce, contrasto e colori approssimativi. Non riconosco persone, volti o oggetti.'
-            : 'Non c’è ancora una foto in memoria. Scatta o scegli un’immagine locale, poi tocca “Analizza foto”.');
+          if (cameraPhotoPresentRef.current) {
+            setCameraAnalyzeNonce((value) => value + 1);
+            memoryResult = visionReply('Guardo la foto in memoria: ti descrivo luce, colori e nitidezza.');
+          } else {
+            memoryResult = visionReply('Non c’è ancora una foto in memoria. Apri “Modifica” per attivare la fotocamera o scegliere un’immagine locale, poi tocca “Cosa vedi?”.');
+          }
         } else if (visionCommand.type === 'codes') {
           memoryResult = visionReply('Ecco Fotocamera. Attivala con il pulsante o apri una foto, poi tocca “Leggi QR/codici”: la lettura è locale e non apro link automaticamente.');
         } else {
@@ -3877,6 +3881,7 @@ export default function App() {
       <CameraPanel
         active={panel === 'fotocamera'}
         deleteNonce={cameraDeleteNonce}
+        analyzeNonce={cameraAnalyzeNonce}
         requestedFacing={cameraRequestedFacing}
         requestedFacingNonce={cameraRequestedFacingNonce}
         onPhotoPresence={(present) => { cameraPhotoPresentRef.current = present; setCameraPhotoPresent(present); }}

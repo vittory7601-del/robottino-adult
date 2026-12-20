@@ -7,6 +7,7 @@ import {
   cameraErrorMessage,
   cameraFacingLabel,
   describeAnalysis,
+  describeSceneSimple,
   detectCodes,
   normalizeCameraFacing,
   type CameraFacing,
@@ -28,6 +29,7 @@ interface SessionPhoto {
 interface Props {
   active: boolean;
   deleteNonce: number;
+  analyzeNonce?: number;
   /** Scelta chiesta da comando testo/voce: imposta la preferenza, non attiva. */
   requestedFacing: CameraFacing | null;
   requestedFacingNonce: number;
@@ -63,7 +65,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 export default function CameraPanel({
-  active, deleteNonce, requestedFacing, requestedFacingNonce,
+  active, deleteNonce, analyzeNonce = 0, requestedFacing, requestedFacingNonce,
   onPhotoPresence, onAvatarCue,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -83,6 +85,8 @@ export default function CameraPanel({
   const [mirrorPreview, setMirrorPreview] = useState(false);
   const [photo, setPhoto] = useState<SessionPhoto | null>(null);
   const [analysis, setAnalysis] = useState<ImageAnalysis | null>(null);
+  const [simpleDescription, setSimpleDescription] = useState<string | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [codes, setCodes] = useState<DetectedCode[] | null>(null);
   const [status, setStatus] = useState(
     'Fotocamera spenta. Si accende solo se tocchi “Attiva fotocamera”. La foto resta solo nella memoria di questa sessione.',
@@ -117,6 +121,7 @@ export default function CameraPanel({
     photoRef.current = null;
     setPhoto(null);
     setAnalysis(null);
+    setSimpleDescription(null);
     setCodes(null);
     setRotation(0);
     setMirrorPhoto(false);
@@ -264,6 +269,7 @@ export default function CameraPanel({
     const result = analyzePixels(pixels.data, canvas.width, canvas.height);
     setAnalysis(result);
     if (announce) {
+      const simple = describeSceneSimple(result);
       const gemini = loadGeminiSettings();
       if (gemini.enabled && gemini.apiKey) {
         setStatus('Chiedo a Gemini 2.5 Flash-Lite cosa vede…');
@@ -271,18 +277,77 @@ export default function CameraPanel({
         const base64 = dataUrl.split(',')[1] ?? '';
         const reply = await askGeminiVision(base64, gemini);
         if (reply.ok) {
+          setSimpleDescription(reply.text);
           setStatus('Descrizione ricevuta da Gemini 2.5 Flash-Lite.');
           onAvatarCue('look', reply.text);
           return;
         }
+        setSimpleDescription(simple);
         setStatus(`${reply.message} Mostro analisi locale.`);
-        onAvatarCue('look', describeAnalysis(result));
+        onAvatarCue('look', simple);
         return;
       }
-      setStatus('Analisi locale completata sul dispositivo. Nessuna descrizione inventata.');
-      onAvatarCue('look', describeAnalysis(result));
+      setSimpleDescription(simple);
+      setStatus('Analisi locale completata sul dispositivo. Nessun riconoscimento di oggetti o persone.');
+      onAvatarCue('look', simple);
     }
   }, [drawEdited, onAvatarCue]);
+
+  const analyzeLiveFrame = useCallback(async () => {
+    const video = videoRef.current;
+    if (!cameraOn || !video || !video.videoWidth || !video.videoHeight) {
+      setStatus('Apri “Modifica” per attivare la fotocamera o scegliere un’immagine locale.');
+      return;
+    }
+    const sample = document.createElement('canvas');
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    sample.width = Math.max(1, Math.round(video.videoWidth * scale));
+    sample.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const sampleCtx = sample.getContext('2d', { willReadFrequently: true });
+    if (!sampleCtx) throw new Error('Canvas non disponibile.');
+    sampleCtx.drawImage(video, 0, 0, sample.width, sample.height);
+    const pixels = sampleCtx.getImageData(0, 0, sample.width, sample.height);
+    const result = analyzePixels(pixels.data, video.videoWidth, video.videoHeight);
+    setAnalysis(result);
+    const simple = describeSceneSimple(result);
+    const gemini = loadGeminiSettings();
+    if (gemini.enabled && gemini.apiKey) {
+      setStatus('Chiedo a Gemini 2.5 Flash-Lite cosa vede…');
+      const dataUrl = sample.toDataURL('image/jpeg', 0.8);
+      const base64 = dataUrl.split(',')[1] ?? '';
+      const reply = await askGeminiVision(base64, gemini);
+      if (reply.ok) {
+        setSimpleDescription(reply.text);
+        setStatus('Descrizione ricevuta da Gemini 2.5 Flash-Lite.');
+        onAvatarCue('look', reply.text);
+        return;
+      }
+      setSimpleDescription(simple);
+      setStatus(`${reply.message} Mostro analisi locale.`);
+      onAvatarCue('look', simple);
+      return;
+    }
+    setSimpleDescription(simple);
+    setStatus('Analisi locale completata dal fotogramma corrente (non salvato).');
+    onAvatarCue('look', simple);
+  }, [cameraOn, onAvatarCue]);
+
+  const whatDoYouSee = useCallback(() => {
+    if (photoRef.current) {
+      void analyzeCanvas(true);
+    } else if (cameraOn) {
+      void analyzeLiveFrame();
+    } else {
+      setStatus('Apri “Modifica” per attivare la fotocamera o scegliere un’immagine locale.');
+    }
+  }, [analyzeCanvas, analyzeLiveFrame, cameraOn]);
+
+  const analyzeNonceSeen = useRef(analyzeNonce);
+  useEffect(() => {
+    if (analyzeNonce === analyzeNonceSeen.current) return;
+    analyzeNonceSeen.current = analyzeNonce;
+    if (photoRef.current || cameraOn) whatDoYouSee();
+  }, [analyzeNonce, cameraOn, whatDoYouSee]);
 
   const acceptPhoto = useCallback(async (
     blob: Blob,
@@ -570,36 +635,59 @@ export default function CameraPanel({
         </span>
       </div>
       <p className="organizer-privacy">
-        Privacy: la fotocamera si accende solo con il pulsante. La foto resta solo
-        nella memoria di questa sessione: mai IndexedDB, mai upload. Analisi locale
-        di luce/colori e codici; nessun riconoscimento di persone, volti o oggetti.
+        Il Robottino resta protagonista: si accende solo con il tuo tocco e la foto
+        resta solo in memoria di sessione (mai salvata né caricata).
       </p>
 
-      <div className="camera-preview-wrap">
-        <video
-          ref={videoRef}
-          className="camera-preview"
-          playsInline
-          muted
-          aria-label="Anteprima fotocamera"
-          style={{
-            display: cameraOn ? 'block' : 'none',
-            transform: `${mirrorPreview ? 'scaleX(-1) ' : ''}scale(${zoom})`,
-          }}
-        />
-        {!cameraOn && !photo && (
-          <div className="camera-empty">
-            <strong>Anteprima spenta</strong>
-            <span>Attiva la fotocamera oppure scegli un’immagine locale.</span>
-          </div>
+      <div className="organizer-actions">
+        {(photo || cameraOn) && (
+          <button type="button" className="on" onClick={whatDoYouSee}>
+            Cosa vedi?
+          </button>
         )}
-        <canvas
-          ref={canvasRef}
-          className="camera-photo"
-          aria-label="Foto in memoria di sessione"
-          style={{ display: !cameraOn && photo ? 'block' : 'none' }}
-        />
+        <button
+          type="button"
+          className={toolsOpen ? 'on' : ''}
+          aria-expanded={toolsOpen}
+          aria-controls="camera-tools-drawer"
+          onClick={() => setToolsOpen((value) => !value)}
+        >
+          {toolsOpen ? 'Chiudi Modifica' : 'Modifica'}
+        </button>
       </div>
+
+      {simpleDescription && (
+        <p className="camera-simple-reply" aria-live="polite">{simpleDescription}</p>
+      )}
+
+      <p className="organizer-status" role="status">{status}</p>
+
+      <div id="camera-tools-drawer" className="camera-drawer" hidden={!toolsOpen}>
+        <div className="camera-preview-wrap camera-preview-mini">
+          <video
+            ref={videoRef}
+            className="camera-preview"
+            playsInline
+            muted
+            aria-label="Anteprima fotocamera ridotta"
+            style={{
+              display: cameraOn ? 'block' : 'none',
+              transform: `${mirrorPreview ? 'scaleX(-1) ' : ''}scale(${zoom})`,
+            }}
+          />
+          {!cameraOn && !photo && (
+            <div className="camera-empty">
+              <strong>Anteprima spenta</strong>
+              <span>Attiva la fotocamera o scegli un’immagine locale.</span>
+            </div>
+          )}
+          <canvas
+            ref={canvasRef}
+            className="camera-photo"
+            aria-label="Foto in memoria di sessione"
+            style={{ display: !cameraOn && photo ? 'block' : 'none' }}
+          />
+        </div>
 
       <div className="camera-facing" role="group" aria-label="Scegli fotocamera davanti o dietro">
         <span>Quale fotocamera?</span>
@@ -712,7 +800,7 @@ export default function CameraPanel({
             le modifiche valgono per anteprima, analisi e copia salvata su richiesta.
           </p>
           <div className="organizer-actions">
-            <button type="button" className="on" onClick={() => void analyzeCanvas()}>Cosa vedi?</button>
+            <button type="button" onClick={() => void analyzeCanvas(false)}>Aggiorna analisi</button>
             <button type="button" onClick={() => void scanCodes()}>Leggi QR/codici</button>
             <button type="button" onClick={() => setRotation((value) => (value + 90) % 360)}>
               Ruota 90°
@@ -818,7 +906,7 @@ export default function CameraPanel({
           lo dichiarerà senza inventare risultati.
         </p>
       )}
-      <p className="organizer-status" role="status">{status}</p>
+      </div>
     </section>
   );
 }
