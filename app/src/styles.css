@@ -908,3 +908,26 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   .chat-panel{max-height:30dvh!important}
   .chat-messages{max-height:8dvh!important}
 }
+
+
+/* Scheda Personaggi: selezione diretta, separata dai controlli di movimento. */
+.characters-panel{max-height:48dvh;display:flex;flex-direction:column;gap:10px}
+.characters-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.characters-heading strong{font-size:1.02rem;font-weight:750}
+.characters-heading p{margin:3px 0 0;font-size:.82rem;opacity:.78}
+.characters-count{flex:0 0 auto;font-size:.75rem;opacity:.72}
+.character-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overflow-y:auto;min-height:0;padding:2px}
+.character-card{position:relative;display:flex;align-items:center;gap:10px;min-height:54px;padding:7px 10px;border:1px solid rgba(255,255,255,.18);border-radius:14px;background:rgba(255,255,255,.065);color:inherit;text-align:left}
+.character-card.on{border-color:#7cc4ff;background:rgba(124,196,255,.19);box-shadow:inset 0 0 0 1px rgba(124,196,255,.28)}
+.character-card-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:rgba(255,255,255,.09);font-size:1.45rem}
+.character-card-name{font-size:.88rem;font-weight:650}
+.character-card-check{margin-left:auto;color:#7dd3fc;font-weight:800}
+.characters-panel .character-status{margin:0;padding:5px 2px 0;font-size:.8rem;opacity:.82}
+.bottom-bar{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (orientation:landscape) and (max-height:540px){
+  .characters-panel{max-height:58dvh}
+  .character-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .character-card{min-height:44px;gap:5px;padding:5px}
+  .character-card-icon{flex-basis:26px;height:26px;font-size:1.15rem}
+  .character-card-name{font-size:.76rem}
+}
