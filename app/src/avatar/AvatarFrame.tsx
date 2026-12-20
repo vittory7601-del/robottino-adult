@@ -276,6 +276,7 @@ body.app-speaking #studioSceneObjects{display:none!important}
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
   var EXPRESSIONS = ${JSON.stringify(EXPRESSIONS)};
+  var CHARACTER_IDS = ${JSON.stringify(CHARACTERS)};
   var BACKGROUNDS = ${JSON.stringify(BACKGROUNDS)};
   var PRESETS = ${JSON.stringify(PRESETS)};
   var EMOTIONS = ${JSON.stringify(EMOTIONS)};
@@ -788,7 +789,7 @@ body.app-speaking #studioSceneObjects{display:none!important}
     var data = event.data;
     if (!data || data.source !== 'robottino-app') return;
     var selector = null;
-    if (data.type === 'character' && CHARACTERS.indexOf(data.value) >= 0) {
+    if (data.type === 'character' && CHARACTER_IDS.indexOf(data.value) >= 0) {
       queue({ kind: 'character', value: data.value });
       return;
     } else if (data.type === 'studio-scene' && (data.value === 'off' || Object.prototype.hasOwnProperty.call(STUDIO_SCENES, data.value))) {

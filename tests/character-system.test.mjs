@@ -370,4 +370,10 @@ check('selezione React attraversa il bridge e riceve conferma reale', () => {
   assert.ok(appSource.includes('onCharacterResult={({ character, applied })'));
 });
 
+check('il ponte nell'iframe non usa la costante CHARACTERS del modulo', () => {
+  // Il ponte è codice eseguito dentro l'iframe: la costante CHARACTERS non esiste lì.
+  assert.ok(!avatarFrame.includes('CHARACTERS.indexOf(data.value)'), 'riferimento a CHARACTERS dentro il ponte');
+  assert.ok(avatarFrame.includes('CHARACTER_IDS.indexOf(data.value)'), 'il ponte usa la lista iniettata');
+});
+
 console.log(`Character system: ${passed}/${passed} PASS`);
