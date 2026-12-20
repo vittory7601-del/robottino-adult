@@ -52,8 +52,9 @@ try {
   const initialCanvas = await canvas.evaluate((element) => ({
     width: element.width,
     height: element.height,
-    cssWidth: element.getBoundingClientRect().width,
-    cssHeight: element.getBoundingClientRect().height,
+    cssWidth: element.clientWidth,
+    cssHeight: element.clientHeight,
+    transformedWidth: element.getBoundingClientRect().width,
     webgl: Boolean(element.getContext('webgl') || element.getContext('webgl2'))
   }));
   console.log('Canvas mobile diagnostics:', JSON.stringify({ ...initialCanvas, devicePixelRatio: await canvas.evaluate(() => window.devicePixelRatio), innerWidth: await canvas.evaluate(() => window.innerWidth) }));
@@ -96,7 +97,7 @@ try {
 
   console.log('PASS avvio app mobile e titolo');
   console.log('PASS caricamento iframe, canvas WebGL e Robottino iniziale');
-  console.log(`PASS limite pixel ratio mobile: canvas ${initialCanvas.width}×${initialCanvas.height} su ${Math.round(initialCanvas.cssWidth)}×${Math.round(initialCanvas.cssHeight)} CSS px`);
+  console.log(`PASS limite pixel ratio mobile: canvas ${initialCanvas.width}×${initialCanvas.height} su ${initialCanvas.cssWidth}×${initialCanvas.cssHeight} CSS px`);
   console.log('PASS apertura pannello Personaggi e cambio reale Robottino → Gattino');
   console.log('PASS nessuna eccezione JavaScript non gestita');
   console.log('Screenshot: test-results/avatar-android-390x844.png');
