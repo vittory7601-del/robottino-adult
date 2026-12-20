@@ -6,7 +6,7 @@ import characterSystemSource from './character-system.js?raw';
 // is loaded lazily, one at a time, to keep the first load light on the phone.
 const loadSheet = (view: AvatarView): Promise<string> =>
   view === 'animazioni'
-    ? import('./scheda-animazioni-v4.html?raw').then((m) => m.default)
+    ? import('../../public/prototipi/personaggi-3d.html?raw').then((m) => m.default)
     : import('./scheda-personalizzazione-v23.html?raw').then((m) => m.default);
 
 export type AvatarView = 'animazioni' | 'personalizzazione';
@@ -910,12 +910,49 @@ body.app-speaking #studioSceneObjects{display:none!important}
 })();
 </script>`;
 
-function withBridge(html: string): string {
-  const characterSystem = `<script>${characterSystemSource}</script>`;
-  const withCharacters = html.replace(/<head([^>]*)>/i, (head) => `${head}${characterSystem}`);
+function withBridge(html: string, view: AvatarView): string {
+  // Il prototipo contiene già Three.js, il character system e i dieci rig 3D.
+  // Non reiniettiamo il character system una seconda volta.
+  const withCharacters = view === 'personalizzazione'
+    ? html.replace(/<head([^>]*)>/i, (head) => `${head}<script>${characterSystemSource}</script>`)
+    : html;
+  const prototypeBridge = view === 'animazioni' ? `<style>
+#characterPrototype,#characterStatus{display:none!important}
+#previewName,#hint,#sheetLink{display:none!important}
+#app{bottom:0!important}
+</style>
+<script>
+(function(){
+  function connect(){
+    var api = window.__robottinoCharacters;
+    if (!api || typeof api.setCharacter !== 'function') return false;
+    window.__robottinoSetCharacter = function(id){
+      try { var result = api.setCharacter(id); return !!(result && result.ok); }
+      catch(e){ return false; }
+    };
+    window.__robottinoSetMotion = function(name){
+      var button = document.querySelector('[data-motion="' + name + '"]');
+      if (!button || button.disabled) return false;
+      button.click();
+      return true;
+    };
+    document.querySelectorAll('[data-prototype-expression]').forEach(function(button){
+      button.setAttribute('data-expression', button.dataset.prototypeExpression);
+    });
+    return true;
+  }
+  if (!connect()) {
+    var attempts = 0;
+    var timer = setInterval(function(){
+      if (connect() || ++attempts > 80) clearInterval(timer);
+    }, 50);
+  }
+})();
+</script>` : '';
+  const injected = prototypeBridge + BRIDGE;
   return withCharacters.includes('</body>')
-    ? withCharacters.replace('</body>', `${BRIDGE}</body>`)
-    : withCharacters + BRIDGE;
+    ? withCharacters.replace('</body>', `${injected}</body>`)
+    : withCharacters + injected;
 }
 
 export type AvatarBridgeError = {
@@ -967,7 +1004,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     setLoadedView(null);
     loadSheet(view).then((html) => {
       if (!cancelled) {
-        setSrcDoc(withBridge(html));
+        setSrcDoc(withBridge(html, view));
         setSrcDocView(view);
       }
     }).catch(() => {
