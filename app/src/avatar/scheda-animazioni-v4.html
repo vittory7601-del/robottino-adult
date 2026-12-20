@@ -467,6 +467,9 @@ input[type=range]{width:100%;height:32px}
     window.__robottinoSetCharacter = function (id) {
       if (!characterManager) return false;
       try {
+        // Diagnostica: lascia al renderer due fotogrammi senza aggiornare la posa,
+        // così il nuovo personaggio viene disegnato prima che riprenda l'animazione.
+        window.__robottinoCharacterSwapPauseFrames = 2;
         var result = characterManager.setCharacter(id);
         if (!result || !result.ok || characterManager.getActiveId() !== id) return false;
         var stats = characterManager.stats();
@@ -2002,6 +2005,11 @@ input[type=range]{width:100%;height:32px}
 
     function animate(){
       requestAnimationFrame(animate);
+      if (window.__robottinoCharacterSwapPauseFrames > 0) {
+        window.__robottinoCharacterSwapPauseFrames -= 1;
+        renderer.render(scene, camera);
+        return;
+      }
       var dt = Math.min(clock.getDelta(), 0.25);
       elapsed += dt;
 
