@@ -47,7 +47,7 @@ try {
     const frame = document.querySelector('iframe[title="Robottino — animazioni"]');
     return frame?.contentWindow?.__robottinoCharacters &&
       frame.contentDocument?.body?.dataset.character === 'robottino';
-  }, { timeout: 30000 });
+  }, null, { timeout: 30000 });
 
   const initialCanvas = await canvas.evaluate((element) => ({
     width: element.width,
@@ -64,16 +64,28 @@ try {
   await page.getByRole('button', { name: 'Personaggi', exact: true }).click();
   const catButton = page.getByRole('button', { name: /Gattino/ });
   await catButton.waitFor({ state: 'visible' });
-  await catButton.click();
-  await page.waitForFunction(() => {
-    const frame = document.querySelector('iframe[title="Robottino — animazioni"]');
-    return frame?.contentDocument?.body?.dataset.character === 'gattino';
-  }, { timeout: 15000 });
-  await page.getByRole('button', { name: /Gattino/ }).waitFor();
+  const characters = [
+    ['Gattino', 'gattino'], ['Orsetto', 'orsetto'], ['Coniglietto', 'coniglietto'],
+    ['Principessa', 'principessa'], ['Unicorno', 'unicorno'], ['Dinosauro', 'dinosauro'],
+    ['Leoncino', 'leoncino'], ['Cagnolino', 'cagnolino'], ['Pulcino', 'pulcino'],
+    ['Gattino', 'gattino']
+  ];
+  for (const [label, id] of characters) {
+    await page.getByRole('button', { name: new RegExp(label) }).click();
+    await page.waitForFunction((expected) => {
+      const frame = document.querySelector('iframe[title="Robottino — animazioni"]');
+      return frame?.contentDocument?.body?.dataset.character === expected;
+    }, id, { timeout: 15000 });
+    assert.equal(
+      await page.getByRole('button', { name: new RegExp(label) }).getAttribute('aria-pressed'),
+      'true',
+      `${label} deve risultare selezionato nell’interfaccia.`
+    );
+  }
   await page.waitForFunction(() => {
     const status = document.querySelector('.character-status');
     return status?.textContent?.includes('Gattino attivo');
-  }, { timeout: 15000 });
+  }, null, { timeout: 15000 });
 
   await mkdir('test-results', { recursive: true });
   await page.screenshot({ path: 'test-results/avatar-android-390x844.png', fullPage: true });
