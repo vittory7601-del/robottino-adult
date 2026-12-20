@@ -5,7 +5,7 @@ import MemoryPanel, { type PendingProposal } from './MemoryPanel';
 import type { MemoryRecord, MemorySettings } from './memory';
 import type { LocalAiSettings } from './localAi';
 
-const QUICK = ['Tuta rossa e balla', 'Inclina la testa', 'Pensa profondamente', 'Dormi sdraiato', 'Studio moderno', 'Annulla', 'Cosa posso dire qui?', 'Aiuto'];
+const QUICK = ['Cosa posso dire qui?', 'Inclina la testa', 'Pensa profondamente', 'Aiuto'];
 
 interface Props {
   messages: ChatMessage[];
@@ -99,28 +99,35 @@ export default function AssistantPanel({
 
   return (
     <section className="panel chat-panel" aria-label="Chat con Robottino">
-      <div className="voice-bar" aria-label="Controlli rapidi">
+      <header className="chat-heading">
+        <div>
+          <strong>Chat con Robottino</strong>
+          <p>Scrivi un messaggio oppure usa la voce.</p>
+        </div>
+        <span className="chat-heading-mark" aria-hidden="true">✦</span>
+      </header>
+      <div className="voice-bar" aria-label="Comandi vocali e connessione">
         <button type="button" className={voiceSettings.enabled ? 'connection-dot is-on' : 'connection-dot'}
           aria-label={voiceSettings.enabled ? 'Disattiva voce' : 'Attiva voce'}
           aria-pressed={voiceSettings.enabled} title={voiceSettings.enabled ? 'Voce attiva' : 'Voce spenta'}
           disabled={!synthesisSupported} onClick={() => updateVoice({ enabled: !voiceSettings.enabled })}>
-          <span aria-hidden="true" />
+          <span aria-hidden="true">🔊</span>
         </button>
         <button type="button" className={listening ? 'connection-dot is-listening' : 'connection-dot'}
           aria-label={listening ? 'Ferma ascolto' : 'Ascolta una frase'} aria-pressed={listening}
           disabled={!recognitionSupported || thinking || speaking || continuousListening}
           title={continuousListening ? 'Ascolto continuo attivo' : listening ? 'Ascolto in corso' : 'Microfono'}
-          onClick={onToggleListening}><span aria-hidden="true" /></button>
+          onClick={onToggleListening}><span aria-hidden="true">🎙</span></button>
         <button type="button" className={continuousListening ? 'connection-dot is-on' : 'connection-dot'}
           aria-label={continuousNeedsTap ? 'Riprendi ascolto continuo' : continuousListening ? 'Ferma ascolto continuo' : 'Attiva ascolto continuo'}
           aria-pressed={continuousListening} disabled={!recognitionSupported}
           title={continuousNeedsTap ? 'Ascolto in pausa' : continuousListening ? 'Ascolto continuo attivo' : 'Ascolto continuo'}
-          onClick={() => onToggleContinuousListening(continuousNeedsTap || !continuousListening)}><span aria-hidden="true" /></button>
+          onClick={() => onToggleContinuousListening(continuousNeedsTap || !continuousListening)}><span aria-hidden="true">∞</span></button>
         {speaking && <button type="button" className="connection-dot is-speaking"
-          aria-label="Ferma voce" title="Ferma voce" onClick={onStopVoice}><span aria-hidden="true" /></button>}
+          aria-label="Ferma voce" title="Ferma voce" onClick={onStopVoice}><span aria-hidden="true">■</span></button>}
         <button type="button" className={`connection-dot local-ai-quick ${localAiChecking ? 'is-checking' : localAiBusy ? 'is-speaking' : localAiStatus.toLowerCase().includes('connessa') ? 'is-on' : localAiStatus.toLowerCase().includes('non raggiungibile') ? 'is-error' : ''}`}
           aria-label="Controlla connessione IA locale" title="Controlla connessione IA locale"
-          disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}><span aria-hidden="true" /></button>
+          disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}><span aria-hidden="true">◎</span></button>
         <details className="voice-settings">
           <summary aria-label="Impostazioni voce" title="Impostazioni voce">•••</summary>
           <div className="voice-settings-body">
@@ -182,6 +189,7 @@ export default function AssistantPanel({
         </details>
       </div>
 
+      <p className="voice-key" aria-hidden="true">🔊 Voce · 🎙 Microfono · ∞ Ascolto continuo · ◎ IA locale</p>
       <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>
       {continuousListening && (
         <p className="continuous-privacy">
@@ -268,19 +276,15 @@ export default function AssistantPanel({
         onImport={onImportMemory}
       />
 
-      <div className="chat-quick" aria-label="Comandi rapidi">
-        {QUICK.map((label) => (
-          <button key={label} type="button" disabled={thinking}
-            onClick={() => submit(
-              label === 'Studio moderno' ? 'Vai allo Studio moderno'
-                : label === 'Fumetto' ? 'Mostra fumetto'
-                : label === 'Oggi' ? 'Cosa devo fare oggi?'
-                  : label === 'Lista spesa' ? 'Mostra lista spesa'
-                    : label,
-            )}>
-            {label}
-          </button>
-        ))}
+      <div className="chat-suggestions">
+        <span>Prova a chiedere</span>
+        <div className="chat-quick" aria-label="Esempi di messaggi">
+          {QUICK.map((label) => (
+            <button key={label} type="button" disabled={thinking} onClick={() => submit(label)}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="chat-messages" ref={listRef} aria-live="polite">
         {messages.length === 0 && (
