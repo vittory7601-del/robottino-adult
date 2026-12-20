@@ -125,7 +125,7 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'parla', label: 'Parla' },
 ];
 
-type Panel = 'chat' | 'movimenti' | 'altro' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | 'studio' | null;
+type Panel = 'chat' | 'personaggi' | 'movimenti' | 'altro' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | 'studio' | null;
 type SecondaryPanel = 'chat' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | 'studio';
 
 const CHOICES_KEY = 'robottino-adult-personalizzazione-v1';
@@ -134,6 +134,13 @@ const STUDIO_SNAPSHOT_KEY = 'robottino-adult-studio-moderno-snapshot-v1';
 const COMIC_KEY = 'robottino-adult-fumetto-v1';
 const MICRO_FAVORITES_KEY = 'robottino-adult-micro-preferiti-v1';
 const MICRO_RECENT_KEY = 'robottino-adult-micro-recenti-v1';
+const CHARACTER_STORAGE_KEY = 'robottino-adult-personaggio-selezionato-v1';
+const loadSelectedCharacter = (): CharacterId => {
+  try {
+    const saved = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    return CHARACTER_BUTTONS.some(({ id }) => id === saved) ? saved as CharacterId : 'robottino';
+  } catch { return 'robottino'; }
+};
 const MICRO_ARCHIVE_PAGE = 60;
 const loadMicroIds = (key: string, max: number): string[] => {
   try {
@@ -172,8 +179,11 @@ type SheetUi = AvatarView | null;
 export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
   const [view, setView] = useState<AvatarView>('animazioni');
-  const [selectedCharacter, setSelectedCharacter] = useState<CharacterId>('robottino');
+  const [selectedCharacter, setSelectedCharacter] = useState<CharacterId>(loadSelectedCharacter);
   const [characterStatus, setCharacterStatus] = useState('');
+  useEffect(() => {
+    try { localStorage.setItem(CHARACTER_STORAGE_KEY, selectedCharacter); } catch { /* selezione valida anche senza storage */ }
+  }, [selectedCharacter]);
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
   const [dockVisible, setDockVisible] = useState(true);
@@ -1098,7 +1108,7 @@ export default function App() {
   }, [panel]);
 
   useEffect(() => {
-    if (panel && panel !== 'movimenti' && panel !== 'altro') {
+    if (panel && panel !== 'movimenti' && panel !== 'personaggi' && panel !== 'altro') {
       const secondary = panel as SecondaryPanel;
       setVisitedPanels((current) => (current.includes(secondary) ? current : [...current, secondary]));
     }
@@ -3224,7 +3234,7 @@ export default function App() {
               setStudioSceneObjectRequest((previous) => ({ id: objectId, nonce: (previous?.nonce ?? 0) + 1 }));
             }
           }}
-          panelOpen={speaking ? false : panel === 'chat' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
+          panelOpen={speaking ? false : panel === 'chat' || panel === 'personaggi' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
         />
       </section>
 
@@ -3319,21 +3329,55 @@ export default function App() {
         </section>
       )}
 
+      {panel === 'personaggi' && (
+        <section className="panel characters-panel" aria-label="Selezione personaggi">
+          <div className="characters-heading">
+            <div>
+              <strong>Personaggi</strong>
+              <p>Scegli chi vuoi vedere nella scena 3D.</p>
+            </div>
+            <span className="characters-count">10 disponibili</span>
+          </div>
+          <div className="character-grid">
+            {([
+              ['robottino', 'Robottino', '🤖'],
+              ['gattino', 'Gattino', '🐱'],
+              ['orsetto', 'Orsetto', '🧸'],
+              ['coniglietto', 'Coniglietto', '🐰'],
+              ['principessa', 'Principessa', '👑'],
+              ['unicorno', 'Unicorno', '🦄'],
+              ['dinosauro', 'Dinosauro', '🦖'],
+              ['leoncino', 'Leoncino', '🦁'],
+              ['cagnolino', 'Cagnolino', '🐶'],
+              ['pulcino', 'Pulcino', '🐤'],
+            ] as Array<[CharacterId, string, string]>).map(([id, label, icon]) => (
+              <button
+                key={id}
+                type="button"
+                className={selectedCharacter === id ? 'character-card on' : 'character-card'}
+                aria-pressed={selectedCharacter === id}
+                onClick={() => {
+                  if (selectedCharacter === id) return;
+                  setSelectedCharacter(id);
+                  setCharacterStatus(`Applicazione di ${label}…`);
+                  clearMicroInteraction(false);
+                  markActivity();
+                }}
+              >
+                <span className="character-card-icon" aria-hidden="true">{icon}</span>
+                <span className="character-card-name">{label}</span>
+                {selectedCharacter === id && <span className="character-card-check" aria-hidden="true">✓</span>}
+              </button>
+            ))}
+          </div>
+          <p className="character-status" role="status" aria-live="polite">
+            {characterStatus || `Selezionato: ${CHARACTER_BUTTONS.find((item) => item.id === selectedCharacter)?.label ?? 'Robottino'}`}
+          </p>
+        </section>
+      )}
+
       {panel === 'movimenti' && (
-        <section className="panel micro-panel" aria-label="Movimenti, personaggi, espressioni e micro-interazioni">
-          <label className="character-picker-label" htmlFor="avatar-character-picker">Personaggio</label>
-          <select id="avatar-character-picker" className="character-picker" value={selectedCharacter}
-            onChange={(event) => {
-              const next = CHARACTER_BUTTONS.find((item) => item.id === event.target.value)?.id;
-              if (!next) return;
-              setSelectedCharacter(next);
-              setCharacterStatus(`Applicazione di ${CHARACTER_BUTTONS.find((item) => item.id === next)?.label ?? next}…`);
-              clearMicroInteraction(false);
-              markActivity();
-            }}>
-            {CHARACTER_BUTTONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-          </select>
-          {characterStatus && <p className="character-status" role="status" aria-live="polite">{characterStatus}</p>}
+        <section className="panel micro-panel" aria-label="Movimenti, espressioni e micro-interazioni">
           <div className="motion-grid" aria-label="Movimenti base">
             {MOTION_BUTTONS.map(({ motion, label }) => (
               <button key={motion} type="button"
@@ -3836,6 +3880,7 @@ export default function App() {
 
       <footer className="bottom-bar" aria-label="Comandi principali">
         <button type="button" className={panel === 'chat' ? 'on' : ''} aria-pressed={panel === 'chat'} onClick={() => togglePanel('chat')}>Chat</button>
+        <button type="button" className={panel === 'personaggi' ? 'on' : ''} aria-pressed={panel === 'personaggi'} onClick={() => togglePanel('personaggi')}>Personaggi</button>
         <button type="button" className={panel === 'movimenti' ? 'on' : ''} aria-pressed={panel === 'movimenti'} onClick={() => togglePanel('movimenti')}>Movimenti</button>
         <button type="button" className={sheetUi === 'personalizzazione' ? 'on' : ''} aria-pressed={sheetUi === 'personalizzazione'} onClick={() => toggleSheet('personalizzazione')}>Personalizza</button>
         <button type="button" className={panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' || sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={panel === 'altro'} onClick={() => togglePanel('altro')}>Altro</button>
