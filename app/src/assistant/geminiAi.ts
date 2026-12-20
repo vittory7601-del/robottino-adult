@@ -116,6 +116,63 @@ function extractGeminiText(data: unknown): string | null {
   return text || null;
 }
 
+export async function askGeminiText(
+  prompt: string,
+  settings: GeminiSettings,
+  signal?: AbortSignal,
+): Promise<{ ok: true; text: string } | { ok: false; message: string }> {
+  const key = settings.apiKey.trim();
+  if (!settings.enabled || !key) {
+    return { ok: false, message: 'Gemini non è attiva.' };
+  }
+  const cleanPrompt = prompt.trim();
+  if (!cleanPrompt) {
+    return { ok: false, message: 'Scrivi prima una domanda.' };
+  }
+  try {
+    const response = await fetch(geminiEndpoint(), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key,
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                text: `Sei Robottino, un assistente amichevole e conciso. Rispondi in italiano semplice e diretto (massimo 3 brevi frasi).\n\nDomanda: ${cleanPrompt}`,
+              },
+            ],
+          },
+        ],
+        generationConfig: { maxOutputTokens: 240 },
+      }),
+      signal,
+    });
+    if (!response.ok) {
+      if (response.status === 400 || response.status === 401 || response.status === 403) {
+        return { ok: false, message: 'Chiave Gemini non valida o non autorizzata.' };
+      }
+      if (response.status === 429) {
+        return { ok: false, message: 'Limite richieste Gemini raggiunto (429).' };
+      }
+      return { ok: false, message: `Errore Gemini (${response.status}).` };
+    }
+    const data = await response.json();
+    const text = extractGeminiText(data);
+    if (!text) {
+      return { ok: false, message: 'Gemini non ha restituito una risposta.' };
+    }
+    return { ok: true, text };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, message: 'Richiesta interrotta.' };
+    }
+    return { ok: false, message: 'Impossibile raggiungere Gemini.' };
+  }
+}
+
 export async function askGeminiVision(
   base64Jpeg: string,
   settings: GeminiSettings,

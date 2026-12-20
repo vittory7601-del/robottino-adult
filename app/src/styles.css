@@ -1012,6 +1012,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 @media (orientation:landscape) and (max-height:540px){
   .chat-panel{max-height:56dvh!important}
   .chat-panel .chat-messages{max-height:16dvh}
+}
 
 /* Rifinitura D (in fondo per vincere la cascata): telefoni molto stretti. */
 @media (max-width:359px){
