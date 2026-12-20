@@ -6,7 +6,7 @@ import characterSystemSource from './character-system.js?raw';
 // is loaded lazily, one at a time, to keep the first load light on the phone.
 const loadSheet = (view: AvatarView): Promise<string> =>
   view === 'animazioni'
-    ? import('../../public/prototipi/personaggi-3d.html?raw').then((m) => m.default)
+    ? import('./prototipo-personaggi-3d.html?raw').then((m) => m.default)
     : import('./scheda-personalizzazione-v23.html?raw').then((m) => m.default);
 
 export type AvatarView = 'animazioni' | 'personalizzazione';
