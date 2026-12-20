@@ -30,6 +30,10 @@ const OBJECT_ICONS: Record<string, string> = {
   ombrellone: '⛱️', barchetta: '⛵', onde: '🌊', sabbia: '🏖️',
   telescopio: '🔭', pianeta: '🪐', stella: '⭐', luna: '🌙',
   colori: '🎨', banco: '✏️', 'lavagna-aula': '🖍️', 'libro-aula': '📚',
+  robot: '🤖', ingranaggio: '⚙️', pannello: '🎛️', attrezzi: '🧰',
+  pianoforte: '🎹', chitarra: '🎸', altoparlante: '🔊', divano: '🛋️',
+  cuscino: '🛏️', orologio: '🕰️', comodino: '🪑', 'finestra-camera': '🪟',
+  torre: '🏰', scudo: '🛡️', scrigno: '🧰', ponte: '🌉',
 };
 
 const MOTION_MAP: Record<MovimentoSuggerito, StudioMotion> = {

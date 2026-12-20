@@ -5,7 +5,7 @@ import MemoryPanel, { type PendingProposal } from './MemoryPanel';
 import type { MemoryRecord, MemorySettings } from './memory';
 import type { LocalAiSettings } from './localAi';
 
-const QUICK = ['Tuta rossa e balla', 'Inclina la testa', 'Pensa profondamente', 'Dormi sdraiato', 'Studio moderno', 'Annulla', 'Cosa posso dire qui?', 'Aiuto'];
+const QUICK = ['Cosa posso dire qui?', 'Inclina la testa', 'Pensa profondamente', 'Aiuto'];
 
 interface Props {
   messages: ChatMessage[];
@@ -99,46 +99,86 @@ export default function AssistantPanel({
 
   return (
     <section className="panel chat-panel" aria-label="Chat con Robottino">
-      <div className="voice-bar" aria-label="Controlli voce">
-        <button
-          type="button"
-          className={voiceSettings.enabled ? 'on' : ''}
-          aria-pressed={voiceSettings.enabled}
-          disabled={!synthesisSupported}
-          onClick={() => updateVoice({ enabled: !voiceSettings.enabled })}
-        >
-          {!synthesisSupported ? 'Voce non disponibile' : voiceSettings.enabled ? 'Voce accesa' : 'Voce spenta'}
-        </button>
-        <button
-          type="button"
-          className={listening ? 'on listening' : ''}
-          aria-pressed={listening}
-          disabled={!recognitionSupported || thinking || speaking || continuousListening}
-          title={continuousListening
-            ? 'Ascolto continuo attivo: usa Ferma ascolto'
-            : speaking ? 'Aspetta che Robottino finisca di parlare' : undefined}
-          onClick={onToggleListening}
-        >
-          {continuousListening ? '🎙 Parla' : listening ? '● Ascolto… ferma' : '🎙 Parla'}
-        </button>
-        <label className={`continuous-toggle${continuousListening ? ' on' : ''}`}>
-          <input
-            type="checkbox"
-            checked={continuousListening}
-            disabled={!recognitionSupported}
-            onChange={(event) => onToggleContinuousListening(event.target.checked)}
-          />
-          <span>{continuousNeedsTap ? 'Ascolto continuo in pausa' : 'Ascolto continuo'}</span>
-        </label>
-        {speaking && (
-          <button type="button" onClick={onStopVoice}>Ferma voce</button>
+      <header className="chat-heading">
+        <div>
+          <strong>Parla con Robottino</strong>
+          <p>Scrivi qui sotto oppure scegli una frase pronta.</p>
+        </div>
+        <span className="chat-heading-mark" aria-hidden="true">✦</span>
+      </header>
+      <div className="chat-suggestions">
+        <span>Prova a chiedere</span>
+        <div className="chat-quick" aria-label="Esempi di messaggi">
+          {QUICK.map((label) => (
+            <button key={label} type="button" disabled={thinking} onClick={() => submit(label)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="chat-messages" ref={listRef} aria-live="polite">
+        {messages.length === 0 && (
+          <p className="chat-empty">Ciao! Sono qui. Puoi scrivermi oppure scegliere un esempio qui sopra.</p>
         )}
-        <button type="button" className="local-ai-quick" disabled={localAiChecking || localAiBusy}
-          onClick={onCheckLocalAi} title="Accende Usa IA locale e prova /health su questo telefono">
-          {localAiChecking ? 'Connessione IA…' : 'Connetti IA locale'}
+        {messages.map((message) => (
+          <div key={message.id} className={`chat-bubble ${message.role}`}>
+            <span>{message.text}</span>
+            <time>{message.time}</time>
+          </div>
+        ))}
+        {thinking && (
+          <div className="chat-bubble robot thinking">
+            {localAiBusy ? 'Il modello locale sta pensando…' : 'Robottino sta pensando…'}
+            {localAiBusy && (
+              <button type="button" className="thinking-stop" onClick={onStopLocalAi}>
+                Ferma
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="chat-input-row">
+        <input
+          value={draft}
+          onChange={(event) => onDraftChange(event.target.value)}
+          onKeyDown={(event) => event.key === 'Enter' && submit()}
+          placeholder={listening ? 'Sto ascoltando…' : 'Scrivi a Robottino…'}
+          aria-label="Messaggio per Robottino"
+          autoComplete="off"
+          enterKeyHint="send"
+        />
+        <button type="button" disabled={thinking || !draft.trim()} onClick={() => submit()}>
+          Invia
         </button>
+      </div>
+      <div className="voice-tools">
+        <span className="voice-tools-title">Comandi vocali</span>
+        <div className="voice-bar" aria-label="Comandi vocali e connessione">
+          <button type="button" className={voiceSettings.enabled ? 'connection-dot voice-action is-on' : 'connection-dot voice-action'}
+            aria-label={voiceSettings.enabled ? 'Disattiva voce' : 'Attiva voce'}
+            aria-pressed={voiceSettings.enabled} title={voiceSettings.enabled ? 'Voce attiva' : 'Voce spenta'}
+            disabled={!synthesisSupported} onClick={() => updateVoice({ enabled: !voiceSettings.enabled })}>
+            <span className="voice-action-icon" aria-hidden="true">🔊</span><span className="voice-action-label">Voce</span>
+          </button>
+          <button type="button" className={listening ? 'connection-dot voice-action is-listening' : 'connection-dot voice-action'}
+            aria-label={listening ? 'Ferma ascolto' : 'Ascolta una frase'} aria-pressed={listening}
+            disabled={!recognitionSupported || thinking || speaking || continuousListening}
+            title={continuousListening ? 'Ascolto continuo attivo' : listening ? 'Ascolto in corso' : 'Ascolta una frase'}
+            onClick={onToggleListening}><span className="voice-action-icon" aria-hidden="true">🎙</span><span className="voice-action-label">Parla</span></button>
+          <button type="button" className={continuousListening ? 'connection-dot voice-action is-on' : 'connection-dot voice-action'}
+            aria-label={continuousNeedsTap ? 'Riprendi ascolto continuo' : continuousListening ? 'Ferma ascolto continuo' : 'Attiva ascolto continuo'}
+            aria-pressed={continuousListening} disabled={!recognitionSupported}
+            title={continuousNeedsTap ? 'Ascolto in pausa' : continuousListening ? 'Ascolto continuo attivo' : 'Ascolto continuo'}
+            onClick={() => onToggleContinuousListening(continuousNeedsTap || !continuousListening)}><span className="voice-action-icon" aria-hidden="true">∞</span><span className="voice-action-label">Continuo</span></button>
+          {speaking && <button type="button" className="connection-dot voice-action is-speaking"
+            aria-label="Ferma voce" title="Ferma voce" onClick={onStopVoice}><span className="voice-action-icon" aria-hidden="true">■</span><span className="voice-action-label">Ferma</span></button>}
+          <button type="button" className={`connection-dot voice-action local-ai-quick ${localAiChecking ? 'is-checking' : localAiBusy ? 'is-speaking' : localAiStatus.toLowerCase().includes('connessa') ? 'is-on' : localAiStatus.toLowerCase().includes('non raggiungibile') ? 'is-error' : ''}`}
+            aria-label="Controlla connessione IA locale" title="Controlla connessione IA locale"
+            disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}><span className="voice-action-icon" aria-hidden="true">◎</span><span className="voice-action-label">IA locale</span></button>
+        </div>
+      </div>
         <details className="voice-settings">
-          <summary>Voce</summary>
+          <summary aria-label="Impostazioni voce">Impostazioni voce</summary>
           <div className="voice-settings-body">
             <label>
               Voce italiana
@@ -196,7 +236,6 @@ export default function AssistantPanel({
             </label>
           </div>
         </details>
-      </div>
 
       <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>
       {continuousListening && (
@@ -246,9 +285,9 @@ export default function AssistantPanel({
             >
               Salva indirizzo
             </button>
-            <button type="button" disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}>
-              {localAiChecking ? 'Connessione in corso…' : 'Connetti IA locale'}
-            </button>
+            <button type="button" className={`connection-dot local-ai-quick ${localAiChecking ? 'is-checking' : localAiStatus.toLowerCase().includes('connessa') ? 'is-on' : localAiStatus.toLowerCase().includes('non raggiungibile') ? 'is-error' : ''}`}
+              aria-label="Controlla connessione IA locale" title="Controlla connessione IA locale"
+              disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}><span aria-hidden="true" /></button>
             {localAiChecking && onStopLocalAiCheck && (
               <button type="button" onClick={onStopLocalAiCheck}>Ferma controllo</button>
             )}
@@ -284,55 +323,7 @@ export default function AssistantPanel({
         onImport={onImportMemory}
       />
 
-      <div className="chat-quick" aria-label="Comandi rapidi">
-        {QUICK.map((label) => (
-          <button key={label} type="button" disabled={thinking}
-            onClick={() => submit(
-              label === 'Studio moderno' ? 'Vai allo Studio moderno'
-                : label === 'Fumetto' ? 'Mostra fumetto'
-                : label === 'Oggi' ? 'Cosa devo fare oggi?'
-                  : label === 'Lista spesa' ? 'Mostra lista spesa'
-                    : label,
-            )}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="chat-messages" ref={listRef} aria-live="polite">
-        {messages.length === 0 && (
-          <p className="chat-empty">Ciao! Scrivimi, tocca un comando o premi “Parla”. La cronologia si salva solo se la attivi in Memoria.</p>
-        )}
-        {messages.map((message) => (
-          <div key={message.id} className={`chat-bubble ${message.role}`}>
-            <span>{message.text}</span>
-            <time>{message.time}</time>
-          </div>
-        ))}
-        {thinking && (
-          <div className="chat-bubble robot thinking">
-            {localAiBusy ? 'Il modello locale sta pensando…' : 'Robottino sta pensando…'}
-            {localAiBusy && (
-              <button type="button" className="thinking-stop" onClick={onStopLocalAi}>
-                Ferma
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="chat-input-row">
-        <input
-          value={draft}
-          onChange={(event) => onDraftChange(event.target.value)}
-          onKeyDown={(event) => event.key === 'Enter' && submit()}
-          placeholder={listening ? 'Sto ascoltando…' : 'Scrivi a Robottino…'}
-          aria-label="Messaggio per Robottino"
-          autoComplete="off"
-          enterKeyHint="send"
-        />
-        <button type="button" disabled={thinking || !draft.trim()} onClick={() => submit()}>
-          Invia
-        </button>
-      </div>
+
     </section>
   );
 }

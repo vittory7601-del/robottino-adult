@@ -1,17 +1,20 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import characterSystemSource from './character-system.js?raw';
 // Avatar code moved into app/src/ unchanged (brief: do not rewrite it).
 // The standalone sheets are imported as raw HTML modules and shown via srcDoc,
 // so their embedded 3D library keeps working offline with no CDN. Each sheet
 // is loaded lazily, one at a time, to keep the first load light on the phone.
 const loadSheet = (view: AvatarView): Promise<string> =>
   view === 'animazioni'
-    ? import('./scheda-animazioni-v4.html?raw').then((m) => m.default)
+    ? import('./prototipo-personaggi-3d.html?raw').then((m) => m.default)
     : import('./scheda-personalizzazione-v23.html?raw').then((m) => m.default);
 
 export type AvatarView = 'animazioni' | 'personalizzazione';
+export type CharacterId = 'robottino' | 'gattino' | 'orsetto' | 'coniglietto' | 'principessa' | 'unicorno' | 'dinosauro' | 'leoncino' | 'cagnolino' | 'pulcino';
 export type Motion =
   | 'idle' | 'wave' | 'walking' | 'dance' | 'jump' | 'yes' | 'no'
-  | 'bow' | 'sitting' | 'bravo' | 'hug';
+  | 'bow' | 'sitting' | 'bravo' | 'hug'
+  | 'look_left' | 'look_right' | 'think' | 'come_here' | 'pick_object' | 'umbrella';
 export type Expression = 'felice' | 'calmo' | 'sorpreso' | 'triste' | 'ascolta' | 'parla';
 
 export type PersonalizationSection =
@@ -25,16 +28,22 @@ export type AssistantCommand =
   | { type: 'personalization-section'; section: PersonalizationSection }
   | { type: 'micro-interaction'; microId: string; pose: string; symbol: string; chest: string }
   | { type: 'micro-clear' }
-  | { type: 'studio-scene'; value: string };
+  | { type: 'studio-scene'; value: string }
+  | { type: 'character'; value: CharacterId };
 
 export interface AvatarHandle {
   sendMotion: (motion: Motion) => void;
+  sendCharacter: (character: CharacterId) => void;
   sendExpression: (expression: Expression) => void;
   sendAssistantCommand: (command: AssistantCommand) => void;
 }
 
-const MOTIONS: Motion[] = ['idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no', 'bow', 'sitting', 'bravo', 'hug'];
+const MOTIONS: Motion[] = [
+  'idle', 'wave', 'walking', 'dance', 'jump', 'yes', 'no', 'bow', 'sitting', 'bravo', 'hug',
+  'look_left', 'look_right', 'think', 'come_here', 'pick_object', 'umbrella',
+];
 const EXPRESSIONS: Expression[] = ['felice', 'calmo', 'sorpreso', 'triste', 'ascolta', 'parla'];
+const CHARACTERS: CharacterId[] = ['robottino','gattino','orsetto','coniglietto','principessa','unicorno','dinosauro','leoncino','cagnolino','pulcino'];
 const BACKGROUNDS = ['studio-moderno','salotto-moderno','studio-domestico','camera-letto','giardino-parco','spiaggia-tropicale','montagna-natura','paesaggio-invernale','ambiente-spaziale','aula-scolastica','castello-fantasy','caffetteria','biblioteca-elegante'];
 const PRESETS = ['azzurro','rosa','notte','verde','tramonto'];
 const EMOTIONS = ['nessuno','felicita','curiosita','sorpresa','pensiero','affetto','sonno','ascolto','comprensione','tristezza'];
@@ -267,6 +276,7 @@ body.app-speaking #studioSceneObjects{display:none!important}
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
   var EXPRESSIONS = ${JSON.stringify(EXPRESSIONS)};
+  var CHARACTER_IDS = ${JSON.stringify(CHARACTERS)};
   var BACKGROUNDS = ${JSON.stringify(BACKGROUNDS)};
   var PRESETS = ${JSON.stringify(PRESETS)};
   var EMOTIONS = ${JSON.stringify(EMOTIONS)};
@@ -276,7 +286,11 @@ body.app-speaking #studioSceneObjects{display:none!important}
     cucina: [['tazza','Tazza','☕'],['pianta','Pianta','🪴'],['finestra','Finestra','🪟'],['tavolo','Tavolo','🍽️']],
     spiaggia: [['ombrellone','Ombrellone','⛱️'],['barchetta','Barchetta','⛵'],['onde','Onde','🌊'],['sabbia','Sabbia','🏖️']],
     spazio: [['telescopio','Telescopio','🔭'],['pianeta','Pianeta','🪐'],['stella','Stella','⭐'],['luna','Luna','🌙']],
-    aula: [['colori','Colori','🎨'],['banco','Banco','✏️'],['lavagna-aula','Lavagna','🖍️'],['libro-aula','Libro','📚']]
+    aula: [['colori','Colori','🎨'],['banco','Banco','✏️'],['lavagna-aula','Lavagna','🖍️'],['libro-aula','Libro','📚']],
+    officina: [['robot','Robot','🤖'],['ingranaggio','Ingranaggio','⚙️'],['pannello','Pannello','🎛️'],['attrezzi','Attrezzi','🧰']],
+    salotto: [['pianoforte','Pianoforte','🎹'],['chitarra','Chitarra','🎸'],['altoparlante','Altoparlante','🔊'],['divano','Divano','🛋️']],
+    camera: [['cuscino','Cuscino','🛏️'],['orologio','Orologio','🕰️'],['comodino','Comodino','🪑'],['finestra-camera','Finestra','🪟']],
+    castello: [['torre','Torre','🏰'],['scudo','Scudo','🛡️'],['scrigno','Scrigno','🧰'],['ponte','Ponte','🌉']]
   };
   // Illustrazioni vettoriali originali per tutti i sei ambienti.
   // Restano dentro i pulsanti accessibili: il disegno non cambia il bridge.
@@ -641,9 +655,15 @@ body.app-speaking #studioSceneObjects{display:none!important}
   function renderStudioScene(sceneId) {
     var old = document.getElementById('studioSceneObjects');
     if (old) old.remove();
-    if (sceneId === 'off') return true;
+    if (sceneId === 'off') {
+      if (typeof window.__robottinoSetStudioScene === 'function') window.__robottinoSetStudioScene('off');
+      return true;
+    }
     var objects = STUDIO_SCENES[sceneId];
     if (!objects) return false;
+    if (['officina','salotto','camera','castello'].indexOf(sceneId) >= 0 &&
+        typeof window.__robottinoSetStudioScene === 'function' &&
+        !window.__robottinoSetStudioScene(sceneId)) return false;
     var layer = document.createElement('div');
     layer.id = 'studioSceneObjects';
     objects.forEach(function (item, index) {
@@ -683,6 +703,16 @@ body.app-speaking #studioSceneObjects{display:none!important}
     return true;
   }
   function runCommand(command) {
+    if (command.kind === 'character') {
+      var characterApplied = typeof window.__robottinoSetCharacter === 'function' &&
+        window.__robottinoSetCharacter(command.value);
+      if (characterApplied) {
+        window.parent.postMessage({
+          source: 'robottino-avatar', type: 'character-applied', value: command.value
+        }, '*');
+      }
+      return characterApplied;
+    }
     if (command.kind === 'motion') {
       // Direct allowlisted setter in Personalizzazione: hidden quick-motion
       // buttons must not be the only path for Salta/Abbraccio. Animazioni
@@ -710,16 +740,45 @@ body.app-speaking #studioSceneObjects{display:none!important}
     if (command.kind === 'studio-scene') return renderStudioScene(command.value);
     return true;
   }
+  function describeCommand(command) {
+    if (!command) return '';
+    if (command.kind === 'motion') return String(command.value || '');
+    if (command.kind === 'click') return String(command.selector || '');
+    if (command.kind === 'comic-toggle') return String(command.id || 'comic');
+    if (command.kind === 'comic-text') return 'comic-text';
+    return String(command.kind || '');
+  }
+  function reportFailed(reason, command) {
+    try {
+      window.parent.postMessage({
+        source: 'robottino-avatar',
+        type: 'command-failed',
+        reason: reason,
+        value: describeCommand(command),
+        kind: command && command.kind ? command.kind : ''
+      }, '*');
+    } catch (e) { /* parent may be gone */ }
+  }
   function tryPending() {
     pending = pending.filter(function(command) { return !runCommand(command); });
   }
   function queue(command) {
     pending.push(command);
     tryPending();
+    if (!pending.length) return;
     var tries = 0;
     var timer = setInterval(function() {
       tryPending();
-      if (!pending.length || ++tries > 40) clearInterval(timer);
+      if (!pending.length) {
+        clearInterval(timer);
+        return;
+      }
+      if (++tries > 40) {
+        clearInterval(timer);
+        var failed = pending.slice();
+        pending = [];
+        failed.forEach(function(cmd) { reportFailed('timeout', cmd); });
+      }
     }, 250);
   }
   window.addEventListener('message', function (event) {
@@ -730,7 +789,10 @@ body.app-speaking #studioSceneObjects{display:none!important}
     var data = event.data;
     if (!data || data.source !== 'robottino-app') return;
     var selector = null;
-    if (data.type === 'studio-scene' && (data.value === 'off' || Object.prototype.hasOwnProperty.call(STUDIO_SCENES, data.value))) {
+    if (data.type === 'character' && CHARACTER_IDS.indexOf(data.value) >= 0) {
+      queue({ kind: 'character', value: data.value });
+      return;
+    } else if (data.type === 'studio-scene' && (data.value === 'off' || Object.prototype.hasOwnProperty.call(STUDIO_SCENES, data.value))) {
       queue({ kind: 'studio-scene', value: data.value });
       return;
     } else if (data.type === 'motion' && MOTIONS.indexOf(data.value) >= 0) {
@@ -849,12 +911,62 @@ body.app-speaking #studioSceneObjects{display:none!important}
 })();
 </script>`;
 
-function withBridge(html: string): string {
-  return html.includes('</body>') ? html.replace('</body>', `${BRIDGE}</body>`) : html + BRIDGE;
+function withBridge(html: string, view: AvatarView): string {
+  const characterSystem = `<script>${characterSystemSource}</script>`;
+  // Il prototipo contiene già Three.js, il character system e i dieci rig 3D.
+  // La scheda Personalizzazione continua invece a ricevere il modulo condiviso.
+  const withCharacters = view === 'personalizzazione'
+    ? html.replace(/<head([^>]*)>/i, (head) => `${head}${characterSystem}`)
+    : html;
+  const prototypeBridge = view === 'animazioni' ? `<style>
+#characterPrototype,#characterStatus{display:none!important}
+#previewName,#hint,#sheetLink{display:none!important}
+#app{bottom:0!important}
+</style>
+<script>
+(function(){
+  function connect(){
+    var api = window.__robottinoCharacters;
+    if (!api || typeof api.setCharacter !== 'function') return false;
+    window.__robottinoSetCharacter = function(id){
+      try { var result = api.setCharacter(id); return !!(result && result.ok); }
+      catch(e){ return false; }
+    };
+    window.__robottinoSetMotion = function(name){
+      var button = document.querySelector('[data-motion="' + name + '"]');
+      if (!button || button.disabled) return false;
+      button.click();
+      return true;
+    };
+    document.querySelectorAll('[data-prototype-expression]').forEach(function(button){
+      button.setAttribute('data-expression', button.dataset.prototypeExpression);
+    });
+    return true;
+  }
+  if (!connect()) {
+    var attempts = 0;
+    var timer = setInterval(function(){
+      if (connect() || ++attempts > 80) clearInterval(timer);
+    }, 50);
+  }
+})();
+</script>` : '';
+  const injected = prototypeBridge + BRIDGE;
+  return withCharacters.includes('</body>')
+    ? withCharacters.replace('</body>', `${injected}</body>`)
+    : withCharacters + injected;
 }
+
+export type AvatarBridgeError = {
+  reason: 'timeout' | 'load-failed' | 'unknown';
+  value?: string;
+  kind?: string;
+};
 
 interface Props {
   view: AvatarView;
+  character: CharacterId;
+  onCharacterResult?: (result: { character: CharacterId; applied: boolean }) => void;
   onViewChange: (view: AvatarView) => void;
   /** Show the sheet's own tabs/panels (only after Betty taps a control). */
   showSheetControls: boolean;
@@ -867,10 +979,12 @@ interface Props {
   onStudioPreset?: () => void;
   onRestorePreset?: () => void;
   onStudioObject?: (objectId: string) => void;
+  /** Optional bridge/load failures (command timeout, sheet load error). */
+  onBridgeError?: (error: AvatarBridgeError) => void;
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject },
+  { view, character, onCharacterResult, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onBridgeError },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -880,6 +994,10 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
   const pendingRef = useRef<Record<string, unknown>[]>([]);
   const loadedViewRef = useRef<AvatarView | null>(null);
   const readyRef = useRef(false);
+  const onBridgeErrorRef = useRef(onBridgeError);
+  const onCharacterResultRef = useRef(onCharacterResult);
+  onBridgeErrorRef.current = onBridgeError;
+  onCharacterResultRef.current = onCharacterResult;
   readyRef.current = Boolean(srcDoc && srcDocView === view && loadedView === view);
 
   useEffect(() => {
@@ -888,9 +1006,16 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     setLoadedView(null);
     loadSheet(view).then((html) => {
       if (!cancelled) {
-        setSrcDoc(withBridge(html));
+        setSrcDoc(withBridge(html, view));
         setSrcDocView(view);
       }
+    }).catch(() => {
+      if (cancelled) return;
+      setSrcDoc('');
+      setSrcDocView(null);
+      setLoadedView(null);
+      loadedViewRef.current = null;
+      onBridgeErrorRef.current?.({ reason: 'load-failed', value: view });
     });
     return () => {
       cancelled = true;
@@ -912,6 +1037,14 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     iframeRef.current?.contentWindow?.postMessage(message, '*');
   };
 
+  useEffect(() => {
+    if (loadedView === view && readyRef.current) {
+      // Re-assert the app's chosen character when the Personaggi/chat panel
+      // opens: the iframe may have been recreated with its default Robottino.
+      postCommand({ type: 'character', value: character });
+    }
+  }, [character, loadedView, view, panelOpen]);
+
   const flushPending = () => {
     const pending = pendingRef.current;
     pendingRef.current = [];
@@ -921,6 +1054,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
 
   useImperativeHandle(ref, () => ({
     sendMotion: (motion) => postCommand({ type: 'motion', value: motion }),
+    sendCharacter: (character) => postCommand({ type: 'character', value: character }),
     sendExpression: (expression) => postCommand({ type: 'expression', value: expression }),
     sendAssistantCommand: (command) => postCommand({ ...command }),
   }));
@@ -945,7 +1079,13 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data as { source?: string; type?: string; value?: string };
+      const data = event.data as {
+        source?: string;
+        type?: string;
+        value?: string;
+        reason?: string;
+        kind?: string;
+      };
       if (data?.source === 'robottino-avatar' && data.type === 'view') {
         if (data.value === 'animazioni' || data.value === 'personalizzazione') {
           onViewChange(data.value);
@@ -956,6 +1096,24 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       if (data?.source === 'robottino-avatar' && data.type === 'preset-studio') onStudioPreset?.();
       if (data?.source === 'robottino-avatar' && data.type === 'preset-restore') onRestorePreset?.();
       if (data?.source === 'robottino-avatar' && data.type === 'studio-object' && typeof data.value === 'string') onStudioObject?.(data.value);
+      if (data?.source === 'robottino-avatar' && data.type === 'character-applied' &&
+          typeof data.value === 'string' && CHARACTERS.includes(data.value as CharacterId)) {
+        onCharacterResultRef.current?.({ character: data.value as CharacterId, applied: true });
+      }
+      if (data?.source === 'robottino-avatar' && data.type === 'command-failed') {
+        const reason = data.reason === 'timeout' || data.reason === 'load-failed'
+          ? data.reason
+          : 'unknown';
+        if (data.kind === 'character' && typeof data.value === 'string' &&
+            CHARACTERS.includes(data.value as CharacterId)) {
+          onCharacterResultRef.current?.({ character: data.value as CharacterId, applied: false });
+        }
+        onBridgeErrorRef.current?.({
+          reason,
+          value: typeof data.value === 'string' ? data.value : undefined,
+          kind: typeof data.kind === 'string' ? data.kind : undefined,
+        });
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);

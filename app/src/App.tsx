@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type PointerEvent as React
 import AvatarFrame, {
   type AvatarHandle,
   type AvatarView,
+  type CharacterId,
   type Expression,
   type Motion,
 } from './avatar/AvatarFrame';
@@ -94,6 +95,25 @@ const MOTION_BUTTONS: { motion: Motion; label: string }[] = [
   { motion: 'sitting', label: 'Seduto' },
   { motion: 'bravo', label: 'Bravo' },
   { motion: 'hug', label: 'Abbraccio' },
+  { motion: 'look_left', label: 'Guarda sinistra' },
+  { motion: 'look_right', label: 'Guarda destra' },
+  { motion: 'think', label: 'Pensa' },
+  { motion: 'come_here', label: 'Vieni qui' },
+  { motion: 'pick_object', label: 'Prendi' },
+  { motion: 'umbrella', label: 'Ombrello' },
+];
+
+const CHARACTER_BUTTONS: { id: CharacterId; label: string }[] = [
+  { id: 'robottino', label: 'Robottino' },
+  { id: 'gattino', label: 'Gattino' },
+  { id: 'orsetto', label: 'Orsetto' },
+  { id: 'coniglietto', label: 'Coniglietto' },
+  { id: 'principessa', label: 'Principessa' },
+  { id: 'unicorno', label: 'Unicorno' },
+  { id: 'dinosauro', label: 'Dinosauro' },
+  { id: 'leoncino', label: 'Leoncino' },
+  { id: 'cagnolino', label: 'Cagnolino' },
+  { id: 'pulcino', label: 'Pulcino' },
 ];
 
 const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
@@ -105,7 +125,7 @@ const EXPRESSION_BUTTONS: { expression: Expression; label: string }[] = [
   { expression: 'parla', label: 'Parla' },
 ];
 
-type Panel = 'chat' | 'movimenti' | 'altro' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | 'studio' | null;
+type Panel = 'chat' | 'personaggi' | 'movimenti' | 'altro' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | 'studio' | null;
 type SecondaryPanel = 'chat' | 'organizza' | 'benessere' | 'fotocamera' | 'dati' | 'studio';
 
 const CHOICES_KEY = 'robottino-adult-personalizzazione-v1';
@@ -114,6 +134,13 @@ const STUDIO_SNAPSHOT_KEY = 'robottino-adult-studio-moderno-snapshot-v1';
 const COMIC_KEY = 'robottino-adult-fumetto-v1';
 const MICRO_FAVORITES_KEY = 'robottino-adult-micro-preferiti-v1';
 const MICRO_RECENT_KEY = 'robottino-adult-micro-recenti-v1';
+const CHARACTER_STORAGE_KEY = 'robottino-adult-personaggio-selezionato-v1';
+const loadSelectedCharacter = (): CharacterId => {
+  try {
+    const saved = localStorage.getItem(CHARACTER_STORAGE_KEY);
+    return CHARACTER_BUTTONS.some(({ id }) => id === saved) ? saved as CharacterId : 'robottino';
+  } catch { return 'robottino'; }
+};
 const MICRO_ARCHIVE_PAGE = 60;
 const loadMicroIds = (key: string, max: number): string[] => {
   try {
@@ -152,6 +179,9 @@ type SheetUi = AvatarView | null;
 export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
   const [view, setView] = useState<AvatarView>('animazioni');
+  const [selectedCharacter, setSelectedCharacter] = useState<CharacterId>(loadSelectedCharacter);
+  const [appliedCharacter, setAppliedCharacter] = useState<CharacterId | null>(null);
+  const [characterStatus, setCharacterStatus] = useState('Verifica del personaggio nell’avatar…');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
   const [dockVisible, setDockVisible] = useState(true);
@@ -213,6 +243,12 @@ export default function App() {
   const [localAiNow, setLocalAiNow] = useState(() => Date.now());
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
   const [avatarReloadKey, setAvatarReloadKey] = useState(0);
+  useEffect(() => {
+    // A new iframe starts from its own default rig: wait for its ACK before
+    // showing any character as active in the Personaggi panel.
+    setAppliedCharacter(null);
+    setCharacterStatus('Caricamento del personaggio salvato…');
+  }, [view, avatarReloadKey]);
   const [activeMicroId, setActiveMicroId] = useState<string | null>(null);
   const [microSearch, setMicroSearch] = useState('');
   const [microCategoryFilter, setMicroCategoryFilter] =
@@ -1076,7 +1112,7 @@ export default function App() {
   }, [panel]);
 
   useEffect(() => {
-    if (panel && panel !== 'movimenti' && panel !== 'altro') {
+    if (panel && panel !== 'movimenti' && panel !== 'personaggi' && panel !== 'altro') {
       const secondary = panel as SecondaryPanel;
       setVisitedPanels((current) => (current.includes(secondary) ? current : [...current, secondary]));
     }
@@ -2361,7 +2397,8 @@ export default function App() {
       if (!memoryResult && !sensitiveReason(text)) {
         const currentTopic: HelpTopic = voiceContextRef.current.section
           ?? (sheetUi === 'personalizzazione' ? 'personalizza'
-            : panel ?? (sheetUi === 'animazioni' ? 'animazioni' : 'generale'));
+            : panel === 'personaggi' ? 'generale'
+              : panel ?? (sheetUi === 'animazioni' ? 'animazioni' : 'generale'));
         const parsedVoice = parseVoiceControl(text, {
           currentTopic,
           lastColorPart: voiceContextRef.current.lastColorPart,
@@ -2855,7 +2892,7 @@ export default function App() {
           reply: `${result.reply} ${pickAvoid(JOKES7, messageId.current + 17, lastReplyRef.current)}`,
         };
       }
-      if (/\b(balla|salta|saluta|abbracciami|cammina)\b/.test(normalized)) lastTopicRef.current = 'movimenti';
+      if (/\b(balla|salta|saluta|abbracciami|cammina|pensa|rifletti|guarda|vieni|prendi|raccogli|ombrello)\b/.test(normalized)) lastTopicRef.current = 'movimenti';
       else if (/\b(spiaggia|castello|stanza|sfondo|biblioteca|giardino)\b/.test(normalized)) lastTopicRef.current = 'sfondi';
       else if (/\b(voce|parla|microfono)\b/.test(normalized)) lastTopicRef.current = 'voce';
     }
@@ -3185,6 +3222,21 @@ export default function App() {
           key={avatarReloadKey}
           ref={avatarRef}
           view={view}
+          character={selectedCharacter}
+          onCharacterResult={({ character, applied }) => {
+            const label = CHARACTER_BUTTONS.find((item) => item.id === character)?.label ?? character;
+            // Ignore late acknowledgements for a selection that has already
+            // been superseded by a newer tap.
+            if (character !== selectedCharacter) return;
+            if (applied) {
+              setAppliedCharacter(character);
+              setCharacterStatus(`${label} attivo`);
+              try { localStorage.setItem(CHARACTER_STORAGE_KEY, character); } catch { /* storage opzionale */ }
+            } else {
+              setAppliedCharacter(null);
+              setCharacterStatus(`Non riesco ad applicare ${label}. Riprova.`);
+            }
+          }}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
           speaking={speaking}
@@ -3197,7 +3249,7 @@ export default function App() {
               setStudioSceneObjectRequest((previous) => ({ id: objectId, nonce: (previous?.nonce ?? 0) + 1 }));
             }
           }}
-          panelOpen={speaking ? false : panel === 'chat' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
+          panelOpen={speaking ? false : panel === 'chat' || panel === 'personaggi' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
         />
       </section>
 
@@ -3222,8 +3274,7 @@ export default function App() {
         title="Tocca per aprire Chat e controllare l’IA locale"
         onClick={openLocalAiFromBadge}
       >
-        <span aria-hidden="true">{localAiIndicator.icon}</span>
-        <span>{localAiIndicator.label}</span>
+        <span className="connection-status-dot" aria-hidden="true" />
       </button>
 
       {continuousDesired && !speaking && (
@@ -3290,6 +3341,61 @@ export default function App() {
             )}
             <button type="button" onClick={dismissDueAlert}>Chiudi</button>
           </div>
+        </section>
+      )}
+
+      {panel === 'personaggi' && (
+        <section className="panel characters-panel" aria-label="Selezione personaggi">
+          <div className="characters-heading">
+            <div>
+              <strong>Personaggi</strong>
+              <p>Scegli chi vuoi vedere nella scena 3D.</p>
+            </div>
+            <span className="characters-count">10 disponibili</span>
+          </div>
+          <div className="character-grid">
+            {([
+              ['robottino', 'Robottino', '🤖'],
+              ['gattino', 'Gattino', '🐱'],
+              ['orsetto', 'Orsetto', '🧸'],
+              ['coniglietto', 'Coniglietto', '🐰'],
+              ['principessa', 'Principessa', '👑'],
+              ['unicorno', 'Unicorno', '🦄'],
+              ['dinosauro', 'Dinosauro', '🦖'],
+              ['leoncino', 'Leoncino', '🦁'],
+              ['cagnolino', 'Cagnolino', '🐶'],
+              ['pulcino', 'Pulcino', '🐤'],
+            ] as Array<[CharacterId, string, string]>).map(([id, label, icon]) => (
+              <button
+                key={id}
+                type="button"
+                className={`character-card${appliedCharacter === id ? ' on' : ''}${selectedCharacter === id && appliedCharacter !== id ? ' pending' : ''}`}
+                aria-pressed={appliedCharacter === id}
+                aria-busy={selectedCharacter === id && appliedCharacter !== id}
+                onClick={() => {
+                  if (selectedCharacter === id && appliedCharacter === id) return;
+                  if (selectedCharacter === id) {
+                    // Same requested character: allow a manual retry after a failed ACK.
+                    avatarRef.current?.sendCharacter(id);
+                  } else {
+                    setSelectedCharacter(id);
+                  }
+                  setCharacterStatus(`Applicazione di ${label}…`);
+                  clearMicroInteraction(false);
+                  markActivity();
+                }}
+              >
+                <span className="character-card-icon" aria-hidden="true">{icon}</span>
+                <span className="character-card-name">{label}</span>
+                {appliedCharacter === id && <span className="character-card-check" aria-hidden="true">✓</span>}
+              </button>
+            ))}
+          </div>
+          <p className="character-status" role="status" aria-live="polite">
+            {characterStatus || (appliedCharacter
+              ? `${CHARACTER_BUTTONS.find((item) => item.id === appliedCharacter)?.label ?? 'Robottino'} attivo`
+              : 'In attesa della conferma del motore 3D…')}
+          </p>
         </section>
       )}
 
@@ -3797,6 +3903,7 @@ export default function App() {
 
       <footer className="bottom-bar" aria-label="Comandi principali">
         <button type="button" className={panel === 'chat' ? 'on' : ''} aria-pressed={panel === 'chat'} onClick={() => togglePanel('chat')}>Chat</button>
+        <button type="button" className={panel === 'personaggi' ? 'on' : ''} aria-pressed={panel === 'personaggi'} onClick={() => togglePanel('personaggi')}>Personaggi</button>
         <button type="button" className={panel === 'movimenti' ? 'on' : ''} aria-pressed={panel === 'movimenti'} onClick={() => togglePanel('movimenti')}>Movimenti</button>
         <button type="button" className={sheetUi === 'personalizzazione' ? 'on' : ''} aria-pressed={sheetUi === 'personalizzazione'} onClick={() => toggleSheet('personalizzazione')}>Personalizza</button>
         <button type="button" className={panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' || sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={panel === 'altro'} onClick={() => togglePanel('altro')}>Altro</button>

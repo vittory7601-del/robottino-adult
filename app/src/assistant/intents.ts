@@ -24,6 +24,32 @@ const MOTIONS: [Motion, string, string[]][] = [
   ['idle', 'Mi fermo qui, tranquillo.', ['fermo', 'fermati', 'stai fermo', 'stop']],
   ['yes', 'Sì!', ['di si', 'fai si', 'annuisci']],
   ['no', 'No, no.', ['di no', 'fai no', 'scuoti la testa']],
+  ['look_left', 'Guardo a sinistra.', [
+    'guarda a sinistra', 'guarda sinistra', 'occhi a sinistra',
+    'guarda verso sinistra', 'volgiti a sinistra', 'gira a sinistra',
+    'testa a sinistra', 'a sinistra',
+  ]],
+  ['look_right', 'Guardo a destra.', [
+    'guarda a destra', 'guarda destra', 'occhi a destra',
+    'guarda verso destra', 'volgiti a destra', 'gira a destra',
+    'testa a destra', 'a destra',
+  ]],
+  ['think', 'Sto pensando…', [
+    'pensa', 'pensa un po', 'rifletti', 'fammi pensare', 'pensa bene',
+    'pensaci', 'mettiti a pensare', 'fai il pensatore', 'in pensiero',
+  ]],
+  ['come_here', 'Vieni, vieni qui!', [
+    'vieni qui', 'vieni', 'avvicinati', 'vieni da me', 'vieni verso di me',
+    'fai vieni qui', 'chiama qui',
+  ]],
+  ['umbrella', 'Apro l’ombrello!', [
+    'ombrello', 'apri ombrello', 'umbrella', 'prendi ombrello',
+    'apri l ombrello', 'alza ombrello',
+  ]],
+  ['pick_object', 'Prendo qualcosa.', [
+    'prendi', 'raccogli', 'prendi oggetto', 'raccogli oggetto',
+    'prendi qualcosa', 'raccogli qualcosa', 'abbassati e prendi',
+  ]],
 ];
 
 const BACKGROUNDS: [BackgroundId, string, string[]][] = [
