@@ -1,9 +1,10 @@
-name: Rebuild modular — baseline checks
+name: Rebuild modular — baseline and mobile browser checks
 
 on:
   push:
     branches:
       - ricostruzione-modulare
+      - qa/android-visual-performance
   workflow_dispatch:
 
 permissions:
@@ -30,6 +31,20 @@ jobs:
         run: npm test
       - name: Typecheck and production build
         run: npm run build
+      - name: Install Playwright for mobile browser checks
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium with WebGL support
+        run: npx playwright install --with-deps chromium
+      - name: Run mobile browser smoke tests
+        run: npm run test:browser
+      - name: Save mobile browser screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robottino-mobile-browser-proof
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Save build artifact for inspection
         uses: actions/upload-artifact@v4
         with:
