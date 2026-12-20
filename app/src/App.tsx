@@ -173,6 +173,7 @@ export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
   const [view, setView] = useState<AvatarView>('animazioni');
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterId>('robottino');
+  const [characterStatus, setCharacterStatus] = useState('');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
   const [dockVisible, setDockVisible] = useState(true);
@@ -3206,6 +3207,11 @@ export default function App() {
           key={avatarReloadKey}
           ref={avatarRef}
           view={view}
+          character={selectedCharacter}
+          onCharacterResult={({ character, applied }) => {
+            const label = CHARACTER_BUTTONS.find((item) => item.id === character)?.label ?? character;
+            setCharacterStatus(applied ? `${label} attivo` : `Non riesco ad applicare ${label}. Ricarica l’anteprima e riprova.`);
+          }}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
           speaking={speaking}
@@ -3321,12 +3327,13 @@ export default function App() {
               const next = CHARACTER_BUTTONS.find((item) => item.id === event.target.value)?.id;
               if (!next) return;
               setSelectedCharacter(next);
+              setCharacterStatus(`Applicazione di ${CHARACTER_BUTTONS.find((item) => item.id === next)?.label ?? next}…`);
               clearMicroInteraction(false);
-              avatarRef.current?.sendCharacter(next);
               markActivity();
             }}>
             {CHARACTER_BUTTONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </select>
+          {characterStatus && <p className="character-status" role="status" aria-live="polite">{characterStatus}</p>}
           <div className="motion-grid" aria-label="Movimenti base">
             {MOTION_BUTTONS.map(({ motion, label }) => (
               <button key={motion} type="button"
