@@ -55,6 +55,7 @@ import {
   saveLocalAiSettings, shouldPollLocalAi, type LocalAiConnectionState,
   type LocalAiSettings,
 } from './assistant/localAi';
+import { askGeminiText, loadGeminiSettings } from './assistant/geminiAi';
 import { FALLBACKS } from './assistant/replies';
 import {
   LOOKS, adjustColor, parseVoiceControl, validateVoiceSequence,
@@ -3204,6 +3205,25 @@ export default function App() {
           if (localAiAbortRef.current === controller) localAiAbortRef.current = null;
           localAiBusyRef.current = false;
           setLocalAiBusy(false);
+        });
+    } else if (stillFallback && localAiCandidate && loadGeminiSettings().enabled && loadGeminiSettings().apiKey) {
+      const gemini = loadGeminiSettings();
+      void askGeminiText(text, gemini)
+        .then((reply) => {
+          if (reply.ok) {
+            lastReplyRef.current = reply.text;
+            deliverReply({
+              reply: reply.text,
+              actions: [{ type: 'emotion', value: 'comprensione' }],
+              expression: 'felice',
+              needsPersonalisation: true,
+            }, { kind: 'information', outcome: 'normal', transformText: false });
+          } else {
+            deliverReply({
+              ...result,
+              reply: `${result.reply} ${reply.message}`,
+            }, { kind: 'error', outcome: 'failure' });
+          }
         });
     } else if (voicePromise) {
       void voicePromise.then((voiceResult) => {
