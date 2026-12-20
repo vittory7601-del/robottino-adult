@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit",
     "icons": "python3 scripts/generate-icons.py",
     "test": "node tests/tone.test.mjs && node tests/voice-control.test.mjs && node tests/micro-interactions.test.mjs && node tests/local-ai-connect.test.mjs && node tests/character-system.test.mjs && node tests/studio.test.mjs && node tests/avatar-prototype-baseline.test.mjs",
+    "test:browser": "node tests/browser/avatar-mobile.smoke.mjs",
     "build:characters": "node scripts/build-character-prototype.mjs"
   },
   "type": "module",
