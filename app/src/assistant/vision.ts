@@ -207,13 +207,12 @@ export function analyzePixels(
 export function describeAnalysis(analysis: ImageAnalysis): string {
   const colors = analysis.dominantColors
     .slice(0, 3)
-    .map((color) => `${color.name} ${color.percent.toFixed(0)}%`)
+    .map((color) => `${color.name} (${color.percent.toFixed(0)}%)`)
     .join(', ');
-  return `Foto ${analysis.orientation} ${analysis.width}×${analysis.height}, `
-    + `${analysis.brightnessLabel} (luminosità ${analysis.brightnessPercent.toFixed(0)}%), `
-    + `contrasto ${analysis.contrastLabel}, ${analysis.saturationLabel}. `
-    + `Colori dominanti approssimativi: ${colors}. `
-    + 'Non riconosco persone, volti o oggetti.';
+  return `Vedo un’immagine ${analysis.orientation}, ${analysis.brightnessLabel}, `
+    + `con contrasto ${analysis.contrastLabel} e colori ${analysis.saturationLabel}. `
+    + `Prevalgono: ${colors}. `
+    + 'Per ora non so ancora riconoscere oggetti o persone.';
 }
 
 export type CameraFacing = 'user' | 'environment';
@@ -278,7 +277,8 @@ export function parseVisionCommand(raw: string): VisionCommand | null {
   if (/(leggi|cerca|analizza|riconosci).*(qr|codice|codici|barcode)/.test(text)
     || text === 'codice qr' || text === 'leggi qr') return { type: 'codes' };
   if (/^(analizza|descrivi|controlla) (la )?(foto|immagine)$/.test(text)
-    || text === 'analisi foto') return { type: 'analyze' };
+    || /^(cosa|che|dimmi cosa|dimmi che) vedi( qui| ora)?$/.test(text)
+    || text === 'analisi foto' || text === 'guarda') return { type: 'analyze' };
   if (/^(scatta|fai|prendi) (una |la )?foto$/.test(text)
     || text === 'fotografami' || text === 'scatta') return { type: 'capture-request' };
   // Scelta davanti/dietro: imposta solo la preferenza e apre il pannello.

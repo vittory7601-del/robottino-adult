@@ -13,6 +13,7 @@ import {
   type DetectedCode,
   type ImageAnalysis,
 } from './vision';
+import { askGeminiVision, loadGeminiSettings } from './geminiAi';
 
 export type CameraAvatarCue = 'look' | 'happy' | 'calm' | 'surprise' | 'ready' | 'denied';
 
@@ -263,6 +264,21 @@ export default function CameraPanel({
     const result = analyzePixels(pixels.data, canvas.width, canvas.height);
     setAnalysis(result);
     if (announce) {
+      const gemini = loadGeminiSettings();
+      if (gemini.enabled && gemini.apiKey) {
+        setStatus('Chiedo a Gemini 2.5 Flash-Lite cosa vede…');
+        const dataUrl = sample.toDataURL('image/jpeg', 0.8);
+        const base64 = dataUrl.split(',')[1] ?? '';
+        const reply = await askGeminiVision(base64, gemini);
+        if (reply.ok) {
+          setStatus('Descrizione ricevuta da Gemini 2.5 Flash-Lite.');
+          onAvatarCue('look', reply.text);
+          return;
+        }
+        setStatus(`${reply.message} Mostro analisi locale.`);
+        onAvatarCue('look', describeAnalysis(result));
+        return;
+      }
       setStatus('Analisi locale completata sul dispositivo. Nessuna descrizione inventata.');
       onAvatarCue('look', describeAnalysis(result));
     }
@@ -696,7 +712,7 @@ export default function CameraPanel({
             le modifiche valgono per anteprima, analisi e copia salvata su richiesta.
           </p>
           <div className="organizer-actions">
-            <button type="button" onClick={() => void analyzeCanvas()}>Analizza foto</button>
+            <button type="button" className="on" onClick={() => void analyzeCanvas()}>Cosa vedi?</button>
             <button type="button" onClick={() => void scanCodes()}>Leggi QR/codici</button>
             <button type="button" onClick={() => setRotation((value) => (value + 90) % 360)}>
               Ruota 90°
