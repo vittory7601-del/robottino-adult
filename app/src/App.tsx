@@ -180,10 +180,8 @@ export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
   const [view, setView] = useState<AvatarView>('animazioni');
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterId>(loadSelectedCharacter);
-  const [characterStatus, setCharacterStatus] = useState('');
-  useEffect(() => {
-    try { localStorage.setItem(CHARACTER_STORAGE_KEY, selectedCharacter); } catch { /* selezione valida anche senza storage */ }
-  }, [selectedCharacter]);
+  const [appliedCharacter, setAppliedCharacter] = useState<CharacterId | null>(null);
+  const [characterStatus, setCharacterStatus] = useState('Verifica del personaggio nell’avatar…');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
   const [dockVisible, setDockVisible] = useState(true);
@@ -245,6 +243,12 @@ export default function App() {
   const [localAiNow, setLocalAiNow] = useState(() => Date.now());
   const [dataRefreshKey, setDataRefreshKey] = useState(0);
   const [avatarReloadKey, setAvatarReloadKey] = useState(0);
+  useEffect(() => {
+    // A new iframe starts from its own default rig: wait for its ACK before
+    // showing any character as active in the Personaggi panel.
+    setAppliedCharacter(null);
+    setCharacterStatus('Caricamento del personaggio salvato…');
+  }, [view, avatarReloadKey]);
   const [activeMicroId, setActiveMicroId] = useState<string | null>(null);
   const [microSearch, setMicroSearch] = useState('');
   const [microCategoryFilter, setMicroCategoryFilter] =
@@ -3221,7 +3225,17 @@ export default function App() {
           character={selectedCharacter}
           onCharacterResult={({ character, applied }) => {
             const label = CHARACTER_BUTTONS.find((item) => item.id === character)?.label ?? character;
-            setCharacterStatus(applied ? `${label} attivo` : `Non riesco ad applicare ${label}. Ricarica l’anteprima e riprova.`);
+            // Ignore late acknowledgements for a selection that has already
+            // been superseded by a newer tap.
+            if (character !== selectedCharacter) return;
+            if (applied) {
+              setAppliedCharacter(character);
+              setCharacterStatus(`${label} attivo`);
+              try { localStorage.setItem(CHARACTER_STORAGE_KEY, character); } catch { /* storage opzionale */ }
+            } else {
+              setAppliedCharacter(null);
+              setCharacterStatus(`Non riesco ad applicare ${label}. Riprova.`);
+            }
           }}
           onViewChange={handleViewChange}
           showSheetControls={sheetUi !== null}
@@ -3355,11 +3369,17 @@ export default function App() {
               <button
                 key={id}
                 type="button"
-                className={selectedCharacter === id ? 'character-card on' : 'character-card'}
-                aria-pressed={selectedCharacter === id}
+                className={`character-card${appliedCharacter === id ? ' on' : ''}${selectedCharacter === id && appliedCharacter !== id ? ' pending' : ''}`}
+                aria-pressed={appliedCharacter === id}
+                aria-busy={selectedCharacter === id && appliedCharacter !== id}
                 onClick={() => {
-                  if (selectedCharacter === id) return;
-                  setSelectedCharacter(id);
+                  if (selectedCharacter === id && appliedCharacter === id) return;
+                  if (selectedCharacter === id) {
+                    // Same requested character: allow a manual retry after a failed ACK.
+                    avatarRef.current?.sendCharacter(id);
+                  } else {
+                    setSelectedCharacter(id);
+                  }
                   setCharacterStatus(`Applicazione di ${label}…`);
                   clearMicroInteraction(false);
                   markActivity();
@@ -3367,12 +3387,14 @@ export default function App() {
               >
                 <span className="character-card-icon" aria-hidden="true">{icon}</span>
                 <span className="character-card-name">{label}</span>
-                {selectedCharacter === id && <span className="character-card-check" aria-hidden="true">✓</span>}
+                {appliedCharacter === id && <span className="character-card-check" aria-hidden="true">✓</span>}
               </button>
             ))}
           </div>
           <p className="character-status" role="status" aria-live="polite">
-            {characterStatus || `Selezionato: ${CHARACTER_BUTTONS.find((item) => item.id === selectedCharacter)?.label ?? 'Robottino'}`}
+            {characterStatus || (appliedCharacter
+              ? `${CHARACTER_BUTTONS.find((item) => item.id === appliedCharacter)?.label ?? 'Robottino'} attivo`
+              : 'In attesa della conferma del motore 3D…')}
           </p>
         </section>
       )}
