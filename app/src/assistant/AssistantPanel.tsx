@@ -236,9 +236,7 @@ export default function AssistantPanel({
             </label>
           </div>
         </details>
-      </div>
 
-      
       <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>
       {continuousListening && (
         <p className="continuous-privacy">
