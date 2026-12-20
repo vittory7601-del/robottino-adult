@@ -664,8 +664,21 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
       : null;
     window.__robottinoSetCharacter = function (id) {
       if (!characterManager) return false;
-      try { return characterManager.setCharacter(id).ok; }
-      catch (error) { console.error('Cambio personaggio non riuscito', error); return false; }
+      try {
+        var result = characterManager.setCharacter(id);
+        if (!result || !result.ok || characterManager.getActiveId() !== id) return false;
+        var stats = characterManager.stats();
+        var definition = characterManager.definitions.find(function (item) { return item.id === id; });
+        if (!definition || !stats || stats.activeId !== id) return false;
+        var slotsMatch = Object.keys(definition.slots).every(function (slot) {
+          return stats.slotCounts[slot] === (definition.slots[slot] === 'none' ? 0 : 1);
+        });
+        var geometryReady = id === 'robottino' || stats.meshCount > 0;
+        return slotsMatch && geometryReady;
+      } catch (error) {
+        console.error('Cambio personaggio non riuscito', error);
+        return false;
+      }
     };
     var floor = new THREE.Mesh(
       new THREE.PlaneGeometry(200, 200),
