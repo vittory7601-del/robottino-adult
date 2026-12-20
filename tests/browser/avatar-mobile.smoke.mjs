@@ -56,6 +56,9 @@ try {
     cssHeight: element.getBoundingClientRect().height,
     webgl: Boolean(element.getContext('webgl') || element.getContext('webgl2'))
   }));
+  console.log('Canvas mobile diagnostics:', JSON.stringify({ ...initialCanvas, devicePixelRatio: await canvas.evaluate(() => window.devicePixelRatio), innerWidth: await canvas.evaluate(() => window.innerWidth) }));
+  await mkdir('test-results', { recursive: true });
+  await page.screenshot({ path: 'test-results/avatar-mobile-initial.png', fullPage: true });
   assert.equal(initialCanvas.webgl, true, 'Il canvas deve avere un contesto WebGL attivo.');
   assert.ok(initialCanvas.width > 0 && initialCanvas.height > 0, 'Il canvas deve avere dimensioni reali.');
   assert.ok(initialCanvas.width <= initialCanvas.cssWidth * 1.12,
