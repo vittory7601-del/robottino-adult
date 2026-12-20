@@ -703,8 +703,14 @@ body.app-speaking #studioSceneObjects{display:none!important}
   }
   function runCommand(command) {
     if (command.kind === 'character') {
-      return typeof window.__robottinoSetCharacter === 'function' &&
+      var characterApplied = typeof window.__robottinoSetCharacter === 'function' &&
         window.__robottinoSetCharacter(command.value);
+      if (characterApplied) {
+        window.parent.postMessage({
+          source: 'robottino-avatar', type: 'character-applied', value: command.value
+        }, '*');
+      }
+      return characterApplied;
     }
     if (command.kind === 'motion') {
       // Direct allowlisted setter in Personalizzazione: hidden quick-motion
@@ -920,6 +926,8 @@ export type AvatarBridgeError = {
 
 interface Props {
   view: AvatarView;
+  character: CharacterId;
+  onCharacterResult?: (result: { character: CharacterId; applied: boolean }) => void;
   onViewChange: (view: AvatarView) => void;
   /** Show the sheet's own tabs/panels (only after Betty taps a control). */
   showSheetControls: boolean;
@@ -937,7 +945,7 @@ interface Props {
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onBridgeError },
+  { view, character, onCharacterResult, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onBridgeError },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -948,7 +956,9 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
   const loadedViewRef = useRef<AvatarView | null>(null);
   const readyRef = useRef(false);
   const onBridgeErrorRef = useRef(onBridgeError);
+  const onCharacterResultRef = useRef(onCharacterResult);
   onBridgeErrorRef.current = onBridgeError;
+  onCharacterResultRef.current = onCharacterResult;
   readyRef.current = Boolean(srcDoc && srcDocView === view && loadedView === view);
 
   useEffect(() => {
@@ -987,6 +997,12 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     }
     iframeRef.current?.contentWindow?.postMessage(message, '*');
   };
+
+  useEffect(() => {
+    if (loadedView === view && readyRef.current) {
+      postCommand({ type: 'character', value: character });
+    }
+  }, [character, loadedView, view]);
 
   const flushPending = () => {
     const pending = pendingRef.current;
@@ -1039,10 +1055,18 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       if (data?.source === 'robottino-avatar' && data.type === 'preset-studio') onStudioPreset?.();
       if (data?.source === 'robottino-avatar' && data.type === 'preset-restore') onRestorePreset?.();
       if (data?.source === 'robottino-avatar' && data.type === 'studio-object' && typeof data.value === 'string') onStudioObject?.(data.value);
+      if (data?.source === 'robottino-avatar' && data.type === 'character-applied' &&
+          typeof data.value === 'string' && CHARACTERS.includes(data.value as CharacterId)) {
+        onCharacterResultRef.current?.({ character: data.value as CharacterId, applied: true });
+      }
       if (data?.source === 'robottino-avatar' && data.type === 'command-failed') {
         const reason = data.reason === 'timeout' || data.reason === 'load-failed'
           ? data.reason
           : 'unknown';
+        if (data.kind === 'character' && typeof data.value === 'string' &&
+            CHARACTERS.includes(data.value as CharacterId)) {
+          onCharacterResultRef.current?.({ character: data.value as CharacterId, applied: false });
+        }
         onBridgeErrorRef.current?.({
           reason,
           value: typeof data.value === 'string' ? data.value : undefined,
