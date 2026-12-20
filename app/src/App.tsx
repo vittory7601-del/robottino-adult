@@ -56,6 +56,7 @@ import {
   type LocalAiSettings,
 } from './assistant/localAi';
 import { askGeminiText, loadGeminiSettings } from './assistant/geminiAi';
+import { formatTimerRemaining, parseTimerCommand } from './assistant/timer';
 import { FALLBACKS } from './assistant/replies';
 import {
   LOOKS, adjustColor, parseVoiceControl, validateVoiceSequence,
@@ -286,6 +287,10 @@ export default function App() {
   const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
   const [historyCount, setHistoryCount] = useState(0);
   const [localAiSettings, setLocalAiSettings] = useState<LocalAiSettings>(() => loadLocalAiSettings());
+  const [timerLabel, setTimerLabel] = useState('');
+  const [timerRemainingMs, setTimerRemainingMs] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const timerEndAtRef = useRef<number | null>(null);
   const [localAiStatus, setLocalAiStatus] = useState(() => loadLocalAiSettings().enabled
     ? 'IA locale accesa, connessione non ancora provata.'
     : 'IA locale spenta. Avvia llama-server in Termux, poi prova la connessione.');
@@ -1043,6 +1048,30 @@ export default function App() {
   useEffect(() => { panelRef.current = panel; }, [panel]);
   useEffect(() => { pendingProposalRef.current = pendingProposal; }, [pendingProposal]);
   useEffect(() => { dueAlertRef.current = dueAlert; }, [dueAlert]);
+
+  useEffect(() => {
+    if (!timerRunning || !timerEndAtRef.current) return undefined;
+    const id = window.setInterval(() => {
+      const endAt = timerEndAtRef.current;
+      if (!endAt) return;
+      const left = Math.max(0, endAt - Date.now());
+      setTimerRemainingMs(left);
+      if (left <= 0) {
+        timerEndAtRef.current = null;
+        setTimerRunning(false);
+        const doneLabel = timerLabel && timerLabel !== 'Attività' ? ` (${timerLabel})` : '';
+        setTimerLabel('');
+        avatarRef.current?.sendExpression('felice');
+        setMessages((prev) => [...prev, {
+          id: Date.now(),
+          role: 'robot',
+          text: `Tempo scaduto${doneLabel}!`,
+          time: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }),
+        }]);
+      }
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [timerRunning, timerLabel]);
 
   // Pause continuous recognition for thinking/local AI/speech/camera and
   // important confirmations; resume hands-free when the blocker clears.
@@ -2498,6 +2527,81 @@ export default function App() {
         );
       }
 
+      // --- Timer attività visibile e controllabile a voce/testo.
+      const timerCommand = memoryResult ? null : parseTimerCommand(text);
+      if (timerCommand) {
+        if (timerCommand.type === 'start') {
+          timerEndAtRef.current = Date.now() + timerCommand.durationMs;
+          setTimerLabel(timerCommand.label);
+          setTimerRemainingMs(timerCommand.durationMs);
+          setTimerRunning(true);
+          memoryResult = {
+            reply: `Timer avviato per ${formatTimerRemaining(timerCommand.durationMs)}${timerCommand.label !== 'Attività' ? ` (${timerCommand.label})` : ''}.`,
+            actions: [{ type: 'emotion', value: 'comprensione' } as AssistantAction],
+            expression: 'felice' as Expression,
+            needsPersonalisation: false,
+          };
+        } else if (timerCommand.type === 'pause') {
+          if (timerRunning && timerEndAtRef.current) {
+            const left = Math.max(0, timerEndAtRef.current - Date.now());
+            timerEndAtRef.current = null;
+            setTimerRemainingMs(left);
+            setTimerRunning(false);
+            memoryResult = {
+              reply: `Timer in pausa a ${formatTimerRemaining(left)}.`,
+              actions: [],
+              expression: 'calmo' as Expression,
+              needsPersonalisation: false,
+            };
+          } else {
+            memoryResult = {
+              reply: 'Non c’è nessun timer attivo da mettere in pausa.',
+              actions: [],
+              expression: 'calmo' as Expression,
+              needsPersonalisation: false,
+            };
+          }
+        } else if (timerCommand.type === 'resume') {
+          if (!timerRunning && timerRemainingMs > 0) {
+            timerEndAtRef.current = Date.now() + timerRemainingMs;
+            setTimerRunning(true);
+            memoryResult = {
+              reply: `Timer ripreso: mancano ${formatTimerRemaining(timerRemainingMs)}.`,
+              actions: [],
+              expression: 'felice' as Expression,
+              needsPersonalisation: false,
+            };
+          } else {
+            memoryResult = {
+              reply: 'Non c’è nessun timer in pausa da riprendere.',
+              actions: [],
+              expression: 'calmo' as Expression,
+              needsPersonalisation: false,
+            };
+          }
+        } else if (timerCommand.type === 'stop') {
+          timerEndAtRef.current = null;
+          setTimerRunning(false);
+          setTimerRemainingMs(0);
+          setTimerLabel('');
+          memoryResult = {
+            reply: 'Timer fermato e azzerato.',
+            actions: [],
+            expression: 'calmo' as Expression,
+            needsPersonalisation: false,
+          };
+        } else {
+          memoryResult = {
+            reply: timerRemainingMs > 0
+              ? `Mancano ${formatTimerRemaining(timerRemainingMs)}${timerLabel && timerLabel !== 'Attività' ? ` per ${timerLabel}` : ''}${timerRunning ? '' : ' (in pausa)'}.`
+              : 'Nessun timer attivo. Puoi dirmi ad esempio: “metti un timer di 5 minuti”.',
+            actions: [],
+            expression: 'ascolta' as Expression,
+            needsPersonalisation: false,
+          };
+        }
+      }
+
       // --- Fase 8 visione privacy: i comandi aprono solo il pannello.
       // La fotocamera parte esclusivamente dal pulsante nel pannello.
       const visionCommand = memoryResult ? null : parseVisionCommand(text);
@@ -3355,6 +3459,41 @@ export default function App() {
       >
         <span className="connection-status-dot" aria-hidden="true" />
       </button>
+
+      {timerRemainingMs > 0 && (
+        <div className={`robottino-timer-pill${timerRunning ? '' : ' is-paused'}`} role="status" aria-live="polite">
+          <span className="robottino-timer-time">{formatTimerRemaining(timerRemainingMs)}</span>
+          {timerLabel && <span className="robottino-timer-label">{timerLabel}</span>}
+          <button
+            type="button"
+            onClick={() => {
+              if (timerRunning && timerEndAtRef.current) {
+                const left = Math.max(0, timerEndAtRef.current - Date.now());
+                timerEndAtRef.current = null;
+                setTimerRemainingMs(left);
+                setTimerRunning(false);
+              } else if (timerRemainingMs > 0) {
+                timerEndAtRef.current = Date.now() + timerRemainingMs;
+                setTimerRunning(true);
+              }
+            }}
+          >
+            {timerRunning ? 'Pausa' : 'Riprendi'}
+          </button>
+          <button
+            type="button"
+            aria-label="Ferma timer"
+            onClick={() => {
+              timerEndAtRef.current = null;
+              setTimerRunning(false);
+              setTimerRemainingMs(0);
+              setTimerLabel('');
+            }}
+          >
+            Stop
+          </button>
+        </div>
+      )}
 
       {continuousDesired && !speaking && (
         <div className="continuous-listening-indicator" role="status" aria-live="polite">
