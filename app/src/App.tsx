@@ -3495,6 +3495,44 @@ export default function App() {
         </div>
       )}
 
+      {panel === null && (
+        <div className="robottino-objects-dock" role="group" aria-label="Oggetti interattivi vicino a Robottino">
+          <button
+            type="button"
+            onClick={() => {
+              timerEndAtRef.current = Date.now() + 5 * 60_000;
+              setTimerLabel('Attività');
+              setTimerRemainingMs(5 * 60_000);
+              setTimerRunning(true);
+              avatarRef.current?.sendExpression('felice');
+            }}
+          >
+            <span aria-hidden="true">⏳</span>
+            <span>Timer 5m</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              avatarRef.current?.sendExpression('ascolta');
+              setPanel('studio');
+            }}
+          >
+            <span aria-hidden="true">📓</span>
+            <span>Studio</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              avatarRef.current?.sendExpression('ascolta');
+              setPanel('fotocamera');
+            }}
+          >
+            <span aria-hidden="true">📷</span>
+            <span>Occhi</span>
+          </button>
+        </div>
+      )}
+
       {continuousDesired && !speaking && (
         <div className="continuous-listening-indicator" role="status" aria-live="polite">
           <span>{continuousNeedsTap
