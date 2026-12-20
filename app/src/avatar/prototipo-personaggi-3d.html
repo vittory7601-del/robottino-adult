@@ -410,7 +410,7 @@ input[type=range]{width:100%;height:32px}
     var host = document.getElementById('app');
     var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     var compact = window.innerWidth < 520;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.1 : 1.4));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.setClearColor(0x07111f, 0);
     if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
@@ -1341,7 +1341,7 @@ input[type=range]{width:100%;height:32px}
     suppressAutosave = true;
     // Piano alleggerimento: pixel ratio prudente e ombra leggera nel prototipo.
     // Il loop esistente resta; niente secondo renderer, personaggi lazy/dispose.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 520 ? 1.1 : 1.4));
     if (key && key.shadow && key.shadow.mapSize) key.shadow.mapSize.set(512, 512);
     document.title = 'Robottino Adult — Prototipo personaggi 3D';
     document.body.classList.add('character-prototype');
