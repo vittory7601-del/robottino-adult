@@ -665,6 +665,9 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
     window.__robottinoSetCharacter = function (id) {
       if (!characterManager) return false;
       try {
+        // Diagnostica: lascia al renderer due fotogrammi senza aggiornare la posa,
+        // così il nuovo personaggio viene disegnato prima che riprenda l'animazione.
+        window.__robottinoCharacterSwapPauseFrames = 2;
         var result = characterManager.setCharacter(id);
         if (!result || !result.ok || characterManager.getActiveId() !== id) return false;
         var stats = characterManager.stats();
@@ -3525,6 +3528,11 @@ body[data-comic-position="sinistra"] #emotionSymbols{left:auto;right:12px}
 
     function animate(){
       requestAnimationFrame(animate);
+      if (window.__robottinoCharacterSwapPauseFrames > 0) {
+        window.__robottinoCharacterSwapPauseFrames -= 1;
+        renderer.render(scene, camera);
+        return;
+      }
       // Tempo reale anche se la stanza 3D abbassa gli FPS: con il vecchio
       // tetto 0,05 s Salta/Abbraccio avanzavano in slow-motion quasi fermo
       // da Personalizza, mentre Saluta/Balla continui sembravano ok.
