@@ -342,4 +342,32 @@ check('corpo colore maschera e maschera in avanti, originale ripristinato', () =
   assert.ok(generator.includes('paletteState: function ()'));
 });
 
+
+const animationSheet = await readFile(new URL('../app/src/avatar/scheda-animazioni-v4.html', import.meta.url), 'utf8');
+const personalizationSheet = await readFile(new URL('../app/src/avatar/scheda-personalizzazione-v23.html', import.meta.url), 'utf8');
+const avatarFrame = await readFile(new URL('../app/src/avatar/AvatarFrame.tsx', import.meta.url), 'utf8');
+const appSource = await readFile(new URL('../app/src/App.tsx', import.meta.url), 'utf8');
+
+check('entrambe le schede confermano rig, slot e geometrie prima dell ACK', () => {
+  for (const [name, source] of [['Animazioni', animationSheet], ['Personalizzazione', personalizationSheet]]) {
+    assert.ok(source.includes('createCharacterManager'), name + ': manager presente');
+    assert.ok(source.includes('var stats = characterManager.stats();'), name + ': statistiche scena');
+    assert.ok(source.includes("stats.slotCounts[slot] === (definition.slots[slot] === 'none' ? 0 : 1)"),
+      name + ': tutti gli slot attesi applicati');
+    assert.ok(source.includes("id === 'robottino' || stats.meshCount > 0"),
+      name + ': geometria visibile presente per i personaggi');
+    assert.ok(source.includes('characterManager.getActiveId() !== id'), name + ': ID attivo verificato');
+  }
+});
+
+check('selezione React attraversa il bridge e riceve conferma reale', () => {
+  assert.ok(avatarFrame.includes('const characterSystem = `<script>${characterSystemSource}</script>`'));
+  assert.ok(avatarFrame.includes("postCommand({ type: 'character', value: character })"));
+  assert.ok(avatarFrame.includes("if (characterApplied)"));
+  assert.ok(avatarFrame.includes("type: 'character-applied'"));
+  assert.ok(avatarFrame.includes("if (data.kind === 'character'"));
+  assert.ok(appSource.includes('character={selectedCharacter}'));
+  assert.ok(appSource.includes('onCharacterResult={({ character, applied })'));
+});
+
 console.log(`Character system: ${passed}/${passed} PASS`);
