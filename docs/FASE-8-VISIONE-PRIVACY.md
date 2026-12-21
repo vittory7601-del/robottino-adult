@@ -74,3 +74,9 @@ telefono reale: permesso, qualità/rotazione della camera, torcia, zoom,
 selettore immagini, posizione del download, BarcodeDetector e fluidità.
 I test headless usano mock di `getUserMedia` e `BarcodeDetector`, quindi non
 provano l'hardware reale.
+
+## Aggiornamento opzionale: chiave personale Gemini 2.5 Flash-Lite
+
+- Nel pannello Assistente è disponibile una sezione richiudibile **Gemini 2.5 Flash-Lite (chiave personale)**, **spenta di default**.
+- La chiave inserita dall'utente resta solo nel browser locale (`localStorage`, chiave `robottino-adult-gemini-v1`), **non** è presente nel codice né nel bundle e **non** entra nei backup.
+- Se attivata dall'utente, il pulsante **«Cosa vedi?»** invia una copia ridimensionata (JPEG, lato max 640 px) a `gemini-2.5-flash-lite` tramite header `x-goog-api-key` per descrivere oggetti, ambiente e presenza generica di persone (mai identità, età o emozioni). Se spenta o non raggiungibile, resta attiva l'analisi locale su luce e colori.

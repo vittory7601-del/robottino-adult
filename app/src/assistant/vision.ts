@@ -207,13 +207,35 @@ export function analyzePixels(
 export function describeAnalysis(analysis: ImageAnalysis): string {
   const colors = analysis.dominantColors
     .slice(0, 3)
-    .map((color) => `${color.name} ${color.percent.toFixed(0)}%`)
+    .map((color) => `${color.name} (${color.percent.toFixed(0)}%)`)
     .join(', ');
-  return `Foto ${analysis.orientation} ${analysis.width}×${analysis.height}, `
-    + `${analysis.brightnessLabel} (luminosità ${analysis.brightnessPercent.toFixed(0)}%), `
-    + `contrasto ${analysis.contrastLabel}, ${analysis.saturationLabel}. `
-    + `Colori dominanti approssimativi: ${colors}. `
-    + 'Non riconosco persone, volti o oggetti.';
+  return `Vedo un’immagine ${analysis.orientation}, ${analysis.brightnessLabel}, `
+    + `con contrasto ${analysis.contrastLabel} e colori ${analysis.saturationLabel}. `
+    + `Prevalgono: ${colors}. `
+    + 'Per ora non so ancora riconoscere oggetti o persone.';
+}
+
+/**
+ * Frase breve e naturale per "Cosa vedi?" senza numeri, percentuali o hex.
+ * Resta onesta: descrive solo luce, colori e nitidezza.
+ */
+export function describeSceneSimple(analysis: ImageAnalysis): string {
+  const topColors = analysis.dominantColors
+    .map((color) => color.name)
+    .filter((name, index, list) => list.indexOf(name) === index)
+    .slice(0, 2);
+  const colorHint = topColors.length === 0
+    ? ''
+    : topColors.length === 1
+      ? `, con tanto ${topColors[0]}`
+      : `, con ${topColors[0]} e ${topColors[1]}`;
+  const detailHint = analysis.sharpnessLabel === 'ricca di dettagli'
+    ? ' e tanti dettagli'
+    : analysis.sharpnessLabel === 'discreta'
+      ? ' e contorni chiari'
+      : ' dall’aspetto morbido';
+  return `Vedo una luce ${analysis.brightnessLabel}, ${analysis.saturationLabel}${colorHint}${detailHint}. `
+    + 'Per ora posso dirti solo luce, colori e nitidezza, non oggetti o persone.';
 }
 
 export type CameraFacing = 'user' | 'environment';
@@ -278,7 +300,9 @@ export function parseVisionCommand(raw: string): VisionCommand | null {
   if (/(leggi|cerca|analizza|riconosci).*(qr|codice|codici|barcode)/.test(text)
     || text === 'codice qr' || text === 'leggi qr') return { type: 'codes' };
   if (/^(analizza|descrivi|controlla) (la )?(foto|immagine)$/.test(text)
-    || text === 'analisi foto') return { type: 'analyze' };
+    || /^(?:dimmi )?(?:che cosa|cosa|che) vedi(?: qui| ora)?$/.test(text)
+    || /^(?:dimmi )?cosa c e(?: qui| ora)?$/.test(text)
+    || text === 'analisi foto' || text === 'guarda') return { type: 'analyze' };
   if (/^(scatta|fai|prendi) (una |la )?foto$/.test(text)
     || text === 'fotografami' || text === 'scatta') return { type: 'capture-request' };
   // Scelta davanti/dietro: imposta solo la preferenza e apre il pannello.

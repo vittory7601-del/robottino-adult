@@ -145,3 +145,8 @@ Betty ha scelto entrambi: pulsante **Connetti IA locale** dentro Robottino (Chat
 
 
 Indicatore 0.13.1: badge sempre visibile 🟢 connessa solo con controllo recente, 🔴 spenta, 🟡 controllo, ⚪ non attiva/da verificare; tocco apre Chat e ricontrolla; polling `/health` ogni 25 s solo dopo primo controllo esplicito, IA attiva e pagina visibile. Telefono NON TESTATO.
+
+## Alternativa opzionale: Gemini 2.5 Flash-Lite (chiave personale)
+
+- L'IA locale (`llama-server` su `127.0.0.1`) resta la priorità assoluta e non invia mai dati fuori dal telefono.
+- Se l'IA locale è spenta e l'utente attiva esplicitamente la sezione **Gemini 2.5 Flash-Lite (chiave personale)** nel pannello Assistente, le domande conversazionali non gestite dai comandi locali possono usare `askGeminiText` con la chiave personale salvata solo in `localStorage` (`robottino-adult-gemini-v1`, esclusa dai backup, header `x-goog-api-key`).

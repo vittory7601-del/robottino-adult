@@ -65,14 +65,17 @@ body:not(.app-ui) #app{bottom:0!important}
    stage shrinking (which made the character visibly smaller). */
 #app{transition:bottom .35s ease,transform .35s ease!important}
 body.app-ui section.panel{max-height:24dvh}
-body.app-ui.panel-open #app{bottom:0!important;transform:translateY(-15dvh)}
-body.app-panel-open #app{bottom:0!important;transform:translateY(-56px)}
-body.app-chat-open #app{bottom:0!important;transform:translateY(-23dvh)}
+/* Pannelli bassi: rialzo moderato e fisso. I vecchi valori in dvh, sommati
+   all'altezza del canvas, spingevano il volto fuori dal bordo superiore;
+   cosi' la faccia resta intera e sopra il pannello anche sul telefono. */
+body.app-ui.panel-open #app{bottom:0!important;transform:translateY(-40px)}
+body.app-panel-open #app{bottom:0!important;transform:translateY(-44px)}
+body.app-chat-open #app{bottom:0!important;transform:translateY(-48px)}
 @media (orientation:landscape) and (max-height:540px){
   body.app-ui section.panel{max-height:26dvh}
   body.app-ui.panel-open #app{bottom:calc(64px + 26dvh)!important;transform:none}
-  body.app-panel-open #app{transform:translateY(-44px)}
-  body.app-chat-open #app{transform:translateY(-24dvh)}
+  body.app-panel-open #app{transform:translateY(-40px)}
+  body.app-chat-open #app{transform:translateY(-40px)}
 }
 /* Mentre parla: niente finestre della scheda sopra Robottino. Le classi
    .open restano intatte per il ripristino; fumetto robot ridotto in alto,
@@ -231,47 +234,8 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   #microSymbol.show{transform:none}
 }
 
-/* Studio: oggetti di scena ai margini, lasciando libero il centro per Robottino. */
-#studioSceneObjects{position:fixed;inset:0;z-index:4;pointer-events:none}
-#studioSceneObjects[hidden]{display:none!important}
-.studio-scene-object{position:absolute;display:grid;place-items:center;gap:2px;
-  width:62px;min-height:64px;padding:5px 3px;border:1px solid rgba(255,255,255,.55);
-  border-radius:15px;background:rgba(7,24,46,.78);color:#fff;
-  box-shadow:0 5px 18px rgba(0,0,0,.24);font:600 10px/1.1 system-ui,sans-serif;
-  pointer-events:auto;touch-action:manipulation;backdrop-filter:blur(5px)}
-.studio-scene-object .symbol{font-size:25px;line-height:1.1}
- /* Biblioteca pilota: illustrazioni senza tessera, con area di tocco accessibile. */
- .studio-scene-object.is-illustrated{width:104px;min-height:96px;padding:0;border:0;
-   border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;
-   grid-template-rows:76px auto;gap:0;color:#26364b;font-size:11px;font-weight:750;
-   text-shadow:0 1px 0 rgba(255,255,255,.85)}
- .studio-scene-object.is-illustrated .illustration{display:grid;place-items:center;width:100%;height:76px;
-   filter:drop-shadow(0 5px 4px rgba(20,35,50,.22));transition:transform .16s ease}
- .studio-scene-object.is-illustrated .illustration svg{display:block;width:100%;height:100%;overflow:visible}
- .studio-scene-object.is-illustrated:active .illustration{transform:translateY(2px) scale(.96)}
- .studio-scene-object.is-illustrated span:last-child{padding:2px 8px;border-radius:999px;
-   background:rgba(255,250,235,.78);box-shadow:0 1px 4px rgba(20,35,50,.12)}
- .studio-scene-object.is-illustrated[data-position="left-top"]{top:18%;left:max(3px,1vw)}
- .studio-scene-object.is-illustrated[data-position="right-top"]{top:18%;right:max(3px,1vw)}
- .studio-scene-object.is-illustrated[data-position="left-bottom"]{bottom:17%;left:max(3px,1vw)}
- .studio-scene-object.is-illustrated[data-position="right-bottom"]{bottom:17%;right:max(3px,1vw)}
- @media (max-width:380px){.studio-scene-object.is-illustrated{width:82px;min-height:82px;grid-template-rows:64px auto}
-   .studio-scene-object.is-illustrated .illustration{height:64px}}
- @media (prefers-reduced-motion:reduce){.studio-scene-object.is-illustrated .illustration{transition:none}}
-.studio-scene-object[data-position="left-top"]{top:27%;left:max(8px,2.5vw)}
-.studio-scene-object[data-position="right-top"]{top:31%;right:max(8px,2.5vw)}
-.studio-scene-object[data-position="left-bottom"]{bottom:25%;left:max(8px,2.5vw)}
-.studio-scene-object[data-position="right-bottom"]{bottom:24%;right:max(8px,2.5vw)}
-.studio-scene-object:focus-visible{outline:3px solid #fff;outline-offset:3px}
-body.app-speaking #studioSceneObjects{display:none!important}
-@media (max-width:380px){.studio-scene-object{width:54px;min-height:58px}.studio-scene-object .symbol{font-size:22px}}
-@media (orientation:landscape) and (max-height:540px){
-  .studio-scene-object{width:56px;min-height:54px}
-  .studio-scene-object[data-position="left-top"]{top:20%}
-  .studio-scene-object[data-position="right-top"]{top:20%}
-  .studio-scene-object[data-position="left-bottom"]{bottom:18%}
-  .studio-scene-object[data-position="right-bottom"]{bottom:18%}
-}
+/* Studio: nessuna icona sovrapposta. Gli oggetti sono geometria 3D nella
+   scena e si toccano direttamente con il raycaster nella scheda animazioni. */
 </style><script>
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};
@@ -280,45 +244,11 @@ body.app-speaking #studioSceneObjects{display:none!important}
   var BACKGROUNDS = ${JSON.stringify(BACKGROUNDS)};
   var PRESETS = ${JSON.stringify(PRESETS)};
   var EMOTIONS = ${JSON.stringify(EMOTIONS)};
-  var STUDIO_SCENES = {
-    biblioteca: [['libro','Libro','📖'],['lavagna','Quiz','🧑‍🏫'],['lampada','Lampada','💡'],['scrivania','Studio','🪑']],
-    giardino: [['fiore','Fiore','🌸'],['albero','Albero','🌳'],['panchina','Panchina','🪑'],['farfalla','Farfalla','🦋']],
-    cucina: [['tazza','Tazza','☕'],['pianta','Pianta','🪴'],['finestra','Finestra','🪟'],['tavolo','Tavolo','🍽️']],
-    spiaggia: [['ombrellone','Ombrellone','⛱️'],['barchetta','Barchetta','⛵'],['onde','Onde','🌊'],['sabbia','Sabbia','🏖️']],
-    spazio: [['telescopio','Telescopio','🔭'],['pianeta','Pianeta','🪐'],['stella','Stella','⭐'],['luna','Luna','🌙']],
-    aula: [['colori','Colori','🎨'],['banco','Banco','✏️'],['lavagna-aula','Lavagna','🖍️'],['libro-aula','Libro','📚']],
-    officina: [['robot','Robot','🤖'],['ingranaggio','Ingranaggio','⚙️'],['pannello','Pannello','🎛️'],['attrezzi','Attrezzi','🧰']],
-    salotto: [['pianoforte','Pianoforte','🎹'],['chitarra','Chitarra','🎸'],['altoparlante','Altoparlante','🔊'],['divano','Divano','🛋️']],
-    camera: [['cuscino','Cuscino','🛏️'],['orologio','Orologio','🕰️'],['comodino','Comodino','🪑'],['finestra-camera','Finestra','🪟']],
-    castello: [['torre','Torre','🏰'],['scudo','Scudo','🛡️'],['scrigno','Scrigno','🧰'],['ponte','Ponte','🌉']]
-  };
-  // Illustrazioni vettoriali originali per tutti i sei ambienti.
-  // Restano dentro i pulsanti accessibili: il disegno non cambia il bridge.
-  var STUDIO_OBJECT_ART = {
-    libro: '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="88" rx="43" ry="7" fill="#172b45" opacity=".18"/><path d="M12 19 Q35 10 59 25 V83 Q34 69 12 78Z" fill="#b85d45" stroke="#713e35" stroke-width="3"/><path d="M108 19 Q84 10 60 25 V83 Q85 69 108 78Z" fill="#d77b50" stroke="#713e35" stroke-width="3"/><path d="M17 25 Q36 19 55 30 V75 Q35 65 17 70Z" fill="#fff3c4"/><path d="M103 25 Q84 19 65 30 V75 Q85 65 103 70Z" fill="#fff9df"/><path d="M60 25 V84" stroke="#70463b" stroke-width="3"/><path d="M25 35 Q39 31 50 38 M25 44 Q39 40 50 47 M70 38 Q83 31 96 35 M70 47 Q83 40 96 44" fill="none" stroke="#b48b55" stroke-width="2.5" stroke-linecap="round"/></svg>',
-    lavagna: '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="89" rx="43" ry="6" fill="#172b45" opacity=".18"/><rect x="22" y="14" width="76" height="54" rx="4" fill="#8a593b" stroke="#5b382b" stroke-width="4"/><rect x="29" y="21" width="62" height="40" rx="2" fill="#28594d"/><path d="M40 43 Q52 28 64 43 T84 40 M40 52 H78" fill="none" stroke="#f6edce" stroke-width="3" stroke-linecap="round"/><path d="M34 68 L27 88 M86 68 L93 88" stroke="#8a593b" stroke-width="6" stroke-linecap="round"/><path d="M47 68 V76 H73 V68" fill="none" stroke="#d6a56c" stroke-width="4"/></svg>',
-    lampada: '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="89" rx="36" ry="6" fill="#172b45" opacity=".18"/><path d="M59 73 L59 42 L79 24" fill="none" stroke="#53677b" stroke-width="7" stroke-linecap="round"/><path d="M42 78 H78 Q82 78 82 83 V87 H38 V83 Q38 78 42 78Z" fill="#53677b"/><path d="M63 16 Q78 9 94 22 L83 45 H51Z" fill="#f3bd55" stroke="#9c6a2f" stroke-width="3" stroke-linejoin="round"/><path d="M58 48 L45 69 M71 48 L84 69" stroke="#f6d78e" stroke-width="2" opacity=".7"/></svg>',
-    scrivania: '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="89" rx="42" ry="6" fill="#172b45" opacity=".18"/><path d="M17 35 Q60 26 103 35 L98 52 Q60 45 22 52Z" fill="#c88a50" stroke="#85542f" stroke-width="3"/><path d="M25 50 L22 84 M95 50 L98 84" stroke="#85542f" stroke-width="6" stroke-linecap="round"/><path d="M40 34 L48 20 H72 L80 34" fill="#e9c18b" stroke="#85542f" stroke-width="3"/><rect x="51" y="23" width="18" height="10" rx="2" fill="#f5e8c9"/><path d="M44 56 H76" stroke="#f4d6a8" stroke-width="2" opacity=".8"/></svg>',
-    'fiore': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="91" rx="27" ry="5" fill="#243b35" opacity=".16"/><path d="M60 48v39M60 68q-19-17-25 0q13 13 25 0M60 76q18-20 27-4q-10 15-27 4" fill="#69a96b" stroke="#39734a" stroke-width="3"/><g fill="#f7a7bd" stroke="#bd6687" stroke-width="2"><ellipse cx="60" cy="27" rx="10" ry="17"/><ellipse cx="60" cy="27" rx="10" ry="17" transform="rotate(60 60 39)"/><ellipse cx="60" cy="27" rx="10" ry="17" transform="rotate(120 60 39)"/><ellipse cx="60" cy="27" rx="10" ry="17" transform="rotate(180 60 39)"/><ellipse cx="60" cy="27" rx="10" ry="17" transform="rotate(240 60 39)"/><ellipse cx="60" cy="27" rx="10" ry="17" transform="rotate(300 60 39)"/></g><circle cx="60" cy="39" r="9" fill="#f6c94e" stroke="#bd8b2f" stroke-width="2"/></svg>',
-    'albero': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="91" rx="34" ry="5" fill="#243b35" opacity=".16"/><path d="M52 87l4-34h13l5 34z" fill="#98613e" stroke="#69432e" stroke-width="3"/><circle cx="42" cy="40" r="22" fill="#70b979" stroke="#3d8654" stroke-width="3"/><circle cx="70" cy="32" r="25" fill="#8bcf83" stroke="#3d8654" stroke-width="3"/><circle cx="83" cy="51" r="18" fill="#62aa70" stroke="#3d8654" stroke-width="3"/><circle cx="48" cy="25" r="5" fill="#b9e5a0"/><circle cx="77" cy="20" r="5" fill="#b9e5a0"/></svg>',
-    'panchina': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="90" rx="42" ry="5" fill="#243b35" opacity=".16"/><path d="M27 42h66v12H27zM27 58h66v11H27z" fill="#c8874e" stroke="#80512f" stroke-width="3"/><path d="M35 69l-5 18M85 69l5 18M35 29v58M85 29v58" stroke="#596b78" stroke-width="6" stroke-linecap="round"/><path d="M31 29h58" stroke="#596b78" stroke-width="6" stroke-linecap="round"/><circle cx="40" cy="48" r="2" fill="#f5d6a5"/><circle cx="80" cy="64" r="2" fill="#f5d6a5"/></svg>',
-    'farfalla': '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M60 42q-3-15-10-19M60 42q3-15 10-19" fill="none" stroke="#58456e" stroke-width="2.5" stroke-linecap="round"/><path d="M58 48C38 12 9 23 24 54q12 19 34 3C30 82 48 94 60 62C72 94 90 82 62 57q22 16 34-3C111 23 82 12 62 48z" fill="#b99be8" stroke="#765aa7" stroke-width="3"/><path d="M30 43q12-12 21 3M90 43Q78 31 69 46M40 65q8 6 14-1M80 65q-8 6-14-1" fill="none" stroke="#fff0b8" stroke-width="4" stroke-linecap="round"/><path d="M60 43v23" stroke="#58456e" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="39" r="5" fill="#58456e"/></svg>',
-    'tazza': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="57" cy="87" rx="34" ry="5" fill="#243b35" opacity=".16"/><path d="M28 34h54v39q0 12-12 12H43q-15 0-15-14z" fill="#f3d9b8" stroke="#a87553" stroke-width="3"/><path d="M82 43h10q17 0 12 16q-3 10-22 8" fill="none" stroke="#a87553" stroke-width="7"/><path d="M43 25q-8-10 0-17M58 25q-8-10 0-17M72 25q-8-10 0-17" fill="none" stroke="#8aa7b0" stroke-width="3" stroke-linecap="round"/><path d="M42 48h26" stroke="#d29c71" stroke-width="3" stroke-linecap="round"/></svg>',
-    'pianta': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="91" rx="31" ry="5" fill="#243b35" opacity=".16"/><path d="M37 58h46l-6 29H43z" fill="#d58c64" stroke="#95583f" stroke-width="3"/><path d="M60 60V26M60 45Q28 44 31 22Q52 16 60 45M60 52Q91 47 89 25Q68 20 60 52M60 38Q44 13 56 7Q76 18 60 38" fill="#70b77b" stroke="#438458" stroke-width="3" stroke-linejoin="round"/><path d="M44 70h32" stroke="#f1b18a" stroke-width="3" opacity=".8"/></svg>',
-    'finestra': '<svg viewBox="0 0 120 100" aria-hidden="true"><rect x="17" y="10" width="86" height="76" rx="5" fill="#c78b5c" stroke="#805334" stroke-width="4"/><rect x="26" y="19" width="68" height="58" fill="#a9d8e8" stroke="#fff1d2" stroke-width="3"/><path d="M60 19v58M26 48h68" stroke="#fff1d2" stroke-width="5"/><circle cx="79" cy="32" r="8" fill="#f5c65c"/><path d="M31 67q12-16 24 0q10-14 25 0" fill="none" stroke="#6fae86" stroke-width="4" stroke-linecap="round"/></svg>',
-    'tavolo': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="90" rx="39" ry="5" fill="#243b35" opacity=".16"/><path d="M17 37q43-14 86 0v15q-43-13-86 0z" fill="#d69a5e" stroke="#8c5a35" stroke-width="3"/><path d="M27 51l-5 36M93 51l5 36" stroke="#8c5a35" stroke-width="7" stroke-linecap="round"/><path d="M42 38q18-9 36 0" fill="none" stroke="#f4d5a5" stroke-width="3"/><rect x="48" y="20" width="24" height="13" rx="3" fill="#f4e4c9" stroke="#a87553" stroke-width="2"/></svg>',
-    'ombrellone': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="62" cy="90" rx="39" ry="5" fill="#243b35" opacity=".16"/><path d="M62 30v59" stroke="#9a6840" stroke-width="5" stroke-linecap="round"/><path d="M12 38Q18 7 62 9Q105 8 111 38Q88 28 62 38Q36 28 12 38z" fill="#f17d67" stroke="#a94f49" stroke-width="3"/><path d="M62 10v28M37 14l25 24M87 14L62 38" stroke="#ffe2a6" stroke-width="3"/><path d="M62 89q-13 0-13-8" fill="none" stroke="#9a6840" stroke-width="4"/></svg>',
-    'barchetta': '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M17 65h88q-12 25-43 25T17 65z" fill="#d47a52" stroke="#874934" stroke-width="3"/><path d="M60 16v49" stroke="#76533c" stroke-width="4"/><path d="M55 22L28 59h27z" fill="#fff1d0" stroke="#b48b62" stroke-width="2"/><path d="M65 27l27 32H65z" fill="#7dc1d2" stroke="#4d8798" stroke-width="2"/><path d="M10 82q13-8 26 0t26 0t26 0t26 0" fill="none" stroke="#59a9c5" stroke-width="4" stroke-linecap="round"/></svg>',
-    'onde': '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M8 36q13-17 26 0t26 0t26 0t26 0v44H8z" fill="#65b9d1" stroke="#378aa8" stroke-width="3"/><path d="M8 55q13-17 26 0t26 0t26 0t26 0M8 73q13-17 26 0t26 0t26 0t26 0" fill="none" stroke="#e7fbff" stroke-width="5" stroke-linecap="round"/><circle cx="91" cy="17" r="9" fill="#f4c75e"/><path d="M22 18h25M30 10h14" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/></svg>',
-    'sabbia': '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M8 62q25-14 51 0t53 0v27H8z" fill="#e9c47d" stroke="#b58c4d" stroke-width="3"/><path d="M8 62q25-14 51 0t53 0" fill="none" stroke="#f8dfa7" stroke-width="5"/><path d="M28 77l5-8 5 8M79 81l5-9 5 9" fill="none" stroke="#b58c4d" stroke-width="2"/><circle cx="57" cy="76" r="3" fill="#fff0c8"/><path d="M18 45q9-9 18 0M88 43q8-8 16 0" fill="none" stroke="#74b9d1" stroke-width="4" stroke-linecap="round"/></svg>',
-    'telescopio': '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M40 30l48-17 12 20-48 18z" fill="#79a9c1" stroke="#456b82" stroke-width="4"/><path d="M39 31l-9 3 12 24 10-4z" fill="#d8eaf0" stroke="#456b82" stroke-width="3"/><path d="M65 48l-8 39M65 48l23 39M65 48v42" stroke="#64788a" stroke-width="4" stroke-linecap="round"/><path d="M51 90h29" stroke="#64788a" stroke-width="5" stroke-linecap="round"/><circle cx="91" cy="16" r="4" fill="#f4c75e"/></svg>',
-    'pianeta': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="52" rx="49" ry="17" transform="rotate(-18 60 52)" fill="none" stroke="#d5a66e" stroke-width="7"/><circle cx="60" cy="50" r="29" fill="#7b9fce" stroke="#4e6d9d" stroke-width="3"/><path d="M39 36q12-10 19 2t20-1M35 57q16-10 25 3t25-2M48 75q9-8 19-1" fill="none" stroke="#b9d8a2" stroke-width="7" stroke-linecap="round"/><path d="M16 20l3 7 7 2-7 3-3 7-3-7-7-3 7-2z" fill="#f5d36c"/></svg>',
-    'stella': '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M60 8l13 29 32 4-24 22 7 31-28-16-28 16 7-31L15 41l32-4z" fill="#f5ce58" stroke="#bd9136" stroke-width="4" stroke-linejoin="round"/><path d="M60 25l7 17 18 2-14 12 4 18-15-9-15 9 4-18-14-12 18-2z" fill="#ffe89a"/><circle cx="91" cy="17" r="4" fill="#8dc4dc"/></svg>',
-    'luna': '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M78 13Q47 20 46 51q0 30 30 37Q37 99 20 68Q5 40 29 18Q51 1 78 13z" fill="#e8e4c8" stroke="#aaa58b" stroke-width="3"/><circle cx="42" cy="43" r="5" fill="#c4bea4"/><circle cx="59" cy="67" r="7" fill="#c4bea4"/><circle cx="34" cy="68" r="3" fill="#c4bea4"/><path d="M91 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f5ce58"/></svg>',
-    'colori': '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M18 70L49 16q4-7 11-3l42 24q7 4 3 11L74 91q-4 7-11 3L22 81q-8-4-4-11z" fill="#e9c47d" stroke="#a77c43" stroke-width="3"/><path d="M27 67l25-43 10 6-25 43z" fill="#e56d67"/><path d="M42 76l25-43 10 6-25 43z" fill="#6ba6cf"/><path d="M57 84l25-43 10 6-25 43z" fill="#78b77d"/><path d="M22 70l-3 10 11-2M37 78l-3 10 11-2M52 86l-3 10 11-2" fill="#f1d8ae"/></svg>',
-    'banco': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="91" rx="39" ry="5" fill="#243b35" opacity=".16"/><path d="M20 38h80v13H20z" fill="#d99d62" stroke="#8c5a35" stroke-width="3"/><path d="M28 51l-5 36M92 51l5 36" stroke="#8c5a35" stroke-width="6" stroke-linecap="round"/><path d="M35 34l9-16h32l9 16" fill="#e9c58f" stroke="#8c5a35" stroke-width="3"/><rect x="48" y="21" width="24" height="12" rx="2" fill="#fff3d4"/><path d="M50 57h20" stroke="#f4d7ae" stroke-width="3"/></svg>',
-    'lavagna-aula': '<svg viewBox="0 0 120 100" aria-hidden="true"><rect x="15" y="12" width="90" height="63" rx="5" fill="#c58b58" stroke="#805334" stroke-width="4"/><rect x="23" y="20" width="74" height="47" rx="2" fill="#3e7770"/><path d="M35 50l12-16 12 16 13-16 13 16" fill="none" stroke="#fff1c8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 75v14M42 89h36" stroke="#805334" stroke-width="5" stroke-linecap="round"/><path d="M31 59h18" stroke="#f2d36e" stroke-width="3" stroke-linecap="round"/></svg>',
-    'libro-aula': '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="89" rx="42" ry="6" fill="#243b35" opacity=".16"/><path d="M13 21q24-9 47 6v57Q36 68 13 78z" fill="#6f9fc0" stroke="#456b82" stroke-width="3"/><path d="M107 21q-24-9-47 6v57q24-16 47-6z" fill="#e2a35f" stroke="#9b663b" stroke-width="3"/><path d="M60 27v57" stroke="#f8e9c9" stroke-width="3"/><path d="M22 34q15-4 29 5M22 44q15-4 29 5M98 34q-15-4-29 5M98 44q-15-4-29 5" fill="none" stroke="#fff2d6" stroke-width="2.5" stroke-linecap="round"/><path d="M42 15l18-7 18 7-18 7z" fill="#f0d071" stroke="#a77d39" stroke-width="2"/></svg>',
+  // Id ammessi per la scena 3D. Gli oggetti non sono piu icone sovrapposte:
+  // la scheda animazioni disegna la stanza e gestisce il tocco sugli oggetti.
+  var STUDIO_SCENE_IDS = {
+    biblioteca: 1, giardino: 1, cucina: 1, spiaggia: 1, spazio: 1, aula: 1,
+    officina: 1, salotto: 1, camera: 1, castello: 1, scrivania: 1, off: 1
   };
   var pending = [];
   function clickSelector(selector) {
@@ -383,6 +313,12 @@ body.app-speaking #studioSceneObjects{display:none!important}
     Object.keys(patch).forEach(function(key) {
       var value = patch[key];
       if (key === 'maskType' || key === 'maskFace') return;
+      if (key === 'borderInvisible') {
+        var borderMode = document.getElementById('borderInvisibleBtn');
+        if (!borderMode || typeof value !== 'boolean') ok = false;
+        else if ((borderMode.getAttribute('aria-pressed') === 'true') !== value) borderMode.click();
+        return;
+      }
       if (colorInputs[key]) { if (!setColorInput(colorInputs[key], value)) ok = false; return; }
       if (checkboxes[key]) { if (!setCheckbox(checkboxes[key], value)) ok = false; return; }
       if (ranges[key]) {
@@ -653,54 +589,11 @@ body.app-speaking #studioSceneObjects{display:none!important}
     return true;
   }
   function renderStudioScene(sceneId) {
-    var old = document.getElementById('studioSceneObjects');
-    if (old) old.remove();
-    if (sceneId === 'off') {
-      if (typeof window.__robottinoSetStudioScene === 'function') window.__robottinoSetStudioScene('off');
-      return true;
-    }
-    var objects = STUDIO_SCENES[sceneId];
-    if (!objects) return false;
-    if (['officina','salotto','camera','castello'].indexOf(sceneId) >= 0 &&
-        typeof window.__robottinoSetStudioScene === 'function' &&
-        !window.__robottinoSetStudioScene(sceneId)) return false;
-    var layer = document.createElement('div');
-    layer.id = 'studioSceneObjects';
-    objects.forEach(function (item, index) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'studio-scene-object';
-      button.dataset.objectId = item[0];
-      button.dataset.position = ['left-top','right-top','left-bottom','right-bottom'][index];
-      button.setAttribute('aria-label', 'Tocca ' + item[1]);
-      if (STUDIO_OBJECT_ART[item[0]]) {
-        button.classList.add('is-illustrated');
-        var illustration = document.createElement('span');
-        illustration.className = 'illustration';
-        illustration.setAttribute('aria-hidden', 'true');
-        illustration.innerHTML = STUDIO_OBJECT_ART[item[0]];
-        button.appendChild(illustration);
-      } else {
-        var symbol = document.createElement('span');
-        symbol.className = 'symbol';
-        symbol.setAttribute('aria-hidden', 'true');
-        symbol.textContent = item[2];
-        button.appendChild(symbol);
-      }
-      var label = document.createElement('span');
-      label.textContent = item[1];
-      button.appendChild(label);
-      layer.appendChild(button);
-    });
-    layer.addEventListener('click', function (event) {
-      var button = event.target.closest ? event.target.closest('[data-object-id]') : null;
-      if (!button) return;
-      window.parent.postMessage({
-        source: 'robottino-avatar', type: 'studio-object', value: button.dataset.objectId
-      }, '*');
-    });
-    document.body.appendChild(layer);
-    return true;
+    if (!Object.prototype.hasOwnProperty.call(STUDIO_SCENE_IDS, sceneId)) return false;
+    if (typeof window.__robottinoSetStudioScene !== 'function') return false;
+    // La stanza e i suoi oggetti interattivi sono geometria 3D: nessuna
+    // icona o finestra viene aggiunta sopra al personaggio.
+    return !!window.__robottinoSetStudioScene(sceneId);
   }
   function runCommand(command) {
     if (command.kind === 'character') {
@@ -792,7 +685,7 @@ body.app-speaking #studioSceneObjects{display:none!important}
     if (data.type === 'character' && CHARACTER_IDS.indexOf(data.value) >= 0) {
       queue({ kind: 'character', value: data.value });
       return;
-    } else if (data.type === 'studio-scene' && (data.value === 'off' || Object.prototype.hasOwnProperty.call(STUDIO_SCENES, data.value))) {
+    } else if (data.type === 'studio-scene' && Object.prototype.hasOwnProperty.call(STUDIO_SCENE_IDS, data.value)) {
       queue({ kind: 'studio-scene', value: data.value });
       return;
     } else if (data.type === 'motion' && MOTIONS.indexOf(data.value) >= 0) {

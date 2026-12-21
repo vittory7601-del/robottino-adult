@@ -4,6 +4,13 @@ import type { VoiceLike, VoiceSettings } from './speech';
 import MemoryPanel, { type PendingProposal } from './MemoryPanel';
 import type { MemoryRecord, MemorySettings } from './memory';
 import type { LocalAiSettings } from './localAi';
+import {
+  clearGeminiSettings,
+  GEMINI_MODEL,
+  loadGeminiSettings,
+  saveGeminiSettings,
+  testGeminiConnection,
+} from './geminiAi';
 
 const QUICK = ['Cosa posso dire qui?', 'Inclina la testa', 'Pensa profondamente', 'Aiuto'];
 
@@ -47,6 +54,7 @@ interface Props {
   onCheckLocalAi: () => void;
   onStopLocalAiCheck?: () => void;
   onStopLocalAi: () => void;
+  sensitiveSettingsAllowed: boolean;
 }
 
 export default function AssistantPanel({
@@ -73,10 +81,16 @@ export default function AssistantPanel({
   onDeleteMemory, onClearHistory, onClearAllMemory, onExportMemory, onImportMemory,
   localAiSettings, localAiStatus, localAiChecking, localAiBusy,
   onLocalAiSettingsChange, onCheckLocalAi, onStopLocalAi, onStopLocalAiCheck,
+  sensitiveSettingsAllowed,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const [localAiUrlDraft, setLocalAiUrlDraft] = useState(localAiSettings.baseUrl);
   const [localAiUrlError, setLocalAiUrlError] = useState('');
+  const [geminiEnabled, setGeminiEnabled] = useState(() => loadGeminiSettings().enabled);
+  const [geminiKeyDraft, setGeminiKeyDraft] = useState(() => loadGeminiSettings().apiKey);
+  const [geminiHasKey, setGeminiHasKey] = useState(() => loadGeminiSettings().apiKey.length > 0);
+  const [geminiStatus, setGeminiStatus] = useState('');
+  const [geminiChecking, setGeminiChecking] = useState(false);
 
   useEffect(() => {
     setLocalAiUrlDraft(localAiSettings.baseUrl);
@@ -306,6 +320,103 @@ export default function AssistantPanel({
           </p>
         </div>
       </details>
+
+      {sensitiveSettingsAllowed ? (
+      <details className="local-ai-settings">
+        <summary>
+          Gemini 2.5 Flash-Lite (chiave personale)
+          <span className="local-ai-pill">
+            {geminiEnabled && geminiHasKey ? 'Attiva' : 'Spenta'}
+          </span>
+        </summary>
+        <div className="local-ai-body">
+          <label className="memory-toggle">
+            <input
+              type="checkbox"
+              checked={geminiEnabled}
+              disabled={!geminiHasKey && !geminiKeyDraft.trim()}
+              onChange={(event) => {
+                const nextEnabled = event.target.checked;
+                setGeminiEnabled(nextEnabled);
+                saveGeminiSettings({ enabled: nextEnabled, apiKey: geminiKeyDraft });
+                setGeminiHasKey(geminiKeyDraft.trim().length > 0);
+                setGeminiStatus(nextEnabled ? 'Gemini 2.5 Flash-Lite attivata.' : 'Gemini 2.5 Flash-Lite spenta.');
+              }}
+            />
+            <span>
+              Usa la tua chiave API per <code>{GEMINI_MODEL}</code>. È spenta di default.
+            </span>
+          </label>
+          <label className="local-ai-url">
+            Chiave API Gemini (solo questo dispositivo)
+            <input
+              type="password"
+              value={geminiKeyDraft}
+              onChange={(event) => setGeminiKeyDraft(event.target.value)}
+              placeholder="AIza…"
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby="gemini-privacy"
+            />
+          </label>
+          <div className="memory-actions wrap">
+            <button
+              type="button"
+              onClick={() => {
+                const clean = geminiKeyDraft.trim();
+                saveGeminiSettings({ enabled: geminiEnabled && clean.length > 0, apiKey: clean });
+                setGeminiKeyDraft(clean);
+                setGeminiHasKey(clean.length > 0);
+                if (!clean) setGeminiEnabled(false);
+                setGeminiStatus(clean ? 'Chiave salvata solo su questo dispositivo.' : 'Nessuna chiave salvata.');
+              }}
+            >
+              Salva chiave
+            </button>
+            <button
+              type="button"
+              disabled={geminiChecking || !geminiKeyDraft.trim()}
+              onClick={() => {
+                setGeminiChecking(true);
+                setGeminiStatus('Verifica in corso…');
+                void testGeminiConnection(geminiKeyDraft).then((result) => {
+                  setGeminiChecking(false);
+                  setGeminiStatus(result.ok ? 'Chiave valida: connessione a Gemini 2.5 Flash-Lite riuscita.' : result.message);
+                });
+              }}
+            >
+              {geminiChecking ? 'Verifico…' : 'Verifica'}
+            </button>
+            <button
+              type="button"
+              disabled={!geminiHasKey && !geminiKeyDraft}
+              onClick={() => {
+                clearGeminiSettings();
+                setGeminiKeyDraft('');
+                setGeminiHasKey(false);
+                setGeminiEnabled(false);
+                setGeminiStatus('Chiave rimossa da questo dispositivo.');
+              }}
+            >
+              Rimuovi chiave
+            </button>
+          </div>
+          {geminiStatus && (
+            <p className="local-ai-status" role="status" aria-live="polite">
+              {geminiStatus}
+            </p>
+          )}
+          <p className="memory-privacy" id="gemini-privacy">
+            La chiave resta solo in questo browser: non è nel codice e non entra nei backup.
+            Quando attivi e usi Gemini, le richieste inviate escono dal telefono verso i server di Google.
+          </p>
+        </div>
+      </details>
+      ) : (
+        <p className="memory-privacy">
+          Chiave API, Dati e privacy sono disponibili solo in modalità Adulti. Tocca l’interruttore in alto a sinistra per aprirli.
+        </p>
+      )}
 
       <MemoryPanel
         memories={memories}

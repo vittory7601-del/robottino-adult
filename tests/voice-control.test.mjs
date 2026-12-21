@@ -181,6 +181,25 @@ check('refusi ragionevoli e non-comandi', () => {
   assert.equal(mod.parseVoiceControl('Perché il cielo è azzurro?').status, 'none');
 });
 
+check('bordo maschera invisibile e visibile', () => {
+  assert.deepEqual(actions('Bordo invisibile')[0],
+    { id: 'personalization.border-invisible', enabled: true });
+  assert.deepEqual(actions('Nascondi il bordo della maschera')[0],
+    { id: 'personalization.border-invisible', enabled: true });
+  assert.deepEqual(actions('Togli il bordo')[0],
+    { id: 'personalization.border-invisible', enabled: true });
+  assert.deepEqual(actions('Mostra il bordo')[0],
+    { id: 'personalization.border-invisible', enabled: false });
+  assert.deepEqual(actions('Bordo della maschera visibile')[0],
+    { id: 'personalization.border-invisible', enabled: false });
+  assert.equal(actions('Bordo oro')[0].part, 'border');
+  assert.equal(mod.validateVoiceAction({ id: 'personalization.border-invisible', enabled: true }).ok, true);
+  assert.equal(mod.validateVoiceAction({ id: 'personalization.border-invisible', enabled: 'sì' }).ok, false);
+  const valid = mod.validateChoices({ ...mod.PERSONALIZATION_DEFAULTS, borderInvisible: true });
+  assert.ok(valid);
+  assert.equal(valid.borderInvisible, true);
+});
+
 check('backup accetta Studio moderno', () => {
   const valid = mod.validateChoices({
     ...mod.PERSONALIZATION_DEFAULTS,

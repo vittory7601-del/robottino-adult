@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import AvatarFrame, {
   type AvatarHandle,
   type AvatarView,
@@ -6,7 +6,19 @@ import AvatarFrame, {
   type Expression,
   type Motion,
 } from './avatar/AvatarFrame';
-const AssistantPanel = lazy(() => import('./assistant/AssistantPanel'));
+// Primo lotto rifiniture: scalda il modulo della chat subito dopo il primo
+// paint (o al primo tocco). `lazy` riusa la stessa promise, quindi se e'
+// gia' risolta la prima apertura non mostra il fallback "Carico…" e il 3D
+// non viene bloccato.
+type AssistantPanelModule = typeof import('./assistant/AssistantPanel');
+let assistantPanelPrefetch: Promise<AssistantPanelModule> | null = null;
+const prefetchAssistantPanel = () => {
+  if (!assistantPanelPrefetch) assistantPanelPrefetch = import('./assistant/AssistantPanel');
+};
+const AssistantPanel = lazy(() => {
+  if (!assistantPanelPrefetch) prefetchAssistantPanel();
+  return assistantPanelPrefetch as Promise<AssistantPanelModule>;
+});
 import PwaStatus from './pwa/PwaStatus';
 import { interpret, normalize } from './assistant/intents';
 import {
@@ -43,6 +55,8 @@ import {
   saveLocalAiSettings, shouldPollLocalAi, type LocalAiConnectionState,
   type LocalAiSettings,
 } from './assistant/localAi';
+import { askGeminiText, geminiOnlineAllowed, loadGeminiSettings } from './assistant/geminiAi';
+import { formatTimerRemaining, parseTimerCommand } from './assistant/timer';
 import { FALLBACKS } from './assistant/replies';
 import {
   LOOKS, adjustColor, parseVoiceControl, validateVoiceSequence,
@@ -178,6 +192,7 @@ type SheetUi = AvatarView | null;
 
 export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
+  const appRef = useRef<HTMLElement>(null);
   const [view, setView] = useState<AvatarView>('animazioni');
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterId>(loadSelectedCharacter);
   const [appliedCharacter, setAppliedCharacter] = useState<CharacterId | null>(null);
@@ -192,6 +207,45 @@ export default function App() {
   const [studioSceneObjectRequest, setStudioSceneObjectRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [studioSceneEnvironment, setStudioSceneEnvironment] = useState<string | null>('biblioteca');
   const lastActivityRef = useRef(Date.now());
+  useEffect(() => {
+    // Dopo il primo paint, in idle: nessun lavoro durante il primo frame 3D.
+    const frame = requestAnimationFrame(() => {
+      const idle = (window as typeof window & {
+        requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      }).requestIdleCallback;
+      if (idle) idle(() => prefetchAssistantPanel(), { timeout: 1000 });
+      else window.setTimeout(prefetchAssistantPanel, 0);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
+    // Il banner PWA puo' andare a capo con "Aggiornamento pronto": misuriamo
+    // la sua altezza reale in --pwa-h, cosi' il badge IA resta sempre sotto.
+    const app = appRef.current;
+    if (!app) return;
+    const applyHeight = () => {
+      const banner = app.querySelector<HTMLElement>('.pwa-status');
+      const height = banner && getComputedStyle(banner).display !== 'none'
+        ? banner.getBoundingClientRect().height : 0;
+      app.style.setProperty('--pwa-h', `${Math.round(Math.max(44, height))}px`);
+    };
+    applyHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    let observer: ResizeObserver | null = null;
+    const attach = () => {
+      observer?.disconnect();
+      const banner = app.querySelector<HTMLElement>('.pwa-status');
+      if (!banner) return;
+      observer = new ResizeObserver(applyHeight);
+      observer.observe(banner);
+      applyHeight();
+    };
+    attach();
+    // Il banner compare e scompare (offline, aggiornamento, help).
+    const mutations = new MutationObserver(attach);
+    mutations.observe(app, { childList: true });
+    return () => { observer?.disconnect(); mutations.disconnect(); };
+  }, []);
   useEffect(() => {
     if (panel === 'studio' && studioSceneEnvironment) {
       avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: studioSceneEnvironment });
@@ -227,11 +281,34 @@ export default function App() {
   const [game, setGame] = useState<ActiveGame>(null);
   const [gameMessage, setGameMessage] = useState('');
   const [cameraDeleteNonce, setCameraDeleteNonce] = useState(0);
+  const [cameraAnalyzeNonce, setCameraAnalyzeNonce] = useState(0);
   const [cameraRequestedFacing, setCameraRequestedFacing] = useState<CameraFacing | null>(null);
   const [cameraRequestedFacingNonce, setCameraRequestedFacingNonce] = useState(0);
   const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
   const [historyCount, setHistoryCount] = useState(0);
   const [localAiSettings, setLocalAiSettings] = useState<LocalAiSettings>(() => loadLocalAiSettings());
+  const [appMode, setAppMode] = useState<'adulti' | 'insieme'>(() => {
+    try {
+      return window.localStorage.getItem('robottino-adult-mode-v1') === 'insieme' ? 'insieme' : 'adulti';
+    } catch {
+      return 'adulti';
+    }
+  });
+  const toggleAppMode = useCallback(() => {
+    setAppMode((prev) => {
+      const next = prev === 'adulti' ? 'insieme' : 'adulti';
+      try {
+        window.localStorage.setItem('robottino-adult-mode-v1', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+  const [timerLabel, setTimerLabel] = useState('');
+  const [timerRemainingMs, setTimerRemainingMs] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const timerEndAtRef = useRef<number | null>(null);
   const [localAiStatus, setLocalAiStatus] = useState(() => loadLocalAiSettings().enabled
     ? 'IA locale accesa, connessione non ancora provata.'
     : 'IA locale spenta. Avvia llama-server in Termux, poi prova la connessione.');
@@ -927,6 +1004,8 @@ export default function App() {
   };
 
   const markActivity = () => {
+    // Primo tocco sul dock (o altrove): la chat e' gia' pronta all'apertura.
+    prefetchAssistantPanel();
     lastActivityRef.current = Date.now();
     if (!speakingRef.current) setDockVisible(true);
   };
@@ -987,6 +1066,30 @@ export default function App() {
   useEffect(() => { panelRef.current = panel; }, [panel]);
   useEffect(() => { pendingProposalRef.current = pendingProposal; }, [pendingProposal]);
   useEffect(() => { dueAlertRef.current = dueAlert; }, [dueAlert]);
+
+  useEffect(() => {
+    if (!timerRunning || !timerEndAtRef.current) return undefined;
+    const id = window.setInterval(() => {
+      const endAt = timerEndAtRef.current;
+      if (!endAt) return;
+      const left = Math.max(0, endAt - Date.now());
+      setTimerRemainingMs(left);
+      if (left <= 0) {
+        timerEndAtRef.current = null;
+        setTimerRunning(false);
+        const doneLabel = timerLabel && timerLabel !== 'Attività' ? ` (${timerLabel})` : '';
+        setTimerLabel('');
+        avatarRef.current?.sendExpression('felice');
+        setMessages((prev) => [...prev, {
+          id: Date.now(),
+          role: 'robot',
+          text: `Tempo scaduto${doneLabel}!`,
+          time: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }),
+        }]);
+      }
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [timerRunning, timerLabel]);
 
   // Pause continuous recognition for thinking/local AI/speech/camera and
   // important confirmations; resume hands-free when the blocker clears.
@@ -1137,7 +1240,7 @@ export default function App() {
 
   const handleOutsidePointer = (event: ReactPointerEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
-    if (target.closest('.panel, .bottom-bar, .dock-handle, .pwa-status, .due-alert, button, input, select, textarea, a, summary, label')) {
+    if (target.closest('.panel, .camera-peek, .bottom-bar, .dock-handle, .pwa-status, .due-alert, button, input, select, textarea, a, summary, label')) {
       markActivity();
       return;
     }
@@ -1528,6 +1631,9 @@ export default function App() {
         case 'personalization.mask':
           patch.maskType = action.maskType;
           patch.maskFace = action.maskType === 'viso';
+          break;
+        case 'personalization.border-invisible':
+          patch.borderInvisible = action.enabled;
           break;
         case 'personalization.eye-shape':
           patch.roundEyes = action.roundEyes;
@@ -2435,11 +2541,88 @@ export default function App() {
       // richiedono tocchi e conferme nel pannello.
       if (/\b(apri dati|dati e privacy|backup unico|privacy|inventario dati)\b/.test(` ${trimmedNorm} `)) {
         lastTopicRef.current = 'dati';
-        setPanel('dati');
+        if (appMode === 'adulti') setPanel('dati');
         memoryResult = memReply(
-          'Ecco Dati e privacy: inventario locale, backup unico e cancellazioni per categoria. Non esporto, importo o cancello nulla da un comando: servono tocco e conferma nel pannello.',
+          appMode === 'adulti'
+            ? 'Ecco Dati e privacy: inventario locale, backup unico e cancellazioni per categoria. Non esporto, importo o cancello nulla da un comando: servono tocco e conferma nel pannello.'
+            : 'Dati, backup e privacy si aprono solo in modalità Adulti. Tocca l’interruttore in alto a sinistra per passare modalità.',
           'calmo',
         );
+      }
+
+      // --- Timer attività visibile e controllabile a voce/testo.
+      const timerCommand = memoryResult ? null : parseTimerCommand(text);
+      if (timerCommand) {
+        if (timerCommand.type === 'start') {
+          timerEndAtRef.current = Date.now() + timerCommand.durationMs;
+          setTimerLabel(timerCommand.label);
+          setTimerRemainingMs(timerCommand.durationMs);
+          setTimerRunning(true);
+          memoryResult = {
+            reply: `Timer avviato per ${formatTimerRemaining(timerCommand.durationMs)}${timerCommand.label !== 'Attività' ? ` (${timerCommand.label})` : ''}.`,
+            actions: [{ type: 'emotion', value: 'comprensione' } as AssistantAction],
+            expression: 'felice' as Expression,
+            needsPersonalisation: false,
+          };
+        } else if (timerCommand.type === 'pause') {
+          if (timerRunning && timerEndAtRef.current) {
+            const left = Math.max(0, timerEndAtRef.current - Date.now());
+            timerEndAtRef.current = null;
+            setTimerRemainingMs(left);
+            setTimerRunning(false);
+            memoryResult = {
+              reply: `Timer in pausa a ${formatTimerRemaining(left)}.`,
+              actions: [],
+              expression: 'calmo' as Expression,
+              needsPersonalisation: false,
+            };
+          } else {
+            memoryResult = {
+              reply: 'Non c’è nessun timer attivo da mettere in pausa.',
+              actions: [],
+              expression: 'calmo' as Expression,
+              needsPersonalisation: false,
+            };
+          }
+        } else if (timerCommand.type === 'resume') {
+          if (!timerRunning && timerRemainingMs > 0) {
+            timerEndAtRef.current = Date.now() + timerRemainingMs;
+            setTimerRunning(true);
+            memoryResult = {
+              reply: `Timer ripreso: mancano ${formatTimerRemaining(timerRemainingMs)}.`,
+              actions: [],
+              expression: 'felice' as Expression,
+              needsPersonalisation: false,
+            };
+          } else {
+            memoryResult = {
+              reply: 'Non c’è nessun timer in pausa da riprendere.',
+              actions: [],
+              expression: 'calmo' as Expression,
+              needsPersonalisation: false,
+            };
+          }
+        } else if (timerCommand.type === 'stop') {
+          timerEndAtRef.current = null;
+          setTimerRunning(false);
+          setTimerRemainingMs(0);
+          setTimerLabel('');
+          memoryResult = {
+            reply: 'Timer fermato e azzerato.',
+            actions: [],
+            expression: 'calmo' as Expression,
+            needsPersonalisation: false,
+          };
+        } else {
+          memoryResult = {
+            reply: timerRemainingMs > 0
+              ? `Mancano ${formatTimerRemaining(timerRemainingMs)}${timerLabel && timerLabel !== 'Attività' ? ` per ${timerLabel}` : ''}${timerRunning ? '' : ' (in pausa)'}.`
+              : 'Nessun timer attivo. Puoi dirmi ad esempio: “metti un timer di 5 minuti”.',
+            actions: [],
+            expression: 'ascolta' as Expression,
+            needsPersonalisation: false,
+          };
+        }
       }
 
       // --- Fase 8 visione privacy: i comandi aprono solo il pannello.
@@ -2476,9 +2659,12 @@ export default function App() {
         } else if (visionCommand.type === 'capture-request') {
           memoryResult = visionReply('Ecco Fotocamera, ancora spenta. Per privacy devi toccare tu “Attiva fotocamera”, poi “Scatta foto”.');
         } else if (visionCommand.type === 'analyze') {
-          memoryResult = visionReply(cameraPhotoPresentRef.current
-            ? 'Ecco l’analisi locale della foto in memoria: luce, contrasto e colori approssimativi. Non riconosco persone, volti o oggetti.'
-            : 'Non c’è ancora una foto in memoria. Scatta o scegli un’immagine locale, poi tocca “Analizza foto”.');
+          if (cameraPhotoPresentRef.current) {
+            setCameraAnalyzeNonce((value) => value + 1);
+            memoryResult = visionReply('Guardo la foto in memoria: ti descrivo luce, colori e nitidezza.');
+          } else {
+            memoryResult = visionReply('Non c’è ancora una foto in memoria. Apri “Modifica” per attivare la fotocamera o scegliere un’immagine locale, poi tocca “Cosa vedi?”.');
+          }
         } else if (visionCommand.type === 'codes') {
           memoryResult = visionReply('Ecco Fotocamera. Attivala con il pulsante o apri una foto, poi tocca “Leggi QR/codici”: la lettura è locale e non apro link automaticamente.');
         } else {
@@ -3151,6 +3337,25 @@ export default function App() {
           localAiBusyRef.current = false;
           setLocalAiBusy(false);
         });
+    } else if (stillFallback && localAiCandidate && geminiOnlineAllowed() && loadGeminiSettings().enabled && loadGeminiSettings().apiKey) {
+      const gemini = loadGeminiSettings();
+      void askGeminiText(text, gemini)
+        .then((reply) => {
+          if (reply.ok) {
+            lastReplyRef.current = reply.text;
+            deliverReply({
+              reply: reply.text,
+              actions: [{ type: 'emotion', value: 'comprensione' }],
+              expression: 'felice',
+              needsPersonalisation: true,
+            }, { kind: 'information', outcome: 'normal', transformText: false });
+          } else {
+            deliverReply({
+              ...result,
+              reply: `${result.reply} ${reply.message}`,
+            }, { kind: 'error', outcome: 'failure' });
+          }
+        });
     } else if (voicePromise) {
       void voicePromise.then((voiceResult) => {
         const override = voiceResult.toneKind === 'completed'
@@ -3208,6 +3413,7 @@ export default function App() {
 
   return (
     <main
+      ref={appRef}
       className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}${dockVisible ? '' : ' dock-hidden'}${!pwaOnline || pwaUpdateReady ? ' pwa-alert' : ''}`}
       onPointerDown={handleOutsidePointer}
       onKeyDown={markActivity}
@@ -3276,6 +3482,101 @@ export default function App() {
       >
         <span className="connection-status-dot" aria-hidden="true" />
       </button>
+
+      {timerRemainingMs > 0 && (
+        <div className={`robottino-timer-pill${timerRunning ? '' : ' is-paused'}`} role="status" aria-live="polite">
+          <span className="robottino-timer-time">{formatTimerRemaining(timerRemainingMs)}</span>
+          {timerLabel && <span className="robottino-timer-label">{timerLabel}</span>}
+          <button
+            type="button"
+            onClick={() => {
+              if (timerRunning && timerEndAtRef.current) {
+                const left = Math.max(0, timerEndAtRef.current - Date.now());
+                timerEndAtRef.current = null;
+                setTimerRemainingMs(left);
+                setTimerRunning(false);
+              } else if (timerRemainingMs > 0) {
+                timerEndAtRef.current = Date.now() + timerRemainingMs;
+                setTimerRunning(true);
+              }
+            }}
+          >
+            {timerRunning ? 'Pausa' : 'Riprendi'}
+          </button>
+          <button
+            type="button"
+            aria-label="Ferma timer"
+            onClick={() => {
+              timerEndAtRef.current = null;
+              setTimerRunning(false);
+              setTimerRemainingMs(0);
+              setTimerLabel('');
+            }}
+          >
+            Stop
+          </button>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className={`app-mode-toggle is-${appMode}`}
+        aria-label={appMode === 'adulti' ? 'Modalità Adulti attiva, tocca per passare a Insieme' : 'Modalità Insieme attiva, tocca per passare a Adulti'}
+        onClick={toggleAppMode}
+      >
+        {appMode === 'adulti' ? 'Adulti' : 'Insieme'}
+      </button>
+
+      {panel === null && (
+        <div className="robottino-objects-dock" role="group" aria-label="Oggetti interattivi vicino a Robottino">
+          <button
+            type="button"
+            onClick={() => {
+              timerEndAtRef.current = Date.now() + 5 * 60_000;
+              setTimerLabel('Attività');
+              setTimerRemainingMs(5 * 60_000);
+              setTimerRunning(true);
+              avatarRef.current?.sendExpression('felice');
+            }}
+          >
+            <span aria-hidden="true">⏳</span>
+            <span>Timer 5m</span>
+          </button>
+          {appMode === 'adulti' ? (
+            <button
+              type="button"
+              onClick={() => {
+                avatarRef.current?.sendExpression('ascolta');
+                setPanel('organizza');
+              }}
+            >
+              <span aria-hidden="true">📋</span>
+              <span>Agenda</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                avatarRef.current?.sendExpression('ascolta');
+                setPanel('studio');
+              }}
+            >
+              <span aria-hidden="true">📓</span>
+              <span>Studio</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              avatarRef.current?.sendExpression('ascolta');
+              setPanel('fotocamera');
+            }}
+          >
+            <span aria-hidden="true">📷</span>
+            <span>Occhi</span>
+          </button>
+        </div>
+      )}
 
       {continuousDesired && !speaking && (
         <div className="continuous-listening-indicator" role="status" aria-live="polite">
@@ -3643,6 +3944,7 @@ export default function App() {
           onCheckLocalAi={() => { void checkLocalAi(); }}
           onStopLocalAiCheck={stopLocalAiCheck}
           onStopLocalAi={stopLocalAi}
+          sensitiveSettingsAllowed={appMode === 'adulti'}
         />
           </Suspense>
         </div>
@@ -3802,6 +4104,7 @@ export default function App() {
       <CameraPanel
         active={panel === 'fotocamera'}
         deleteNonce={cameraDeleteNonce}
+        analyzeNonce={cameraAnalyzeNonce}
         requestedFacing={cameraRequestedFacing}
         requestedFacingNonce={cameraRequestedFacingNonce}
         onPhotoPresence={(present) => { cameraPhotoPresentRef.current = present; setCameraPhotoPresent(present); }}
@@ -3887,7 +4190,9 @@ export default function App() {
             <button type="button" onClick={() => togglePanel('organizza')}>Organizza</button>
             <button type="button" onClick={() => togglePanel('benessere')}>Benessere</button>
             <button type="button" onClick={() => togglePanel('fotocamera')}>Fotocamera</button>
-            <button type="button" onClick={() => togglePanel('dati')}>Dati</button>
+            {appMode === 'adulti' && (
+              <button type="button" onClick={() => togglePanel('dati')}>Dati</button>
+            )}
             <button type="button" onClick={applyStudioPreset}>Studio moderno</button>
             <button type="button" disabled={!studioSnapshot} onClick={restoreStudioPreset}>Ripristina precedente</button>
           </div>

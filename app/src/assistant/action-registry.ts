@@ -40,6 +40,7 @@ export type VoiceAction =
   | { id: 'personalization.accessories-off' }
   | { id: 'personalization.accessory-only'; accessory: AccessoryId; color?: string; label?: string }
   | { id: 'personalization.mask'; maskType: MaskType }
+  | { id: 'personalization.border-invisible'; enabled: boolean }
   | { id: 'personalization.eye-shape'; roundEyes: boolean }
   | { id: 'personalization.iris'; color: string; label: string }
   | { id: 'personalization.hair'; color: string; label: string }
@@ -94,6 +95,7 @@ export const ACTION_REGISTRY: readonly ActionDefinition[] = [
   def('personalization.accessories-off', 'Togli tutti gli accessori', {}, 'safe', true, ['Togli tutti gli accessori']),
   def('personalization.accessory-only', 'Lascia solo un accessorio', { accessory: 'accessorio', color: 'hex facoltativo' }, 'safe', true, ['Solo occhiali neri']),
   def('personalization.mask', 'Cambia tipo maschera', { maskType: 'classica|viso|dolce' }, 'safe', true, ['Maschera Dolce']),
+  def('personalization.border-invisible', 'Mostra o nasconde il bordo della maschera', { enabled: 'boolean' }, 'safe', true, ['Bordo invisibile', 'Mostra il bordo']),
   def('personalization.eye-shape', 'Occhi tondi o felici', { roundEyes: 'boolean' }, 'safe', true, ['Occhi tondi']),
   def('personalization.iris', 'Colore iride maschera Dolce', { color: 'hex', label: 'nome' }, 'safe', true, ['Iride verde']),
   def('personalization.hair', 'Colore capelli maschera Dolce', { color: 'hex', label: 'nome' }, 'safe', true, ['Capelli rosa']),
@@ -166,6 +168,9 @@ export function validateVoiceAction(value: unknown): ValidationResult {
       break;
     case 'personalization.mask':
       if (!oneOf(value.maskType, ['classica', 'viso', 'dolce'])) return fail('Maschera non consentita.');
+      break;
+    case 'personalization.border-invisible':
+      if (typeof value.enabled !== 'boolean') return fail('Modalità bordo non valida.');
       break;
     case 'personalization.eye-shape':
       if (typeof value.roundEyes !== 'boolean') return fail('Forma occhi non valida.');
@@ -788,6 +793,18 @@ function parsePersonalization(text: string): ParseResult | null {
     const value = map[expression[1]] || expression[1] as ExpressionId;
     actions.push({ id: 'personalization.expression', expression: value });
     labels.push(`espressione ${value}`); consume(expression[0]);
+  }
+
+  // Bordo maschera invisibile/visibile (modalità, non colore).
+  const borderWord = ['bordo', 'bordino', 'cornice'].find((word) => hasPhrase(text, word));
+  if (borderWord) {
+    const hide = /\b(invisibile|invisibili|nascosto|nascosta|nascondi|nascondere|togli|rimuovi|leva|senza)\b/.test(text);
+    const show = /\b(visibile|visibili|mostra|rimetti|ripristina|riattiva)\b/.test(text);
+    if (hide || show) {
+      actions.push({ id: 'personalization.border-invisible', enabled: hide && !show });
+      labels.push(hide && !show ? 'bordo invisibile' : 'bordo visibile');
+      consume(borderWord);
+    }
   }
 
   // Accessori, anche più d'uno nella stessa frase.
