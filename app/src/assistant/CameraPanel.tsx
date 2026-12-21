@@ -623,6 +623,43 @@ export default function CameraPanel({
   };
 
   return (
+    <>
+      {/* Anteprima compatta accanto al Robottino: stessa pagina, nessuna
+          finestra nuova. Video e canvas restano in memoria di sessione. */}
+      <div
+        className="camera-peek"
+        role="group"
+        aria-label="Anteprima fotocamera accanto al Robottino"
+        hidden={!active}
+      >
+        <video
+          ref={videoRef}
+          className="camera-preview"
+          playsInline
+          muted
+          aria-label="Anteprima fotocamera ridotta"
+          style={{
+            display: cameraOn ? 'block' : 'none',
+            transform: `${mirrorPreview ? 'scaleX(-1) ' : ''}scale(${zoom})`,
+          }}
+        />
+        {!cameraOn && !photo && (
+          <div className="camera-empty">
+            <strong>Anteprima spenta</strong>
+            <span>Attiva la fotocamera o scegli un’immagine.</span>
+          </div>
+        )}
+        <canvas
+          ref={canvasRef}
+          className="camera-photo"
+          aria-label="Foto in memoria di sessione"
+          style={{ display: !cameraOn && photo ? 'block' : 'none' }}
+        />
+        {(cameraOn || photo) && (
+          <span className="camera-peek-tag">{cameraOn ? 'Anteprima' : 'Foto in memoria'}</span>
+        )}
+      </div>
+
     <section
       className="panel camera-panel"
       aria-label="Fotocamera e visione locale"
@@ -663,32 +700,6 @@ export default function CameraPanel({
       <p className="organizer-status" role="status">{status}</p>
 
       <div id="camera-tools-drawer" className="camera-drawer" hidden={!toolsOpen}>
-        <div className="camera-preview-wrap camera-preview-mini">
-          <video
-            ref={videoRef}
-            className="camera-preview"
-            playsInline
-            muted
-            aria-label="Anteprima fotocamera ridotta"
-            style={{
-              display: cameraOn ? 'block' : 'none',
-              transform: `${mirrorPreview ? 'scaleX(-1) ' : ''}scale(${zoom})`,
-            }}
-          />
-          {!cameraOn && !photo && (
-            <div className="camera-empty">
-              <strong>Anteprima spenta</strong>
-              <span>Attiva la fotocamera o scegli un’immagine locale.</span>
-            </div>
-          )}
-          <canvas
-            ref={canvasRef}
-            className="camera-photo"
-            aria-label="Foto in memoria di sessione"
-            style={{ display: !cameraOn && photo ? 'block' : 'none' }}
-          />
-        </div>
-
       <div className="camera-facing" role="group" aria-label="Scegli fotocamera davanti o dietro">
         <span>Quale fotocamera?</span>
         <div className="camera-facing-options">
@@ -908,5 +919,6 @@ export default function CameraPanel({
       )}
       </div>
     </section>
+    </>
   );
 }

@@ -1240,7 +1240,7 @@ export default function App() {
 
   const handleOutsidePointer = (event: ReactPointerEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
-    if (target.closest('.panel, .bottom-bar, .dock-handle, .pwa-status, .due-alert, button, input, select, textarea, a, summary, label')) {
+    if (target.closest('.panel, .camera-peek, .bottom-bar, .dock-handle, .pwa-status, .due-alert, button, input, select, textarea, a, summary, label')) {
       markActivity();
       return;
     }

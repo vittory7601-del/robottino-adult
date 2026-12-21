@@ -445,17 +445,18 @@ select:focus-visible {
 .camera-panel[hidden]{display:none}
 .camera-live{font-size:.82rem;opacity:.92}
 .camera-live.on{color:#8ff5bd;font-weight:700}
-.camera-preview-wrap{
-  position:relative;flex:0 0 auto;min-height:150px;max-height:30dvh;
+/* Anteprima compatta in sovrimpressione accanto al Robottino (angolo in
+   alto a destra, lontano dal viso): stessa pagina, nessuna finestra nuova. */
+.camera-peek{
+  position:absolute;z-index:6;
+  top:calc(10px + env(safe-area-inset-top));
+  right:calc(10px + env(safe-area-inset-right));
+  width:clamp(132px,36vw,196px);aspect-ratio:4/3;
   overflow:hidden;border-radius:16px;border:1px solid rgba(255,255,255,.32);
-  background:rgba(0,0,0,.34);display:grid;place-items:center;
+  background:rgba(13,20,32,.88);box-shadow:0 12px 30px rgba(0,0,0,.34);
+  display:grid;place-items:center;
 }
-.camera-preview-mini{
-  min-height:96px;max-height:150px;
-}
-.camera-preview-mini .camera-preview,.camera-preview-mini .camera-photo{
-  max-height:150px;
-}
+.camera-peek[hidden]{display:none!important}
 .camera-drawer{
   display:grid;gap:8px;padding-top:4px;
   border-top:1px solid rgba(255,255,255,.22);
@@ -467,11 +468,18 @@ select:focus-visible {
   line-height:1.4;font-size:.94rem;
 }
 .camera-preview,.camera-photo{
-  width:100%;height:100%;max-height:30dvh;object-fit:contain;display:block;
+  width:100%;height:100%;object-fit:cover;display:block;
 }
+.camera-photo{object-fit:contain;background:#050a12}
 .camera-preview{transition:transform .18s ease}
-.camera-empty{display:grid;gap:5px;text-align:center;padding:28px 16px;opacity:.92}
-.camera-empty span{font-size:.86rem;opacity:.86}
+.camera-empty{display:grid;gap:3px;text-align:center;padding:10px;opacity:.92;font-size:.78rem;line-height:1.25}
+.camera-empty span{font-size:.72rem;opacity:.86}
+.camera-peek-tag{
+  position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);
+  padding:2px 7px;border-radius:999px;font-size:.66rem;line-height:1.35;
+  color:#f8fafc;background:rgba(10,17,28,.78);border:1px solid rgba(255,255,255,.32);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+}
 .camera-facing{
   display:grid;gap:6px;padding:10px;border:1px solid rgba(255,255,255,.25);
   border-radius:14px;background:rgba(255,255,255,.07)
@@ -501,17 +509,22 @@ select:focus-visible {
 @media (min-width:700px){.camera-panel{left:auto;width:min(640px,calc(100vw - 16px))}}
 @media (max-width:699px){
   .camera-panel{max-height:58dvh;gap:6px;padding:7px}
-  .camera-preview-wrap{min-height:118px;max-height:24dvh}
-  .camera-preview-mini{min-height:84px;max-height:132px}
-  .camera-preview-mini .camera-preview,.camera-preview-mini .camera-photo{max-height:132px}
-  .camera-preview,.camera-photo{max-height:24dvh}
+  .camera-peek{width:clamp(116px,34vw,160px);top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right))}
+  .camera-empty{padding:7px}
+  .camera-empty strong{font-size:.74rem}
+  .camera-empty span{font-size:.64rem}
+  .camera-peek-tag{font-size:.6rem;padding:1px 6px}
   .bottom-bar{gap:2px;padding-left:3px;padding-right:3px}.bottom-bar button{font-size:.54rem;padding-left:1px;padding-right:1px;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis}
 }
 @media (orientation:landscape) and (max-height:540px){
-  .camera-panel{max-height:76dvh}
+  .camera-panel{max-height:74dvh}
   .camera-panel .organizer-privacy{display:none}
-  .camera-preview-wrap{min-height:104px;max-height:34dvh}
-  .camera-preview,.camera-photo{max-height:34dvh}
+  .camera-peek{width:clamp(96px,18vw,150px);top:calc(6px + env(safe-area-inset-top))}
+  .camera-empty{padding:6px}
+  .camera-empty span{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .camera-preview{transition:none}
 }
 
 /* Fase 9 dati/privacy + consolidamento accessibilità/performance. */
