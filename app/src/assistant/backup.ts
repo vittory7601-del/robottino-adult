@@ -85,7 +85,7 @@ const GALLERY = [
 ];
 export const PERSONALIZATION_DEFAULTS: PersonalizationChoices = {
   name: 'Robottino', bodyColor: '#7babfb', maskColor: '#1447c8',
-  borderColor: '#7babfb', eyeColor: '#22d3ee',
+  borderColor: '#7babfb', borderInvisible: false, eyeColor: '#22d3ee',
   headScale: 1, bodyScale: 1, armLength: 1,
   legLength: 1, legWidth: 1, footSize: 1,
   personality: 'Dolce', voice: 'Dolce', greeting: 'Ciao! Sono felice di vederti.',
@@ -131,8 +131,8 @@ const NUMBER_RULES: Record<string, [number, number]> = {
   legWidth: [0.8, 1.2], footSize: [0.8, 1.25],
 };
 const BOOLEAN_KEYS = new Set(['bow', 'cap', 'glasses', 'star', 'heart',
-  'headphones', 'scarf', 'roundEyes', 'maskFace', 'comicEnabled',
-  'comicUserEnabled']);
+  'headphones', 'scarf', 'roundEyes', 'maskFace', 'borderInvisible',
+  'comicEnabled', 'comicUserEnabled']);
 const isObject = (v: unknown): v is Record<string, unknown> =>
   Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const isHex = (v: unknown) => typeof v === 'string'
