@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -40,6 +40,25 @@ check('ambienti interattivi completi e oggetti unici', () => {
     biblioteca.objects.map((o) => o.action),
     ['storia', 'quiz', 'luce', 'studio'],
   );
+});
+
+check('stanze 3D complete e oggetti toccabili senza icone sovrapposte', () => {
+  const html = readFileSync(join(process.cwd(), 'app/src/avatar/scheda-animazioni-v4.html'), 'utf8');
+  const bridge = readFileSync(join(process.cwd(), 'app/src/avatar/AvatarFrame.tsx'), 'utf8');
+  for (const env of mod.STUDIO_ENVIRONMENTS) {
+    assert.match(html, new RegExp(`\\b${env.id}:\\s*\\{ wall:`), `stanza 3D ${env.id}`);
+    for (const object of env.objects) {
+      assert.match(html, new RegExp(`studioAddTap\\('${object.id}'`), `oggetto 3D ${object.id}`);
+    }
+  }
+  for (const id of ['timer5', 'vaiStudio', 'occhi']) {
+    assert.match(html, new RegExp(`studioAddTap\\('${id}'`), `oggetto rapido ${id}`);
+  }
+  assert.match(html, /studioRaycaster\.intersectObjects\(studioTapTargets/);
+  assert.match(html, /type: 'studio-object'/);
+  assert.doesNotMatch(bridge, /studio-scene-object/);
+  assert.doesNotMatch(bridge, /studioSceneObjects/);
+  assert.match(bridge, /STUDIO_SCENE_IDS/);
 });
 
 check('contenuti Studio: storie, argomenti, quiz, vocaboli validi', () => {

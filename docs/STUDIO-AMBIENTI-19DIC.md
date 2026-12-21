@@ -65,6 +65,13 @@ piano, contenuti originali locali, nessuna cronologia salvata:
   Lampada→luce giorno/sera, Scrivania→studia), Giardino, Cucina,
   Spiaggia, Osservatorio, Aula creativa. Tocco oggetto = movimento +
   espressione + frase breve. Scelta ambiente reversibile con «annulla».
+- **Stanze 3D e oggetti veri** (21 dic 2026): tutti gli ambienti Studio,
+  più Officina, Salotto musicale, Camera relax, Castello fantasy e la
+  Scrivania rapida, hanno geometria 3D generata senza asset nuovi.
+  Le icone/illustrazioni sovrapposte al personaggio sono state rimosse:
+  gli oggetti si toccano direttamente nella scena e riusano le stesse
+  azioni dei pulsanti del pannello. Nessuna finestra nuova, nessun dato
+  salvato.
 - **Storie**: 7 storie originali per adulti, parte per parte
   (Racconta/Continua/Ripeti/Finale diverso/Fermati), espressione e
   movimento coerenti.
@@ -90,8 +97,8 @@ piano, contenuti originali locali, nessuna cronologia salvata:
 
 ## Test
 
-- `npm test`: 87 PASS (tono, controllo vocale, micro-interazioni,
-  IA locale, personaggi 18/18, Studio 5/5 nuovi).
+- `npm test`: 105 PASS (tono, controllo vocale, micro-interazioni,
+  IA locale, personaggi 18/18, Studio, stanze 3D e oggetti toccabili).
 - Typecheck e build: superati.
 - Headless locale (412×915 e 915×412): Studio verticale/orizzontale e
   Movimenti con Salta in griglia verificati a vista; viso/torso/simbolo

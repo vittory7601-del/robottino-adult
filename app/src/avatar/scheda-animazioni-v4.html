@@ -500,7 +500,21 @@ input[type=range]{width:100%;height:32px}
     studioRoomGroup.name = 'studio-environment-3d';
     studioRoomGroup.visible = false;
     scene.add(studioRoomGroup);
+    // I bersagli 3D toccabili: sostituiscono le icone sovrapposte. Sono
+    // volume invisibili attorno agli oggetti veri, quindi il tocco arrive
+    // alla geometria 3D senza coprire il disegno né il viso del personaggio.
+    var studioTapTargets = [];
+    function studioAddTap(id, x, y, z, w, h, d){
+      var mat = new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false});
+      var m = new THREE.Mesh(new THREE.BoxGeometry(w || 0.6, h || 0.6, d || 0.5), mat);
+      m.position.set(x, y, z);
+      m.userData.studioObjectId = id;
+      studioRoomGroup.add(m);
+      studioTapTargets.push(m);
+      return m;
+    }
     function studioRoomClear(){
+      studioTapTargets.length = 0;
       while (studioRoomGroup.children.length) {
         var child = studioRoomGroup.children[0];
         studioRoomGroup.remove(child);
@@ -546,7 +560,14 @@ input[type=range]{width:100%;height:32px}
         officina: { wall:'#263b55', side:'#1a2c43', floor:'#53677b', trim:'#38bdf8', accent:'#fbbf24', rug:'#263d58' },
         salotto: { wall:'#e8d9c8', side:'#d7c2ac', floor:'#9a755a', trim:'#fff4e6', accent:'#d97757', rug:'#477b83' },
         camera: { wall:'#c9d9f0', side:'#b5c9e6', floor:'#9b806f', trim:'#f8fafc', accent:'#e9a7bc', rug:'#7b9ac6' },
-        castello: { wall:'#4b4268', side:'#342d50', floor:'#80634f', trim:'#d7c6a0', accent:'#e5b94f', rug:'#674c78' }
+        castello: { wall:'#4b4268', side:'#342d50', floor:'#80634f', trim:'#d7c6a0', accent:'#e5b94f', rug:'#674c78' },
+        biblioteca: { wall:'#e6d6b8', side:'#d2bd99', floor:'#8f6d4c', trim:'#fff3d6', accent:'#b85d45', rug:'#5f7a86' },
+        giardino: { wall:'#cfe6d6', side:'#b6d5c1', floor:'#8bab72', trim:'#f4fbe8', accent:'#f7a7bd', rug:'#6f9f74' },
+        cucina: { wall:'#f2e7d5', side:'#e2d2ba', floor:'#a98b74', trim:'#fffaf0', accent:'#d58c64', rug:'#8fa9a0' },
+        spiaggia: { wall:'#d8eef5', side:'#bfe3ee', floor:'#e9c47d', trim:'#fffdf0', accent:'#f17d67', rug:'#65b9d1' },
+        spazio: { wall:'#243253', side:'#1a2542', floor:'#3b4a6d', trim:'#9fc5ff', accent:'#f5ce58', rug:'#2e3f66' },
+        aula: { wall:'#e8eef7', side:'#d5dfee', floor:'#a98d70', trim:'#ffffff', accent:'#6ba6cf', rug:'#78b77d' },
+        scrivania: { wall:'#e3eaf3', side:'#d0dceb', floor:'#a07c5c', trim:'#ffffff', accent:'#38bdf8', rug:'#7b9ac6' }
       };
       var p = palettes[id]; if (!p) return false;
       var wall=studioMat(p.wall), side=studioMat(p.side), floor=studioMat(p.floor),
@@ -582,6 +603,10 @@ input[type=range]{width:100%;height:32px}
         studioBox(steel,0.18,0.45,0.18,-1.45,-0.80,-1.95);
         studioSphere(accent,-1.45,-0.43,-1.95,0.22,0.22,0.20);
         studioBox(metal,0.48,0.08,0.42,-1.35,-1.04,-1.95);
+        studioAddTap('robot',1.28,-0.42,-1.82,1.50,0.55,0.75);
+        studioAddTap('ingranaggio',-1.25,-0.18,-2.15,0.75,0.75,0.55);
+        studioAddTap('pannello',0.95,1.05,-2.54,0.95,0.70,0.35);
+        studioAddTap('attrezzi',-1.38,-0.95,-1.95,0.70,0.55,0.65);
       } else if (id === 'salotto') {
         var sofa=studioMat('#477b83'), cushion=studioMat('#e4b98e');
         studioBox(sofa,1.55,0.36,0.52,1.20,-0.78,-1.85);
@@ -597,6 +622,19 @@ input[type=range]{width:100%;height:32px}
         studioBox(accent,0.85,0.07,0.10,-1.25,0.26,-2.12);
         studioCylinder(trim,0.08,0.08,0.65,0.05,-0.77,-2.05);
         studioSphere(accent,0.05,-0.38,-2.05,0.22,0.20,0.20);
+        // Chitarra e altoparlante: oggetti veri nella scena, non icone.
+        var neck=studioMat('#8c5a35');
+        studioCylinder(neck,0.045,0.045,0.92,0.05,-0.06,-2.02,0,Math.PI/2);
+        studioSphere(accent,0.05,-0.06,-2.02,0.26,0.26,0.10);
+        studioCylinder(light,0.15,0.15,0.035,0.05,-0.06,-1.91,Math.PI/2);
+        var speaker=studioMat('#3c4a5c'), cone=studioMat('#a9c5d8');
+        studioBox(speaker,0.42,0.62,0.26,0.62,-0.55,-2.12);
+        studioCylinder(cone,0.14,0.10,0.04,0.62,-0.42,-1.98,Math.PI/2);
+        studioCylinder(cone,0.08,0.06,0.04,0.62,-0.72,-1.98,Math.PI/2);
+        studioAddTap('pianoforte',-1.25,0.02,-2.05,1.20,0.85,0.70);
+        studioAddTap('chitarra',0.05,-0.06,-2.02,0.75,0.95,0.55);
+        studioAddTap('altoparlante',0.62,-0.55,-2.05,0.65,0.80,0.55);
+        studioAddTap('divano',1.20,-0.62,-1.82,1.75,1.05,0.90);
       } else if (id === 'camera') {
         var bed=studioMat('#f2e7dc'), blanket=studioMat('#7696c6');
         studioBox(dark,1.60,0.28,0.88,1.12,-0.91,-1.85);
@@ -612,6 +650,10 @@ input[type=range]{width:100%;height:32px}
         studioCylinder(dark,0.05,0.05,0.55,-1.18,-0.72,-1.95);
         studioCylinder(accent,0.22,0.10,0.24,-1.18,-0.35,-1.95);
         studioSphere(light,-1.18,-0.18,-1.90,0.07,0.07,0.07);
+        studioAddTap('cuscino',0.98,-0.53,-2.05,0.65,0.40,0.55);
+        studioAddTap('orologio',-1.18,-0.35,-1.95,0.60,0.70,0.55);
+        studioAddTap('comodino',-1.18,-0.72,-1.95,0.62,0.55,0.60);
+        studioAddTap('finestra-camera',-1.28,0.20,-2.55,1.00,1.25,0.35);
       } else if (id === 'castello') {
         var stone=studioMat('#9286aa'), roof=studioMat('#6d477f'), gold=studioMat('#e5b94f',0.4,0.45);
         [-1.65,1.65].forEach(function(x){
@@ -628,6 +670,105 @@ input[type=range]{width:100%;height:32px}
         studioBox(gold,0.62,0.08,0.30,0,-0.86,-1.65);
         for(var c=0;c<5;c++) studioBox(stone,0.16,0.22,0.12,-1.0+c*0.5,1.03,-2.28);
         studioSphere(gold,0,1.68,-2.30,0.10,0.10,0.10);
+        studioCylinder(trim,0.24,0.28,0.06,0.45,-0.35,-2.12,Math.PI/2);
+        studioSphere(gold,0.45,-0.35,-2.08,0.06,0.06,0.03);
+        studioAddTap('torre',-1.65,-0.18,-2.30,0.80,1.60,0.80);
+        studioAddTap('scudo',0.45,-0.35,-2.12,0.65,0.75,0.35);
+        studioAddTap('scrigno',0,-0.88,-1.65,0.85,0.40,0.65);
+        studioAddTap('ponte',0,-1.00,-1.65,2.70,0.35,0.65);
+      } else if (id === 'biblioteca') {
+        var wood=studioMat('#9b6a45'), paper=studioMat('#f4e6c2'), board=studioMat('#28594d');
+        studioBox(wood,1.05,0.12,0.42,-1.25,-0.55,-2.00);
+        studioBox(paper,0.62,0.06,0.34,-1.25,-0.45,-1.96);
+        studioBox(wood,1.15,0.80,0.10,1.10,0.55,-2.52);
+        studioBox(board,1.00,0.66,0.04,1.10,0.55,-2.45);
+        studioCylinder(wood,0.05,0.05,0.95,-1.70,-0.10,-2.10);
+        studioSphere(accent,-1.70,0.40,-2.10,0.22,0.12,0.20);
+        studioBox(wood,1.30,0.10,0.55,1.10,-0.80,-1.85);
+        studioAddTap('libro',-1.25,-0.48,-1.96,0.80,0.35,0.60);
+        studioAddTap('lavagna',1.10,0.55,-2.45,1.20,0.85,0.35);
+        studioAddTap('lampada',-1.70,0.22,-2.10,0.60,0.95,0.60);
+        studioAddTap('scrivania',1.10,-0.70,-1.85,1.45,0.45,0.80);
+      } else if (id === 'giardino') {
+        var bark=studioMat('#98613e'), leaf=studioMat('#70b979'), wood2=studioMat('#c8874e'), petal=studioMat('#f7a7bd');
+        studioCylinder(bark,0.16,0.22,1.10,1.25,-0.58,-2.20);
+        studioSphere(leaf,1.25,0.18,-2.20,0.62,0.52,0.55);
+        studioSphere(leaf,1.62,0.38,-2.20,0.38,0.34,0.36);
+        studioCylinder(leaf,0.04,0.04,0.60,-1.35,-0.70,-2.00);
+        studioSphere(petal,-1.35,-0.36,-2.00,0.20,0.20,0.14);
+        studioBox(wood2,1.20,0.10,0.38,0.05,-0.78,-1.85);
+        studioBox(wood2,1.20,0.36,0.08,0.05,-0.55,-2.02);
+        studioSphere(accent,-0.55,0.45,-2.05,0.12,0.10,0.06);
+        studioAddTap('albero',1.25,0.05,-2.20,1.10,1.60,1.10);
+        studioAddTap('fiore',-1.35,-0.42,-2.00,0.55,0.75,0.55);
+        studioAddTap('panchina',0.05,-0.65,-1.92,1.35,0.55,0.70);
+        studioAddTap('farfalla',-0.55,0.45,-2.05,0.45,0.40,0.40);
+      } else if (id === 'cucina') {
+        var cup=studioMat('#f3d9b8'), pot=studioMat('#d58c64'), top2=studioMat('#d69a5e'), leaf2=studioMat('#70b77b');
+        studioCylinder(cup,0.20,0.16,0.32,-1.28,-0.58,-2.00);
+        studioCylinder(pot,0.26,0.20,0.38,1.25,-0.82,-2.02);
+        studioSphere(leaf2,1.25,-0.48,-2.02,0.34,0.30,0.32);
+        studioPlane(studioMat('#a9d8e8'),0.90,0.78,0,0.62,-2.58);
+        studioBox(top2,1.40,0.10,0.62,0,-0.80,-1.82);
+        studioBox(top2,0.10,0.72,0.10,-0.62,-1.15,-1.82);
+        studioBox(top2,0.10,0.72,0.10,0.62,-1.15,-1.82);
+        studioAddTap('tazza',-1.28,-0.58,-2.00,0.60,0.60,0.60);
+        studioAddTap('pianta',1.25,-0.62,-2.02,0.80,0.90,0.80);
+        studioAddTap('finestra',0,0.62,-2.56,1.10,0.95,0.30);
+        studioAddTap('tavolo',0,-0.72,-1.82,1.55,0.40,0.80);
+      } else if (id === 'spiaggia') {
+        var sand=studioMat('#e9c47d'), sea=studioMat('#65b9d1'), cloth=studioMat('#f17d67'), boat=studioMat('#d47a52'), pole=studioMat('#9a6840');
+        studioPlane(sand,4.60,2.60,0,-1.16,-1.00,-Math.PI/2);
+        studioPlane(sea,1.70,0.90,-1.65,-1.10,-2.30);
+        studioCylinder(pole,0.04,0.04,1.10,1.25,-0.58,-2.05);
+        studioSphere(cloth,1.25,0.02,-2.05,0.72,0.20,0.60);
+        studioBox(boat,0.70,0.22,0.34,-0.75,-0.90,-1.85);
+        studioCylinder(trim,0.03,0.03,0.55,-0.75,-0.55,-1.85);
+        studioAddTap('ombrellone',1.25,-0.35,-2.05,1.50,1.30,1.20);
+        studioAddTap('barchetta',-0.75,-0.82,-1.85,0.95,0.60,0.70);
+        studioAddTap('onde',-1.65,-1.05,-2.25,2.00,0.60,0.70);
+        studioAddTap('sabbia',0,-1.14,-1.00,2.20,0.30,1.80);
+      } else if (id === 'spazio') {
+        var metal2=studioMat('#79a9c1',0.3,0.6), star=studioMat('#f5ce58',0.4,0.2);
+        studioCylinder(metal2,0.22,0.16,0.90,-1.20,-0.35,-2.05,0,Math.PI/3);
+        studioBox(metal2,0.10,0.60,0.10,-1.20,-0.85,-2.05);
+        studioSphere(light,0.90,0.30,-2.35,0.42,0.42,0.42);
+        studioCylinder(accent,0.52,0.52,0.06,0.90,0.30,-2.35,Math.PI/2);
+        studioSphere(star,-0.55,1.05,-2.50,0.12,0.12,0.12);
+        studioSphere(trim,1.55,0.95,-2.50,0.20,0.20,0.20);
+        studioAddTap('telescopio',-1.20,-0.35,-2.05,0.85,1.10,0.85);
+        studioAddTap('pianeta',0.90,0.30,-2.35,1.10,1.00,0.90);
+        studioAddTap('stella',-0.55,1.05,-2.50,0.45,0.45,0.45);
+        studioAddTap('luna',1.55,0.95,-2.50,0.55,0.55,0.55);
+      } else if (id === 'aula') {
+        var desk2=studioMat('#d99d62'), green=studioMat('#3e7770'), paper2=studioMat('#fff3d4');
+        studioBox(desk2,1.30,0.10,0.50,-1.20,-0.62,-1.95);
+        studioBox(desk2,0.10,0.70,0.10,-1.70,-1.02,-1.95);
+        studioBox(desk2,0.10,0.70,0.10,-0.70,-1.02,-1.95);
+        studioBox(green,1.30,0.85,0.08,1.10,0.55,-2.52);
+        studioBox(desk2,1.40,0.10,0.10,1.10,0.08,-2.46);
+        studioBox(paper2,0.60,0.06,0.42,0.35,-0.72,-1.80);
+        studioBox(accent,0.62,0.03,0.44,0.35,-0.76,-1.80);
+        studioAddTap('colori',0.35,-0.72,-1.80,0.80,0.35,0.65);
+        studioAddTap('banco',-1.20,-0.62,-1.95,1.45,0.40,0.70);
+        studioAddTap('lavagna-aula',1.10,0.55,-2.48,1.45,1.00,0.35);
+        studioAddTap('libro-aula',-0.75,-0.60,-1.85,0.70,0.35,0.60);
+      } else if (id === 'scrivania') {
+        var desk3=studioMat('#8b5e3c'), top3=studioMat('#b07a4f'), paper3=studioMat('#fff8e6'), lens=studioMat('#a9c5d8',0.3,0.6);
+        studioBox(top3,2.60,0.12,0.85,0,-0.78,-1.90);
+        studioBox(desk3,0.12,0.72,0.12,-1.20,-1.15,-1.90);
+        studioBox(desk3,0.12,0.72,0.12,1.20,-1.15,-1.90);
+        studioCylinder(accent,0.20,0.20,0.05,-0.80,-0.62,-1.80);
+        studioSphere(trim,-0.80,-0.38,-1.80,0.16,0.18,0.16);
+        studioSphere(trim,-0.80,-0.86,-1.80,0.16,0.18,0.16);
+        studioBox(paper3,0.62,0.07,0.46,0.05,-0.62,-1.78);
+        studioBox(accent,0.66,0.03,0.50,0.05,-0.67,-1.78);
+        studioBox(dark,0.50,0.34,0.26,0.95,-0.55,-1.82);
+        studioCylinder(lens,0.14,0.14,0.10,0.95,-0.55,-1.64,Math.PI/2);
+        studioSphere(lens,0.95,-0.55,-1.58,0.09,0.09,0.05);
+        studioAddTap('timer5',-0.80,-0.62,-1.80,0.55,0.80,0.55);
+        studioAddTap('vaiStudio',0.05,-0.62,-1.78,0.80,0.35,0.65);
+        studioAddTap('occhi',0.95,-0.55,-1.78,0.70,0.55,0.60);
       }
       studioRoomGroup.traverse(function(node){
         if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}
@@ -1591,6 +1732,35 @@ input[type=range]{width:100%;height:32px}
       yaw += (e.clientX - lastX) * 0.01;
       pitch = Math.max(-0.4, Math.min(0.8, pitch + (e.clientY - lastY) * 0.005));
       lastX = e.clientX; lastY = e.clientY;
+    });
+
+    // Tocco sugli oggetti 3D: bersagli invisibili avvolgono la geometria,
+    // quindi non serve alcuna icona sovrapposta al personaggio.
+    var studioRaycaster = new THREE.Raycaster();
+    var studioPointer = new THREE.Vector2();
+    var tapStartX = 0, tapStartY = 0, tapStarted = false;
+    el.addEventListener('pointerdown', function(e){
+      tapStartX = e.clientX; tapStartY = e.clientY; tapStarted = true;
+    });
+    el.addEventListener('pointercancel', function(){ tapStarted = false; });
+    el.addEventListener('pointerup', function(e){
+      if (!tapStarted) return;
+      tapStarted = false;
+      var dx = e.clientX - tapStartX, dy = e.clientY - tapStartY;
+      if (dx * dx + dy * dy > 144) return; // trascinamento, non tocco
+      if (!studioRoomGroup.visible || !studioTapTargets.length) return;
+      var rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      studioPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      studioPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      studioRaycaster.setFromCamera(studioPointer, camera);
+      var hits = studioRaycaster.intersectObjects(studioTapTargets, false);
+      if (!hits.length) return;
+      var objectId = hits[0].object.userData.studioObjectId;
+      if (!objectId) return;
+      window.parent.postMessage({
+        source: 'robottino-avatar', type: 'studio-object', value: objectId
+      }, '*');
     });
 
     function fitToScreen(){
