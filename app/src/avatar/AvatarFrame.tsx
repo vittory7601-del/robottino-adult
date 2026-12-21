@@ -386,6 +386,12 @@ body.app-speaking #studioSceneObjects{display:none!important}
     Object.keys(patch).forEach(function(key) {
       var value = patch[key];
       if (key === 'maskType' || key === 'maskFace') return;
+      if (key === 'borderInvisible') {
+        var borderMode = document.getElementById('borderInvisibleBtn');
+        if (!borderMode || typeof value !== 'boolean') ok = false;
+        else if ((borderMode.getAttribute('aria-pressed') === 'true') !== value) borderMode.click();
+        return;
+      }
       if (colorInputs[key]) { if (!setColorInput(colorInputs[key], value)) ok = false; return; }
       if (checkboxes[key]) { if (!setCheckbox(checkboxes[key], value)) ok = false; return; }
       if (ranges[key]) {

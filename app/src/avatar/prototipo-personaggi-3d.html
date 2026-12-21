@@ -136,6 +136,7 @@ input[type=range]{width:100%;height:32px}
     </div>
     <div class="colorRow" id="borderBar"><span class="lab">Bordo</span>
       <input type="color" id="borderColorPicker" value="#7babfb" aria-label="Colore bordo libero">
+      <button type="button" id="borderInvisibleBtn" aria-pressed="false" title="Bordo invisibile" style="flex:0 0 auto;padding:0 10px;height:30px;border-radius:999px;border:2px solid rgba(255,255,255,.65);background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:600;cursor:pointer">Invisibile</button>
       <button type="button" class="swatch" data-color="#7babfb" style="background:#7babfb" title="Azzurro" aria-label="Azzurro"></button>
       <button type="button" class="swatch" data-color="#f4f7ff" style="background:#f4f7ff" title="Bianco" aria-label="Bianco"></button>
       <button type="button" class="swatch" data-color="#f7b8d0" style="background:#f7b8d0" title="Rosa" aria-label="Rosa"></button>
@@ -577,19 +578,42 @@ input[type=range]{width:100%;height:32px}
     ['input', 'change'].forEach(function(eventName){
       borderColorPicker.addEventListener(eventName, function(){
         applyBorderColor(borderColorPicker.value);
+        if (custom && custom.borderInvisible) applyBorderInvisible(false);
       });
     });
     borderSwatches.forEach(function(swatch){
       swatch.addEventListener('click', function(){
         applyBorderColor(swatch.dataset.color);
+        if (custom && custom.borderInvisible) applyBorderInvisible(false);
       });
+    });
+    // Modalità "bordo invisibile": nasconde solo la cornice della maschera.
+    function applyBorderInvisible(on){
+      on = !!on;
+      if (typeof custom !== 'undefined') custom.borderInvisible = on;
+      try { rig.setBorderInvisible(on); } catch (e) { /* feedback sotto */ }
+      var btn = document.getElementById('borderInvisibleBtn');
+      if (btn) {
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.style.background = on ? 'rgba(126,200,255,.92)' : 'rgba(255,255,255,.12)';
+        btn.style.color = on ? '#10233f' : '#fff';
+        btn.style.borderColor = on ? '#fff' : 'rgba(255,255,255,.65)';
+      }
+      var chosen = String((custom && custom.borderColor) || '#7babfb').toLowerCase();
+      lastBorderName = on ? 'Invisibile' : (borderNames[chosen] || chosen);
+      updateColorFeedback();
+    }
+    var borderInvisibleBtn = document.getElementById('borderInvisibleBtn');
+    if (borderInvisibleBtn) borderInvisibleBtn.addEventListener('click', function(){
+      applyBorderInvisible(!(custom && custom.borderInvisible));
     });
 
 
     // ===== Scheda di personalizzazione (pagina a parte) =====
     var customDefaults = {
       name: 'Robottino', bodyColor: '#7babfb', maskColor: '#1447c8',
-      borderColor: '#7babfb', eyeColor: '#22d3ee',
+      borderColor: '#7babfb', borderInvisible: false, eyeColor: '#22d3ee',
       headScale: 1, bodyScale: 1, armLength: 1,
       legLength: 1, legWidth: 1, footSize: 1,
       personality: 'Dolce', voice: 'Dolce', greeting: 'Ciao! Sono felice di vederti.',
@@ -1116,6 +1140,7 @@ input[type=range]{width:100%;height:32px}
       applyPlushColor(custom.bodyColor);
       applyMaskColor(custom.maskColor);
       applyBorderColor(custom.borderColor);
+      applyBorderInvisible(!!custom.borderInvisible);
       applyEyeColor(custom.eyeColor);
       document.getElementById('headScale').value = custom.headScale;
       document.getElementById('bodyScale').value = custom.bodyScale;
@@ -1281,7 +1306,7 @@ input[type=range]{width:100%;height:32px}
         'Nome: ' + (custom.name || 'Robottino'),
         'Colore corpo: ' + custom.bodyColor,
         'Colore maschera: ' + custom.maskColor,
-        'Colore bordo maschera: ' + custom.borderColor,
+        'Colore bordo maschera: ' + custom.borderColor + (custom.borderInvisible ? ' (invisibile)' : ''),
         'Colore occhi: ' + custom.eyeColor,
         'Occhi: ' + (custom.roundEyes ? 'tondi' : 'felici'),
         'Maschera: ' + (custom.maskType === 'dolce' ? 'dolce (faccina cartone, occhi stellati ' + (custom.irisColor || '#2563eb') + ', capelli ' + (custom.hairColor || '#241a16') + ', bocca ' + (custom.mouthType || 'sorrisetto') + ')' : custom.maskType === 'viso' ? 'con viso (sopracciglia, naso, bocca)' : 'classica'),
@@ -3777,6 +3802,13 @@ input[type=range]{width:100%;height:32px}
       border.roughness = metallic ? 0.35 : 1.0;
       border.needsUpdate = true;
     }
+    function setBorderInvisible(on){
+      var hidden = !!on;
+      border.transparent = hidden;
+      border.opacity = hidden ? 0 : 1;
+      border.depthWrite = !hidden;
+      border.needsUpdate = true;
+    }
     function setMaskColor(hex){
       var color = srgbColor(hex);
       dark.color.copy(color);
@@ -3849,7 +3881,7 @@ input[type=range]{width:100%;height:32px}
       leftLeg: leftLegParts.hip, rightLeg: rightLegParts.hip,
       leftKnee: leftLegParts.knee, rightKnee: rightLegParts.knee,
       leftFoot: leftLegParts.foot, rightFoot: rightLegParts.foot,
-      eyes: eyes, setRoundEyes: setRoundEyes, setFaceMask: setFaceMask, setMaskType: setMaskType, setIrisColor: setIrisColor, setHairColor: setHairColor, setMouthType: setMouthType, setExpression: setExpression, updateFace: updateFace, setPlushColor: setPlushColor, setMaskColor: setMaskColor, setBorderColor: setBorderColor,
+      eyes: eyes, setRoundEyes: setRoundEyes, setFaceMask: setFaceMask, setMaskType: setMaskType, setIrisColor: setIrisColor, setHairColor: setHairColor, setMouthType: setMouthType, setExpression: setExpression, updateFace: updateFace, setPlushColor: setPlushColor, setMaskColor: setMaskColor, setBorderColor: setBorderColor, setBorderInvisible: setBorderInvisible,
       eyeGlow: eyeGlow, coreGlow: coreGlow
     };
   }

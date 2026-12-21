@@ -1632,6 +1632,9 @@ export default function App() {
           patch.maskType = action.maskType;
           patch.maskFace = action.maskType === 'viso';
           break;
+        case 'personalization.border-invisible':
+          patch.borderInvisible = action.enabled;
+          break;
         case 'personalization.eye-shape':
           patch.roundEyes = action.roundEyes;
           break;
