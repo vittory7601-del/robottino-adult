@@ -14,7 +14,7 @@ import {
   type DetectedCode,
   type ImageAnalysis,
 } from './vision';
-import { askGeminiVision, loadGeminiSettings } from './geminiAi';
+import { askGeminiVision, geminiOnlineAllowed, loadGeminiSettings } from './geminiAi';
 
 export type CameraAvatarCue = 'look' | 'happy' | 'calm' | 'surprise' | 'ready' | 'denied';
 
@@ -271,7 +271,7 @@ export default function CameraPanel({
     if (announce) {
       const simple = describeSceneSimple(result);
       const gemini = loadGeminiSettings();
-      if (gemini.enabled && gemini.apiKey) {
+      if (gemini.enabled && gemini.apiKey && geminiOnlineAllowed()) {
         setStatus('Chiedo a Gemini 2.5 Flash-Lite cosa vede…');
         const dataUrl = sample.toDataURL('image/jpeg', 0.8);
         const base64 = dataUrl.split(',')[1] ?? '';
@@ -311,7 +311,7 @@ export default function CameraPanel({
     setAnalysis(result);
     const simple = describeSceneSimple(result);
     const gemini = loadGeminiSettings();
-    if (gemini.enabled && gemini.apiKey) {
+    if (gemini.enabled && gemini.apiKey && geminiOnlineAllowed()) {
       setStatus('Chiedo a Gemini 2.5 Flash-Lite cosa vede…');
       const dataUrl = sample.toDataURL('image/jpeg', 0.8);
       const base64 = dataUrl.split(',')[1] ?? '';

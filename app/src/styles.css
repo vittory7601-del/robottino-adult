@@ -1102,3 +1102,25 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 }
 .robottino-objects-dock button span:first-child{font-size:1.25rem;line-height:1}
 .robottino-objects-dock button:active{transform:scale(.95)}
+
+.app-mode-toggle{
+  position:fixed;
+  top:calc(env(safe-area-inset-top,0px) + 12px);
+  left:12px;
+  z-index:44;
+  min-height:36px;
+  padding:5px 12px;
+  border-radius:999px;
+  border:1px solid rgba(255,255,255,.28);
+  background:rgba(15,23,42,.74);
+  color:#f8fafc;
+  font-size:.78rem;
+  font-weight:700;
+  backdrop-filter:blur(8px);
+  box-shadow:0 4px 14px rgba(0,0,0,.28);
+  cursor:pointer;
+}
+.app-mode-toggle.is-insieme{
+  border-color:rgba(167,139,250,.75);
+  background:rgba(76,29,149,.78);
+}

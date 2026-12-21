@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import AvatarFrame, {
   type AvatarHandle,
   type AvatarView,
@@ -55,7 +55,7 @@ import {
   saveLocalAiSettings, shouldPollLocalAi, type LocalAiConnectionState,
   type LocalAiSettings,
 } from './assistant/localAi';
-import { askGeminiText, loadGeminiSettings } from './assistant/geminiAi';
+import { askGeminiText, geminiOnlineAllowed, loadGeminiSettings } from './assistant/geminiAi';
 import { formatTimerRemaining, parseTimerCommand } from './assistant/timer';
 import { FALLBACKS } from './assistant/replies';
 import {
@@ -287,6 +287,24 @@ export default function App() {
   const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
   const [historyCount, setHistoryCount] = useState(0);
   const [localAiSettings, setLocalAiSettings] = useState<LocalAiSettings>(() => loadLocalAiSettings());
+  const [appMode, setAppMode] = useState<'adulti' | 'insieme'>(() => {
+    try {
+      return window.localStorage.getItem('robottino-adult-mode-v1') === 'insieme' ? 'insieme' : 'adulti';
+    } catch {
+      return 'adulti';
+    }
+  });
+  const toggleAppMode = useCallback(() => {
+    setAppMode((prev) => {
+      const next = prev === 'adulti' ? 'insieme' : 'adulti';
+      try {
+        window.localStorage.setItem('robottino-adult-mode-v1', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
   const [timerLabel, setTimerLabel] = useState('');
   const [timerRemainingMs, setTimerRemainingMs] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -2520,9 +2538,11 @@ export default function App() {
       // richiedono tocchi e conferme nel pannello.
       if (/\b(apri dati|dati e privacy|backup unico|privacy|inventario dati)\b/.test(` ${trimmedNorm} `)) {
         lastTopicRef.current = 'dati';
-        setPanel('dati');
+        if (appMode === 'adulti') setPanel('dati');
         memoryResult = memReply(
-          'Ecco Dati e privacy: inventario locale, backup unico e cancellazioni per categoria. Non esporto, importo o cancello nulla da un comando: servono tocco e conferma nel pannello.',
+          appMode === 'adulti'
+            ? 'Ecco Dati e privacy: inventario locale, backup unico e cancellazioni per categoria. Non esporto, importo o cancello nulla da un comando: servono tocco e conferma nel pannello.'
+            : 'Dati, backup e privacy si aprono solo in modalità Adulti. Tocca l’interruttore in alto a sinistra per passare modalità.',
           'calmo',
         );
       }
@@ -3314,7 +3334,7 @@ export default function App() {
           localAiBusyRef.current = false;
           setLocalAiBusy(false);
         });
-    } else if (stillFallback && localAiCandidate && loadGeminiSettings().enabled && loadGeminiSettings().apiKey) {
+    } else if (stillFallback && localAiCandidate && geminiOnlineAllowed() && loadGeminiSettings().enabled && loadGeminiSettings().apiKey) {
       const gemini = loadGeminiSettings();
       void askGeminiText(text, gemini)
         .then((reply) => {
@@ -3495,6 +3515,15 @@ export default function App() {
         </div>
       )}
 
+      <button
+        type="button"
+        className={`app-mode-toggle is-${appMode}`}
+        aria-label={appMode === 'adulti' ? 'Modalità Adulti attiva, tocca per passare a Insieme' : 'Modalità Insieme attiva, tocca per passare a Adulti'}
+        onClick={toggleAppMode}
+      >
+        {appMode === 'adulti' ? 'Adulti' : 'Insieme'}
+      </button>
+
       {panel === null && (
         <div className="robottino-objects-dock" role="group" aria-label="Oggetti interattivi vicino a Robottino">
           <button
@@ -3510,16 +3539,29 @@ export default function App() {
             <span aria-hidden="true">⏳</span>
             <span>Timer 5m</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              avatarRef.current?.sendExpression('ascolta');
-              setPanel('studio');
-            }}
-          >
-            <span aria-hidden="true">📓</span>
-            <span>Studio</span>
-          </button>
+          {appMode === 'adulti' ? (
+            <button
+              type="button"
+              onClick={() => {
+                avatarRef.current?.sendExpression('ascolta');
+                setPanel('organizza');
+              }}
+            >
+              <span aria-hidden="true">📋</span>
+              <span>Agenda</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                avatarRef.current?.sendExpression('ascolta');
+                setPanel('studio');
+              }}
+            >
+              <span aria-hidden="true">📓</span>
+              <span>Studio</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -3899,6 +3941,7 @@ export default function App() {
           onCheckLocalAi={() => { void checkLocalAi(); }}
           onStopLocalAiCheck={stopLocalAiCheck}
           onStopLocalAi={stopLocalAi}
+          sensitiveSettingsAllowed={appMode === 'adulti'}
         />
           </Suspense>
         </div>
@@ -4144,7 +4187,9 @@ export default function App() {
             <button type="button" onClick={() => togglePanel('organizza')}>Organizza</button>
             <button type="button" onClick={() => togglePanel('benessere')}>Benessere</button>
             <button type="button" onClick={() => togglePanel('fotocamera')}>Fotocamera</button>
-            <button type="button" onClick={() => togglePanel('dati')}>Dati</button>
+            {appMode === 'adulti' && (
+              <button type="button" onClick={() => togglePanel('dati')}>Dati</button>
+            )}
             <button type="button" onClick={applyStudioPreset}>Studio moderno</button>
             <button type="button" disabled={!studioSnapshot} onClick={restoreStudioPreset}>Ripristina precedente</button>
           </div>

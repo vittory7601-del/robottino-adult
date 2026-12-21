@@ -54,6 +54,7 @@ interface Props {
   onCheckLocalAi: () => void;
   onStopLocalAiCheck?: () => void;
   onStopLocalAi: () => void;
+  sensitiveSettingsAllowed: boolean;
 }
 
 export default function AssistantPanel({
@@ -80,6 +81,7 @@ export default function AssistantPanel({
   onDeleteMemory, onClearHistory, onClearAllMemory, onExportMemory, onImportMemory,
   localAiSettings, localAiStatus, localAiChecking, localAiBusy,
   onLocalAiSettingsChange, onCheckLocalAi, onStopLocalAi, onStopLocalAiCheck,
+  sensitiveSettingsAllowed,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const [localAiUrlDraft, setLocalAiUrlDraft] = useState(localAiSettings.baseUrl);
@@ -319,6 +321,7 @@ export default function AssistantPanel({
         </div>
       </details>
 
+      {sensitiveSettingsAllowed ? (
       <details className="local-ai-settings">
         <summary>
           Gemini 2.5 Flash-Lite (chiave personale)
@@ -409,6 +412,11 @@ export default function AssistantPanel({
           </p>
         </div>
       </details>
+      ) : (
+        <p className="memory-privacy">
+          Chiave API, Dati e privacy sono disponibili solo in modalità Adulti. Tocca l’interruttore in alto a sinistra per aprirli.
+        </p>
+      )}
 
       <MemoryPanel
         memories={memories}

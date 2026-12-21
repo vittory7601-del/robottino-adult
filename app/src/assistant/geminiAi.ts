@@ -37,6 +37,19 @@ export function loadGeminiSettings(): GeminiSettings {
   }
 }
 
+/**
+ * Le richieste online restano disponibili solo in modalità Adulti.
+ * In modalità Insieme (con i bambini) la chiave può restare salvata,
+ * ma non viene usata: niente foto o domande inviate a Google.
+ */
+export function geminiOnlineAllowed(): boolean {
+  try {
+    return window.localStorage.getItem('robottino-adult-mode-v1') !== 'insieme';
+  } catch {
+    return true;
+  }
+}
+
 export function saveGeminiSettings(settings: GeminiSettings): void {
   const cleanKey = settings.apiKey.trim();
   const normalized: GeminiSettings = {
