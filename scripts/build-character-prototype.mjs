@@ -19,6 +19,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sheetPath = path.join(root, 'app/src/avatar/scheda-animazioni-v4.html');
 const systemPath = path.join(root, 'app/src/avatar/character-system.js');
 const outPath = path.join(root, 'app/public/prototipi/personaggi-3d.html');
+// La stessa generazione alimenta la scheda Animazioni realmente caricata
+// dall'app: stanze 3D e movimenti extra non devono restare in un file morto.
+const appSheetPath = path.join(root, 'app/src/avatar/prototipo-personaggi-3d.html');
 
 const [sheet, system] = await Promise.all([
   readFile(sheetPath, 'utf8'),
@@ -554,4 +557,5 @@ if (/<script[^>]+src=/i.test(generated) || /<link[^>]+href=["']https?:/i.test(ge
 
 await mkdir(path.dirname(outPath), { recursive: true });
 await writeFile(outPath, generated);
+await writeFile(appSheetPath, generated);
 console.log(`Prototipo personaggi generato: ${path.relative(root, outPath)} (${Buffer.byteLength(generated)} byte)`);

@@ -89,6 +89,25 @@ body.app-speaking #userBubble{display:none!important}
 .studio-preset .row{display:flex;gap:8px;flex-wrap:wrap}
 .studio-preset button{min-height:44px;border-radius:12px;border:1px solid rgba(226,235,245,.25);background:rgba(255,255,255,.08);color:#fff;padding:9px 14px;font:inherit}
 .studio-preset button.primary{background:#7cc4ff;color:#0a1626;font-weight:700;border-color:transparent}
+/* Versione 0.19 — stile chiaro anche nelle schede avatar. Lo sfondo e le
+   stanze scelti restano quelli di Betty; pannelli e comandi diventano chiari. */
+#preview{background:linear-gradient(180deg,#bfe0ff,#eef7ff)}
+body{color:#17233b}
+#tabs{background:rgba(255,255,255,.92)!important;box-shadow:0 8px 26px rgba(31,64,110,.16)!important}
+section.panel{background:rgba(255,255,255,.94)!important;color:#17233b!important;box-shadow:0 14px 36px rgba(31,64,110,.16)!important}
+button{background:rgba(255,255,255,.92);color:#17233b;box-shadow:0 3px 12px rgba(31,64,110,.10)}
+button.on,#tabs button.on,#saveBtn{background:#2563eb!important;color:#fff!important}
+#tabs button{background:transparent;color:#5b6b82;box-shadow:none}
+.pills label,.backgroundChoice{background:#eef4fb!important;color:#17233b!important}
+.backgroundChoice.on{border-color:#2563eb!important;box-shadow:0 0 0 2px rgba(37,99,235,.25)!important}
+.swatch.on,.miniSwatch.on{border-color:#fff;box-shadow:0 0 0 2px #2563eb,0 0 0 4px #fff}
+.accRow{border-bottom-color:rgba(37,68,112,.14)}
+select,input[type="text"],input[type="number"]{background:#fff!important;color:#17233b!important}
+.studio-preset{background:rgba(238,245,252,.96);border-color:rgba(37,68,112,.16);color:#17233b}
+.studio-preset button{background:#fff;border-color:rgba(37,68,112,.18);color:#17233b}
+.studio-preset button.primary{background:#2563eb;color:#fff}
+#microSymbol{background:rgba(255,255,255,.92);border-color:rgba(37,99,235,.35);color:#2563eb;box-shadow:0 10px 26px rgba(31,64,110,.16)}
+#microSymbol.object{background:rgba(255,255,255,.94)}
 body.app-speaking.comic-on #app{top:128px!important}
 body.app-speaking #robotBubble{top:calc(10px + env(safe-area-inset-top))!important;max-width:min(62%,300px)!important;max-height:116px;overflow:hidden;font-size:14px!important;padding:9px 12px!important}
 body.app-speaking #emotionSymbols{top:calc(10px + env(safe-area-inset-top))!important;transform:scale(.72);transform-origin:top left}
@@ -238,6 +257,8 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
 
 /* Studio: nessuna icona sovrapposta. Gli oggetti sono geometria 3D nella
    scena e si toccano direttamente con il raycaster nella scheda animazioni. */
+/* Chiusura stile chiaro: vince sulle definizioni scure precedenti. */
+#microSymbol,#microSymbol.object{background:rgba(255,255,255,.94)!important;border-color:rgba(37,99,235,.35)!important;color:#2563eb!important}
 </style><script>
 (function () {
   var MOTIONS = ${JSON.stringify(MOTIONS)};

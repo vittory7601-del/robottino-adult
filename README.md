@@ -10,6 +10,21 @@ nessun servizio a pagamento o abbonamento, preferenza per funzionamento
 locale/offline, `main` mai modificato direttamente e nessun merge senza
 autorizzazione esplicita di Betty.
 
+Versione di lavoro 0.20.0 sul ramo `unificazione`: stile chiaro (0.19) più
+correzioni prioritarie di consolidamento. L'app si apre sempre in modalità
+Insieme; Adulti richiede un PIN adulto di sessione (salvato solo come hash).
+Passando a Insieme si chiudono pannelli sensibili, si fermano voce, ascolto,
+fotocamera e richieste IA in corso, e memoria/agenda/diario/impostazioni
+non sono raggiungibili; anche i comandi locali sensibili vengono rimandati.
+Le stanze 3D con oggetti toccabili e i 17 movimenti sono nella scheda
+Animazioni realmente caricata (rigenerata da `npm run build:characters`).
+Fotocamera: "Cosa vedi? (locale)" non invia nulla; solo il pulsante Gemini
+esplicito invia la foto a Google. Precache offline include le schede avatar
+reali, la versione è visibile nell'app e la CI gira su `unificazione`.
+Quando un'IA è collegata tramite API, Robottino riceve istruzioni diverse
+in Adulti e in Insieme (`app/src/assistant/robottinoPrompt.ts`); Gemini
+online resta bloccata in Insieme. Nessun merge senza autorizzazione esplicita.
+
 ## Stato al 18 dicembre 2026
 
 | Fase | Stato | Contenuto |

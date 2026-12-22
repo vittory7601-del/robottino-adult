@@ -56,6 +56,11 @@ import {
   type LocalAiSettings,
 } from './assistant/localAi';
 import { askGeminiText, geminiOnlineAllowed, loadGeminiSettings } from './assistant/geminiAi';
+import {
+  ADULT_PIN_STORAGE_KEY, APP_MODE_STORAGE_KEY, TOGETHER_DEFERRAL_REPLY,
+  initialAppMode, isSensitiveInTogetherMode, isSensitivePanel,
+  isValidAdultPin, type AppMode,
+} from './assistant/appMode';
 import { formatTimerRemaining, parseTimerCommand } from './assistant/timer';
 import {
   azioneStanzaById, parseStanzaCommand, stanzaById, type AzioneStanzaId, type RichiestaStanza,
@@ -301,23 +306,21 @@ export default function App() {
   const [cameraPhotoPresent, setCameraPhotoPresent] = useState(false);
   const [historyCount, setHistoryCount] = useState(0);
   const [localAiSettings, setLocalAiSettings] = useState<LocalAiSettings>(() => loadLocalAiSettings());
-  const [appMode, setAppMode] = useState<'adulti' | 'insieme'>(() => {
-    try {
-      return window.localStorage.getItem('robottino-adult-mode-v1') === 'insieme' ? 'insieme' : 'adulti';
-    } catch {
-      return 'adulti';
-    }
+  const [appMode, setAppMode] = useState<AppMode>(() => initialAppMode());
+  const appModeRef = useRef<AppMode>('insieme');
+  const [adultGateOpen, setAdultGateOpen] = useState(false);
+  const [adultPinDraft, setAdultPinDraft] = useState('');
+  const [adultPinConfirm, setAdultPinConfirm] = useState('');
+  const [adultGateError, setAdultGateError] = useState('');
+  const [adultPinSet, setAdultPinSet] = useState(() => {
+    try { return Boolean(window.localStorage.getItem(ADULT_PIN_STORAGE_KEY)); }
+    catch { return false; }
   });
-  const toggleAppMode = useCallback(() => {
-    setAppMode((prev) => {
-      const next = prev === 'adulti' ? 'insieme' : 'adulti';
-      try {
-        window.localStorage.setItem('robottino-adult-mode-v1', next);
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+  // Incrementato a ogni cambio modalità: le risposte IA partite nella
+  // modalità precedente non devono mai arrivare nella nuova.
+  const aiGenerationRef = useRef(0);
+  useEffect(() => {
+    try { window.localStorage.setItem(APP_MODE_STORAGE_KEY, 'insieme'); } catch { /* ignore */ }
   }, []);
   const [timerLabel, setTimerLabel] = useState('');
   const [timerRemainingMs, setTimerRemainingMs] = useState(0);
@@ -677,6 +680,79 @@ export default function App() {
     if (savePreference && !speakingRef.current) activateMicroById('ai.microphone-off', true);
   };
 
+  const hashAdultPin = async (pin: string): Promise<string> => {
+    const data = new TextEncoder().encode(`robottino-adult-pin:${pin}`);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  };
+
+  /** Passaggio sicuro a Insieme: pulisce scena, voce, IA e contenuti adulti. */
+  const enterTogetherMode = () => {
+    aiGenerationRef.current += 1;
+    localAiAbortRef.current?.abort();
+    speechRef.current?.stop();
+    speakingRef.current = false;
+    setSpeaking(false);
+    stopContinuousListening('Modalità Insieme: ascolto continuo fermato.', false);
+    recognitionRef.current?.cancel();
+    pendingConfirmRef.current = null;
+    setPendingProposal(null);
+    pendingProposalRef.current = null;
+    setDueAlert(null);
+    setMessages([]);
+    setPanel((current) => (isSensitivePanel(current) || current === 'chat' ? null : current));
+    setSheetUi(null);
+    appModeRef.current = 'insieme';
+    setAppMode('insieme');
+    try { window.localStorage.setItem(APP_MODE_STORAGE_KEY, 'insieme'); } catch { /* ignore */ }
+  };
+
+  const handleModeToggle = () => {
+    if (appModeRef.current === 'adulti') {
+      enterTogetherMode();
+    } else {
+      setAdultPinDraft('');
+      setAdultPinConfirm('');
+      setAdultGateError('');
+      setAdultGateOpen(true);
+    }
+  };
+
+  const submitAdultGate = async () => {
+    if (!isValidAdultPin(adultPinDraft)) {
+      setAdultGateError('Il PIN deve avere da 4 a 8 cifre.');
+      return;
+    }
+    try {
+      const hash = await hashAdultPin(adultPinDraft);
+      const saved = window.localStorage.getItem(ADULT_PIN_STORAGE_KEY);
+      if (saved) {
+        if (saved !== hash) {
+          setAdultGateError('PIN non corretto. Resto in modalità Insieme.');
+          return;
+        }
+      } else {
+        if (adultPinDraft !== adultPinConfirm) {
+          setAdultGateError('I due PIN non coincidono: riprova.');
+          return;
+        }
+        window.localStorage.setItem(ADULT_PIN_STORAGE_KEY, hash);
+        setAdultPinSet(true);
+      }
+    } catch {
+      setAdultGateError('Non riesco a verificare il PIN su questo browser.');
+      return;
+    }
+    aiGenerationRef.current += 1;
+    setAdultGateOpen(false);
+    setAdultPinDraft('');
+    setAdultPinConfirm('');
+    setMessages([]);
+    appModeRef.current = 'adulti';
+    setAppMode('adulti');
+    try { window.localStorage.setItem(APP_MODE_STORAGE_KEY, 'adulti'); } catch { /* ignore */ }
+  };
+
   const startContinuousListening = () => {
     const saved = saveVoiceSettings({ ...voiceSettingsRef.current, continuousListening: true });
     voiceSettingsRef.current = saved;
@@ -993,6 +1069,7 @@ export default function App() {
   };
 
   const togglePanel = (next: Exclude<Panel, null>) => {
+    if (appModeRef.current === 'insieme' && isSensitivePanel(next)) return;
     if (panel === 'chat' && next !== 'chat') stopVoiceAndListening();
     if (panel === 'chat' && next === 'chat') stopVoiceAndListening();
     if (panel === 'benessere' && next !== 'benessere') speechRef.current?.stop();
@@ -2479,6 +2556,17 @@ export default function App() {
     }
 
     const normalized = normalize(text);
+    if (appModeRef.current === 'insieme' && isSensitiveInTogetherMode(text)) {
+      const replyTime = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+      setMessages((prev) => [...prev.slice(-99),
+        { id: ++messageId.current, role: 'user' as const, text, time: replyTime },
+        { id: ++messageId.current, role: 'robot' as const, text: TOGETHER_DEFERRAL_REPLY, time: replyTime }]);
+      avatarRef.current?.sendExpression('calmo');
+      if (voiceSettingsRef.current.enabled) {
+        speakReply(TOGETHER_DEFERRAL_REPLY, voiceSettingsRef.current, toneFor('conversation'));
+      }
+      return;
+    }
     let suppressSpeech = false;
     let voiceHandled = false;
     let voicePromise: Promise<{ reply: string; toneKind: 'completed' | 'neutral' | 'confirmation' | 'error' }> | null = null;
@@ -3253,6 +3341,7 @@ export default function App() {
     if (result.needsPersonalisation || shouldSpeak) {
       avatarRef.current?.sendAssistantCommand({ type: 'emotion', value: 'ascolto' });
     }
+    const aiGeneration = aiGenerationRef.current;
     const deliverReply = (
       finalResult: typeof result,
       toneOverride?: {
@@ -3261,6 +3350,11 @@ export default function App() {
         transformText?: boolean;
       },
     ) => {
+      if (aiGeneration !== aiGenerationRef.current) {
+        thinkingRef.current = false;
+        setThinking(false);
+        return;
+      }
       const finalToneKind = toneOverride?.kind ?? toneKind;
       const finalTone = toneFor(finalToneKind, toneOverride?.outcome ?? toneOutcome);
       const finalReply = applyToneToText(finalResult.reply, finalTone, finalToneKind, {
@@ -3349,7 +3443,7 @@ export default function App() {
           activateMicroById('ai.data-processing', true);
         }
       }, 900);
-      void askLocalAi(localAiSettingsRef.current, text, { signal: controller.signal })
+      void askLocalAi(localAiSettingsRef.current, text, { signal: controller.signal, mode: appMode })
         .then((reply) => {
           lastReplyRef.current = reply;
           const now = Date.now();
@@ -3397,7 +3491,7 @@ export default function App() {
         });
     } else if (stillFallback && localAiCandidate && geminiOnlineAllowed() && loadGeminiSettings().enabled && loadGeminiSettings().apiKey) {
       const gemini = loadGeminiSettings();
-      void askGeminiText(text, gemini)
+      void askGeminiText(text, gemini, undefined, appMode)
         .then((reply) => {
           if (reply.ok) {
             lastReplyRef.current = reply.text;
@@ -3581,10 +3675,38 @@ export default function App() {
         type="button"
         className={`app-mode-toggle is-${appMode}`}
         aria-label={appMode === 'adulti' ? 'Modalità Adulti attiva, tocca per passare a Insieme' : 'Modalità Insieme attiva, tocca per passare a Adulti'}
-        onClick={toggleAppMode}
+        onClick={handleModeToggle}
       >
         {appMode === 'adulti' ? 'Adulti' : 'Insieme'}
       </button>
+      <span className="app-version" aria-label={`Versione ${__APP_VERSION__}`}>v{__APP_VERSION__}</span>
+      {adultGateOpen && (
+        <section className="panel adult-gate" role="alertdialog" aria-label="Passaggio a modalità Adulti">
+          <strong>{adultPinSet ? 'Modalità Adulti' : 'Crea il PIN adulto'}</strong>
+          <p>{adultPinSet
+            ? 'Inserisci il PIN adulto. L’app si apre sempre in Insieme, così la bambina non trova contenuti da grandi.'
+            : 'Scegli un PIN da 4 a 8 cifre: servirà ogni volta per passare da Insieme ad Adulti. Se lo dimentichi, va cancellato dai dati del sito.'}</p>
+          <label>
+            PIN
+            <input type="password" inputMode="numeric" autoComplete="off"
+              value={adultPinDraft} onChange={(e) => setAdultPinDraft(e.target.value.replace(/\D/g, '').slice(0, 8))} />
+          </label>
+          {!adultPinSet && (
+            <label>
+              Ripeti PIN
+              <input type="password" inputMode="numeric" autoComplete="off"
+                value={adultPinConfirm} onChange={(e) => setAdultPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 8))} />
+            </label>
+          )}
+          {adultGateError && <p role="alert">{adultGateError}</p>}
+          <div className="organizer-actions wrap">
+            <button type="button" className="on" onClick={() => void submitAdultGate()}>
+              {adultPinSet ? 'Entra in Adulti' : 'Salva PIN ed entra'}
+            </button>
+            <button type="button" onClick={() => setAdultGateOpen(false)}>Resta in Insieme</button>
+          </div>
+        </section>
+      )}
 
       {panel === null && (
         <div className="robottino-objects-dock" role="group" aria-label="Oggetti interattivi vicino a Robottino">
@@ -3624,16 +3746,18 @@ export default function App() {
               <span>Studio</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              avatarRef.current?.sendExpression('ascolta');
-              setPanel('fotocamera');
-            }}
-          >
-            <span aria-hidden="true">📷</span>
-            <span>Occhi</span>
-          </button>
+          {appMode === 'adulti' && (
+            <button
+              type="button"
+              onClick={() => {
+                avatarRef.current?.sendExpression('ascolta');
+                setPanel('fotocamera');
+              }}
+            >
+              <span aria-hidden="true">📷</span>
+              <span>Occhi</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -3663,7 +3787,7 @@ export default function App() {
         </button>
       )}
 
-      {dueAlert && (
+      {dueAlert && appMode === 'adulti' && (
         <section className="due-alert" role="alertdialog" aria-label={dueAlert.title}>
           <strong>{dueAlert.title}</strong>
           <p>{dueAlert.text}</p>
@@ -4009,7 +4133,7 @@ export default function App() {
         </div>
       )}
 
-      {(panel === 'organizza' || visitedPanels.includes('organizza')) && (
+      {appMode === 'adulti' && (panel === 'organizza' || visitedPanels.includes('organizza')) && (
         <div className="panel-shell" hidden={panel !== 'organizza'}>
           <Suspense fallback={<section className="panel" aria-label="Organizza"><p role="status">Carico…</p></section>}>
         <OrganizerPanel
@@ -4091,7 +4215,7 @@ export default function App() {
         </div>
       )}
 
-      {(panel === 'benessere' || visitedPanels.includes('benessere')) && (
+      {appMode === 'adulti' && (panel === 'benessere' || visitedPanels.includes('benessere')) && (
         <div className="panel-shell" hidden={panel !== 'benessere'}>
           <Suspense fallback={<section className="panel" aria-label="Benessere"><p role="status">Carico…</p></section>}>
         <WellbeingPanel
@@ -4157,7 +4281,7 @@ export default function App() {
         </div>
       )}
 
-      {(panel === 'fotocamera' || visitedPanels.includes('fotocamera')) && (
+      {appMode === 'adulti' && (panel === 'fotocamera' || visitedPanels.includes('fotocamera')) && (
         <div className="panel-shell" hidden={panel !== 'fotocamera'}>
           <Suspense fallback={<section className="panel" aria-label="Fotocamera"><p role="status">Carico…</p></section>}>
       <CameraPanel
@@ -4173,7 +4297,7 @@ export default function App() {
         </div>
       )}
 
-      {(panel === 'dati' || visitedPanels.includes('dati')) && (
+      {appMode === 'adulti' && (panel === 'dati' || visitedPanels.includes('dati')) && (
         <div className="panel-shell" hidden={panel !== 'dati'}>
         <Suspense fallback={<section className="panel data-panel" aria-label="Dati e privacy"><p role="status">Carico Dati e privacy…</p></section>}>
           <DataPanel
@@ -4255,14 +4379,16 @@ export default function App() {
           <div className="altro-grid">
             <button type="button" onClick={() => togglePanel('studio')}>Studio: storie e aiuto</button>
             <button type="button" className={sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={sheetUi === 'animazioni'} onClick={() => toggleSheet('animazioni')}>Animazioni</button>
-            <button type="button" onClick={() => togglePanel('organizza')}>Organizza</button>
-            <button type="button" onClick={() => togglePanel('benessere')}>Benessere</button>
-            <button type="button" onClick={() => togglePanel('fotocamera')}>Fotocamera</button>
             {appMode === 'adulti' && (
-              <button type="button" onClick={() => togglePanel('dati')}>Dati</button>
+              <>
+                <button type="button" onClick={() => togglePanel('organizza')}>Organizza</button>
+                <button type="button" onClick={() => togglePanel('benessere')}>Benessere</button>
+                <button type="button" onClick={() => togglePanel('fotocamera')}>Fotocamera</button>
+                <button type="button" onClick={() => togglePanel('dati')}>Dati</button>
+                <button type="button" onClick={applyStudioPreset}>Studio moderno</button>
+                <button type="button" disabled={!studioSnapshot} onClick={restoreStudioPreset}>Ripristina precedente</button>
+              </>
             )}
-            <button type="button" onClick={applyStudioPreset}>Studio moderno</button>
-            <button type="button" disabled={!studioSnapshot} onClick={restoreStudioPreset}>Ripristina precedente</button>
           </div>
           <PwaStatus mode="full" />
         </section>

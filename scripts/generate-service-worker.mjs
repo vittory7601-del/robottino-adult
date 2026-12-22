@@ -38,7 +38,7 @@ const isEssential = (rel) =>
   || rel === 'icons/icon-512.png' || rel === 'icons/maskable-192.png'
   || rel === 'icons/maskable-512.png'
   || /^assets\/index-[^/]+\.(js|css)$/.test(rel)
-  || /^assets\/scheda-animazioni-[^/]+\.js$/.test(rel)
+  || /^assets\/(?:prototipo-personaggi-3d|scheda-personalizzazione-v23)-[^/]+\.js$/.test(rel)
   || /^assets\/AssistantPanel-[^/]+\.js$/.test(rel)
   || /^assets\/StudioPanel-[^/]+\.js$/.test(rel);
 const precacheFiles = allFiles.filter((file) => {

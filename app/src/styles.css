@@ -1137,3 +1137,159 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   border-color:rgba(167,139,250,.75);
   background:rgba(76,29,149,.78);
 }
+
+/* Versione 0.19 — stile chiaro.
+   Tema unico chiaro per interfaccia, pannelli e controlli. Gli sfondi e le
+   stanze 3D scelti da Betty restano invariati; cambia la cornice dell'app,
+   con superfici bianche/azzurre, testo blu notte e contrasti leggibili. */
+:root{
+  color-scheme:light;
+  --ink:#17233b;
+  --text:#17233b;
+  --muted:#5b6b82;
+  --line:rgba(37,68,112,.16);
+  --glass:rgba(255,255,255,.94);
+  --glass-soft:rgba(238,245,252,.92);
+  --accent:#2563eb;
+  --accent-ink:#fff;
+  --light-card:#fff;
+  --light-card-soft:#eef4fb;
+  --light-shadow:0 14px 36px rgba(31,64,110,.16);
+}
+html{background:#eaf3fc}
+body{background:linear-gradient(180deg,#dceeff,#f4f9ff);color:var(--ink)}
+a{color:#1d4ed8}
+button{
+  border-color:rgba(37,68,112,.18);
+  background:rgba(255,255,255,.88);
+  color:var(--ink);
+  box-shadow:0 3px 12px rgba(31,64,110,.08);
+}
+button:hover{border-color:rgba(37,99,235,.38)}
+button.on,.bottom-bar button.on{
+  background:var(--accent);
+  border-color:transparent;
+  color:#fff;
+  opacity:1;
+}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{
+  outline:3px solid rgba(37,99,235,.55);
+  outline-offset:2px;
+  box-shadow:0 0 0 5px rgba(147,197,253,.35);
+}
+input,select,textarea{
+  background:#fff!important;
+  color:var(--ink)!important;
+  border-color:rgba(37,68,112,.24)!important;
+}
+input::placeholder,textarea::placeholder{color:#7a8aa0}
+.panel,.chat-panel,.organizer-panel,.wellbeing-panel,.camera-panel,.data-panel,
+.pwa-help,.due-alert,.voice-settings-body{
+  background:var(--glass);
+  color:var(--ink);
+  border:1px solid var(--line);
+  box-shadow:var(--light-shadow);
+  backdrop-filter:blur(14px) saturate(1.08);
+  -webkit-backdrop-filter:blur(14px) saturate(1.08);
+}
+.bottom-bar{
+  background:rgba(255,255,255,.92);
+  border-top:1px solid var(--line);
+  box-shadow:0 -8px 28px rgba(31,64,110,.10);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+.bottom-bar button{background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}
+.bottom-bar button.on{background:#dbeafe;color:#1d4ed8;box-shadow:inset 0 0 0 1px rgba(37,99,235,.22)}
+.dock-handle span{background:rgba(91,107,130,.45);box-shadow:none}
+.chat-bubble.user{background:#dbeafe;color:#17233b}
+.chat-bubble.robot{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.chat-panel .chat-empty,.chat-panel .voice-status,.chat-panel .voice-tools-title{color:var(--ink)}
+.chat-panel .chat-messages{border-color:var(--line)}
+.chat-panel .chat-quick button,.chat-panel .voice-bar .voice-action,
+.chat-panel .voice-settings summary{
+  background:var(--light-card-soft)!important;
+  border-color:var(--line)!important;
+  color:var(--ink)!important;
+}
+.chat-heading-mark{background:#dbeafe;color:#1d4ed8}
+.memory-panel,.local-ai-panel,.organizer-card,.wellbeing-card,.camera-card,
+.data-card,.data-grid>div,.studio-card,.character-card,.micro-card{
+  background:var(--light-card);
+  border-color:var(--line);
+  color:var(--ink);
+}
+.memory-list li,.organizer-list li,.wellbeing-list li,.camera-codes>div,
+.data-delete-list>div,.studio-object,.micro-grid button,.motion-grid button{
+  background:var(--light-card-soft);
+  border-color:var(--line);
+  color:var(--ink);
+}
+.memory-proposal,.wellbeing-game,.data-status{background:#dbeafe;color:var(--ink)}
+.data-preview{background:#dcfce7;color:#14532d;border-color:#86efac}
+.memory-actions button.danger,.organizer-actions button.danger,.data-delete-list button.danger{
+  background:#fff1f2;color:#be123c;border-color:#fecdd3;
+}
+.pwa-status-row{
+  background:var(--glass);
+  border-color:var(--line);
+  color:var(--ink);
+  box-shadow:0 8px 24px rgba(31,64,110,.12);
+}
+.pwa-status-row .pwa-update{background:var(--accent);color:#fff}
+.speaking-stop,.continuous-listening-indicator button{background:var(--accent);color:#fff}
+.continuous-listening-indicator,.local-ai-indicator{
+  background:rgba(255,255,255,.95);
+  border-color:var(--line);
+  color:var(--ink);
+  box-shadow:0 10px 28px rgba(31,64,110,.16);
+}
+.continuous-toggle{background:var(--light-card-soft);border-color:var(--line);color:var(--ink)}
+.continuous-toggle.on{background:#dbeafe;border-color:rgba(37,99,235,.45);color:#1d4ed8}
+.local-ai-indicator.is-connected{background:#f0fdf4;border-color:#86efac;color:#14532d}
+.local-ai-indicator.is-unreachable{background:#fff1f2;border-color:#fda4af;color:#881337}
+.local-ai-indicator.is-checking{background:#fefce8;border-color:#fde68a;color:#713f12}
+.character-card.on{background:#dbeafe;border-color:#60a5fa;box-shadow:inset 0 0 0 1px rgba(37,99,235,.25)}
+.character-card-icon{background:#fff}
+.character-card-check{color:#2563eb}
+.micro-search,.micro-category-filter select,.studio-field select,.studio-field textarea,.character-picker{
+  background:#fff!important;color:var(--ink)!important;border-color:var(--line)!important;
+}
+.micro-favorite.on{color:#b45309;outline-color:rgba(245,158,11,.55)}
+.camera-live.on{color:#15803d}
+.camera-preview{background:#e2e8f0;border-color:var(--line);box-shadow:0 10px 26px rgba(31,64,110,.14)}
+.camera-photo{background:#f8fafc}
+.camera-peek-tag{background:rgba(255,255,255,.92);color:var(--ink);border-color:var(--line)}
+.robottino-timer-pill,.robottino-objects-dock button,.app-mode-toggle{
+  background:rgba(255,255,255,.94);
+  border-color:var(--line);
+  color:var(--ink);
+  box-shadow:0 10px 28px rgba(31,64,110,.16);
+}
+.robottino-timer-pill button{background:var(--light-card-soft);border-color:var(--line);color:var(--ink)}
+.app-mode-toggle.is-insieme{background:#ede9fe;border-color:#c4b5fd;color:#5b21b6}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important}
+}
+
+/* Superfici aggiuntive della versione corrente, sempre in stile chiaro. */
+.panel-shell,.altro-panel,.micro-panel,.characters-panel,.studio-panel{
+  background:var(--glass);color:var(--ink);border-color:var(--line);box-shadow:var(--light-shadow);
+}
+.studio-block,.wellbeing-block,.camera-drawer,.camera-tools,.camera-analysis{
+  background:var(--light-card);border-color:var(--line);color:var(--ink);
+}
+.altro-grid button,.studio-tabs button,.studio-actions button,.studio-grid button{
+  background:var(--light-card-soft);border-color:var(--line);color:var(--ink);
+}
+.altro-grid button.on,.studio-tabs button.on{background:#dbeafe;color:#1d4ed8}
+.thinking-stop{background:var(--accent);color:#fff}
+
+/* 0.20 — versione visibile e gate adulto */
+.app-version{position:fixed;top:calc(env(safe-area-inset-top,0px) + 52px);left:16px;z-index:44;
+  font-size:.68rem;font-weight:700;color:#475569;background:rgba(255,255,255,.72);
+  padding:2px 7px;border-radius:999px;pointer-events:none}
+.adult-gate{display:grid;gap:10px}
+.adult-gate label{display:grid;gap:4px;font-weight:650}
+.adult-gate input{font-size:1.15rem;letter-spacing:.35em;padding:10px 12px;border-radius:12px;
+  border:1px solid #b6cbe4;background:#fff;color:#17233b}

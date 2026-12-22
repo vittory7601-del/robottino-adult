@@ -10,6 +10,8 @@
  * - nessun log della chiave o delle risposte.
  */
 
+import { buildRobottinoSystemPrompt, type RobottinoAppMode } from './robottinoPrompt';
+
 export const GEMINI_MODEL = 'gemini-2.5-flash-lite';
 export const GEMINI_STORAGE_KEY = 'robottino-adult-gemini-v1';
 
@@ -44,9 +46,9 @@ export function loadGeminiSettings(): GeminiSettings {
  */
 export function geminiOnlineAllowed(): boolean {
   try {
-    return window.localStorage.getItem('robottino-adult-mode-v1') !== 'insieme';
+    return window.localStorage.getItem('robottino-adult-mode-v1') === 'adulti';
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -133,6 +135,7 @@ export async function askGeminiText(
   prompt: string,
   settings: GeminiSettings,
   signal?: AbortSignal,
+  mode: RobottinoAppMode = 'adulti',
 ): Promise<{ ok: true; text: string } | { ok: false; message: string }> {
   const key = settings.apiKey.trim();
   if (!settings.enabled || !key) {
@@ -142,6 +145,11 @@ export async function askGeminiText(
   if (!cleanPrompt) {
     return { ok: false, message: 'Scrivi prima una domanda.' };
   }
+  if (mode === 'insieme') {
+    // Privacy: con la bambina presente nessuna domanda viene inviata online.
+    // In modalità Insieme si usa l'IA locale con il prompt dedicato.
+    return { ok: false, message: 'In modalità Insieme Gemini resta spenta: uso solo Robottino locale.' };
+  }
   try {
     const response = await fetch(geminiEndpoint(), {
       method: 'POST',
@@ -150,13 +158,12 @@ export async function askGeminiText(
         'x-goog-api-key': key,
       },
       body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: buildRobottinoSystemPrompt(mode) }],
+        },
         contents: [
           {
-            parts: [
-              {
-                text: `Sei Robottino, un assistente amichevole e conciso. Rispondi in italiano semplice e diretto (massimo 3 brevi frasi).\n\nDomanda: ${cleanPrompt}`,
-              },
-            ],
+            parts: [{ text: cleanPrompt }],
           },
         ],
         generationConfig: { maxOutputTokens: 240 },

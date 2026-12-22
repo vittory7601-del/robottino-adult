@@ -259,6 +259,7 @@ export default function AssistantPanel({
         </p>
       )}
 
+      {sensitiveSettingsAllowed && (
       <details className="local-ai-panel">
         <summary>IA locale {localAiSettings.enabled ? 'accesa' : 'spenta'}</summary>
         <div className="local-ai-body">
@@ -320,6 +321,7 @@ export default function AssistantPanel({
           </p>
         </div>
       </details>
+      )}
 
       {sensitiveSettingsAllowed ? (
       <details className="local-ai-settings">
@@ -414,10 +416,11 @@ export default function AssistantPanel({
       </details>
       ) : (
         <p className="memory-privacy">
-          Chiave API, Dati e privacy sono disponibili solo in modalità Adulti. Tocca l’interruttore in alto a sinistra per aprirli.
+          Memoria, impostazioni IA, Dati e privacy sono disponibili solo in modalità Adulti (PIN adulto).
         </p>
       )}
 
+      {sensitiveSettingsAllowed && (
       <MemoryPanel
         memories={memories}
         settings={memorySettings}
@@ -433,6 +436,7 @@ export default function AssistantPanel({
         onExport={onExportMemory}
         onImport={onImportMemory}
       />
+      )}
 
 
     </section>

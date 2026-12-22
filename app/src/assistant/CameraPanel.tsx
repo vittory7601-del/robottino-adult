@@ -249,7 +249,7 @@ export default function CameraPanel({
     }
   }, [drawEdited, photo]);
 
-  const analyzeCanvas = useCallback(async (announce = true) => {
+  const analyzeCanvas = useCallback(async (announce = true, useGemini = false) => {
     const canvas = await drawEdited();
     if (!canvas) {
       setStatus('Prima scatta una foto o scegli un’immagine locale.');
@@ -271,7 +271,7 @@ export default function CameraPanel({
     if (announce) {
       const simple = describeSceneSimple(result);
       const gemini = loadGeminiSettings();
-      if (gemini.enabled && gemini.apiKey && geminiOnlineAllowed()) {
+      if (useGemini && gemini.enabled && gemini.apiKey && geminiOnlineAllowed()) {
         setStatus('Chiedo a Gemini 2.5 Flash-Lite cosa vede…');
         const dataUrl = sample.toDataURL('image/jpeg', 0.8);
         const base64 = dataUrl.split(',')[1] ?? '';
@@ -293,7 +293,7 @@ export default function CameraPanel({
     }
   }, [drawEdited, onAvatarCue]);
 
-  const analyzeLiveFrame = useCallback(async () => {
+  const analyzeLiveFrame = useCallback(async (useGemini = false) => {
     const video = videoRef.current;
     if (!cameraOn || !video || !video.videoWidth || !video.videoHeight) {
       setStatus('Apri “Modifica” per attivare la fotocamera o scegliere un’immagine locale.');
@@ -311,7 +311,7 @@ export default function CameraPanel({
     setAnalysis(result);
     const simple = describeSceneSimple(result);
     const gemini = loadGeminiSettings();
-    if (gemini.enabled && gemini.apiKey && geminiOnlineAllowed()) {
+    if (useGemini && gemini.enabled && gemini.apiKey && geminiOnlineAllowed()) {
       setStatus('Chiedo a Gemini 2.5 Flash-Lite cosa vede…');
       const dataUrl = sample.toDataURL('image/jpeg', 0.8);
       const base64 = dataUrl.split(',')[1] ?? '';
@@ -332,11 +332,11 @@ export default function CameraPanel({
     onAvatarCue('look', simple);
   }, [cameraOn, onAvatarCue]);
 
-  const whatDoYouSee = useCallback(() => {
+  const whatDoYouSee = useCallback((useGemini = false) => {
     if (photoRef.current) {
-      void analyzeCanvas(true);
+      void analyzeCanvas(true, useGemini);
     } else if (cameraOn) {
-      void analyzeLiveFrame();
+      void analyzeLiveFrame(useGemini);
     } else {
       setStatus('Apri “Modifica” per attivare la fotocamera o scegliere un’immagine locale.');
     }
@@ -673,14 +673,21 @@ export default function CameraPanel({
       </div>
       <p className="organizer-privacy">
         Il Robottino resta protagonista: si accende solo con il tuo tocco e la foto
-        resta solo in memoria di sessione (mai salvata né caricata).
+        resta solo in memoria di sessione. “Cosa vedi? (locale)” non invia nulla; solo “Descrivi con Gemini” invia la foto a Google, su tuo tocco esplicito.
       </p>
 
       <div className="organizer-actions">
         {(photo || cameraOn) && (
-          <button type="button" className="on" onClick={whatDoYouSee}>
-            Cosa vedi?
-          </button>
+          <>
+            <button type="button" className="on" onClick={() => whatDoYouSee(false)}>
+              Cosa vedi? (locale)
+            </button>
+            {geminiOnlineAllowed() && loadGeminiSettings().enabled && loadGeminiSettings().apiKey && (
+              <button type="button" onClick={() => whatDoYouSee(true)}>
+                Descrivi con Gemini (invia la foto a Google)
+              </button>
+            )}
+          </>
         )}
         <button
           type="button"

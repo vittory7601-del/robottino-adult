@@ -10,6 +10,8 @@
  * - non invia memoria, cronologia, organizzatore, foto o allegati.
  */
 
+import { buildRobottinoSystemPrompt, type RobottinoAppMode } from './robottinoPrompt';
+
 export interface LocalAiSettings {
   enabled: boolean;
   baseUrl: string;
@@ -21,12 +23,7 @@ export const DEFAULT_LOCAL_AI_SETTINGS: LocalAiSettings = {
 };
 
 const STORAGE_KEY = 'robottino-adult-ia-locale-v1';
-const SYSTEM_PROMPT = [
-  'Sei Robottino Adult, un piccolo assistente gentile.',
-  'Rispondi in italiano semplice e naturale, in modo breve e utile.',
-  'Non inventare fatti: se non sai qualcosa, dillo onestamente.',
-  'Non chiedere password, codici, documenti o dati sensibili.',
-].join(' ');
+// Il prompt cambia secondo la modalità Adulti/Insieme: vedi robottinoPrompt.ts.
 
 export type LocalAiErrorCode =
   | 'invalid-url'
@@ -52,6 +49,7 @@ export class LocalAiError extends Error {
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface LocalAiRequestOptions {
+  mode?: RobottinoAppMode;
   fetchFn?: FetchLike;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -369,7 +367,7 @@ export async function askLocalAi(
       body: JSON.stringify({
         model: 'local',
         messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'system', content: buildRobottinoSystemPrompt(options.mode ?? 'insieme') },
           { role: 'user', content: cleanMessage },
         ],
         temperature: 0.7,
