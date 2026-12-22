@@ -17,12 +17,11 @@ const check = (name, fn) => {
   console.log('PASS', name);
 };
 
-check('quattro stanze con oggetti e sei azioni', () => {
-  assert.deepEqual(mod.STANZE.map((s) => s.id), ['cucina', 'gioco', 'bagno', 'camera']);
-  assert.deepEqual(
-    mod.AZIONI_STANZA.map((a) => a.id),
-    ['mangiare', 'bere', 'giocare', 'costruire', 'lavarsi', 'dormire'],
-  );
+check('nove stanze con oggetti e sedici azioni', () => {
+  assert.deepEqual(mod.STANZE.map((s) => s.id), [
+    'cucina', 'gioco', 'bagno', 'camera', 'giardino', 'biblioteca', 'officina', 'spiaggia', 'spazio',
+  ]);
+  assert.equal(mod.AZIONI_STANZA.length, 16);
   const objectIds = new Set();
   const azioniUsate = new Set();
   for (const stanza of mod.STANZE) {
@@ -39,7 +38,7 @@ check('quattro stanze con oggetti e sei azioni', () => {
       azioniUsate.add(azione.id);
     }
   }
-  assert.equal(azioniUsate.size, 6, 'tutte e sei le azioni hanno un oggetto');
+  assert.equal(azioniUsate.size, 16, 'tutte e sedici le azioni hanno un oggetto');
 });
 
 check('macchina a stati: una azione alla volta', () => {
@@ -99,6 +98,23 @@ check('comando locale in italiano: stanze, azioni, ferma', () => {
   assert.deepEqual(p('stanza, ferma', true), { tipo: 'annulla' });
   assert.deepEqual(p('stanza, gioca con la palla', true), { tipo: 'azione', azioneId: 'giocare' });
   assert.equal(p('stanza, che bella giornata', true), null);
+
+  // Nuove stanze e nuove azioni.
+  assert.deepEqual(p('vai in giardino'), { tipo: 'vai', stanzaId: 'giardino' });
+  assert.deepEqual(p('vai in biblioteca'), { tipo: 'vai', stanzaId: 'biblioteca' });
+  assert.deepEqual(p('vai in officina'), { tipo: 'vai', stanzaId: 'officina' });
+  assert.deepEqual(p('vai in spiaggia'), { tipo: 'vai', stanzaId: 'spiaggia' });
+  assert.deepEqual(p('vai nello spazio'), { tipo: 'vai', stanzaId: 'spazio' });
+  assert.deepEqual(p('annaffia i fiori'), { tipo: 'azione', azioneId: 'annaffiare' });
+  assert.deepEqual(p('raccogli le mele'), { tipo: 'azione', azioneId: 'raccogliere' });
+  assert.deepEqual(p('leggi un libro'), { tipo: 'azione', azioneId: 'leggere' });
+  assert.deepEqual(p('ordina lo scaffale'), { tipo: 'azione', azioneId: 'ordinare' });
+  assert.deepEqual(p('ripara il piccolo robot'), { tipo: 'azione', azioneId: 'riparare' });
+  assert.deepEqual(p('dipingi con il pennello'), { tipo: 'azione', azioneId: 'dipingere' });
+  assert.deepEqual(p('fai un castello di sabbia'), { tipo: 'azione', azioneId: 'fare_castello' });
+  assert.deepEqual(p('naviga con la barchetta'), { tipo: 'azione', azioneId: 'navigare' });
+  assert.deepEqual(p('esplora il pianeta'), { tipo: 'azione', azioneId: 'esplorare' });
+  assert.deepEqual(p('saluta gli alieni'), { tipo: 'azione', azioneId: 'salutare_aliene' });
 });
 
 check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
@@ -108,21 +124,34 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
     assert.match(html, new RegExp(`baseId === ["']${id}["']`), `stanza 3D ${id}`);
     assert.match(html, new RegExp(`\\b${id}:\\s*\\{ wall:`), `palette ${id}`);
   }
-  for (const oggetto of ['piatto', 'bicchiere', 'palla', 'blocchi', 'lavandino', 'letto']) {
+  for (const oggetto of [
+    'piatto', 'bicchiere', 'palla', 'blocchi', 'lavandino', 'letto',
+    'annaffiatoio', 'albero', 'libro', 'scaffale', 'robot-Officina', 'tavolo-pittura',
+    'sabbia-castello', 'barchetta', 'pianeta', 'alieno',
+  ]) {
     assert.match(html, new RegExp(`studioAddTap\\(["']${oggetto}["']`), `tap 3D ${oggetto}`);
   }
   assert.match(html, /window\.__robottinoStanzaAction\s*=/);
   assert.match(html, /window\.__robottinoAnnullaStanza\s*=/);
+  assert.match(html, /window\.__robottinoVaiA\s*=/);
+  assert.match(html, /window\.__robottinoCentro\s*=/);
+  assert.match(html, /type\s*:\s*['"]stanza-sposta['"]/);
+  assert.match(html, /if \(stanzaAzione\) return false;/, 'azione in corso: il tocco non la interrompe');
   assert.match(html, /stanzaStep\(dt\)/);
   assert.match(html, /pose\.rootX \+ stanzaOffset\.x/);
   assert.match(html, /type\s*:\s*['"]stanza-finita['"]/);
   assert.match(bridge, /STANZA_OBJECTS/);
   assert.match(bridge, /STANZA_ACTIONS/);
   assert.match(bridge, /stanza-azione/);
-  assert.match(bridge, /'cucina-stanze': 1, 'camera-stanze': 1/);
+  assert.match(bridge, /stanza-vai-a/);
+  assert.match(bridge, /stanza-centro/);
+  for (const sceneId of mod.STANZE.map((s) => s.sceneId)) {
+    assert.ok(bridge.includes(`'${sceneId}': 1`) || bridge.includes(`${sceneId}: 1`), `ponte scena ${sceneId}`);
+  }
   assert.deepEqual(
     mod.STANZE.map((s) => s.sceneId),
-    ['cucina-stanze', 'gioco', 'bagno', 'camera-stanze'],
+    ['cucina-stanze', 'gioco', 'bagno', 'camera-stanze',
+      'giardino-stanze', 'biblioteca-stanze', 'officina-stanze', 'spiaggia-stanze', 'spazio-stanze'],
   );
 });
 
@@ -132,6 +161,7 @@ check('Studio e Stanze: la stanza 3D resta nella scheda Animazioni', () => {
   assert.match(app, /panel === 'studio' && view !== 'animazioni'/);
   assert.match(panel, /\['stanze', 'Stanze'\]/);
   assert.match(panel, /onStanzaAction/);
+  assert.match(panel, /onStanzaCenter/);
   assert.match(panel, /fermaAzioneStanza/);
   assert.match(panel, /stanzaCbRef\.current\.onStanzaCancel\(\)/);
   assert.doesNotMatch(panel, /setView\('personalizzazione'\)/, 'il pannello Studio non cambia scheda');

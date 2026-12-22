@@ -1,13 +1,18 @@
-// Stanze Robottino (22 dic 2026): quattro stanze con oggetti toccabili e
-// sei azioni, una alla volta. Logica pura, nessuna rete e nessun dato
+// Stanze Robottino (22 dic 2026): nove stanze con oggetti 3D toccabili e
+// sedici azioni, una alla volta. Logica pura, nessuna rete e nessun dato
 // personale salvato. Il prototipo originale non era disponibile nel
 // repository: stanze, oggetti e frasi sono ricostruiti dal piano
 // docs/STANZE-ROBOTTINO-ANALISI.md e restano facili da cambiare qui.
 
-export type StanzaId = 'cucina' | 'gioco' | 'bagno' | 'camera';
+export type StanzaId =
+  | 'cucina' | 'gioco' | 'bagno' | 'camera'
+  | 'giardino' | 'biblioteca' | 'officina' | 'spiaggia' | 'spazio';
 
 export type AzioneStanzaId =
-  | 'mangiare' | 'bere' | 'giocare' | 'costruire' | 'lavarsi' | 'dormire';
+  | 'mangiare' | 'bere' | 'giocare' | 'costruire' | 'lavarsi' | 'dormire'
+  | 'annaffiare' | 'raccogliere' | 'leggere' | 'ordinare'
+  | 'riparare' | 'dipingere' | 'fare_castello' | 'navigare'
+  | 'esplorare' | 'salutare_aliene';
 
 export type StanzaExpression = 'felice' | 'calmo' | 'sorpreso' | 'ascolta' | 'parla';
 
@@ -68,6 +73,46 @@ export const AZIONI_STANZA: AzioneStanza[] = [
     id: 'dormire', label: 'Dormire', frase: 'È ora di riposare: faccio la nanna e chiudo gli occhi.',
     espressione: 'calmo', movimento: 'sitting', durataMs: 2800,
   },
+  {
+    id: 'annaffiare', label: 'Annaffiare', frase: 'Do un po’ d’acqua ai fiori: crescano belli e verdi.',
+    espressione: 'felice', movimento: 'pick_object', durataMs: 2600,
+  },
+  {
+    id: 'raccogliere', label: 'Raccogliere', frase: 'Raccolgo una mela matta dal albero, con calma.',
+    espressione: 'sorpreso', movimento: 'pick_object', durataMs: 2400,
+  },
+  {
+    id: 'leggere', label: 'Leggere', frase: 'Apro un libro e leggo una pagina tranquilla.',
+    espressione: 'ascolta', movimento: 'sitting', durataMs: 3000,
+  },
+  {
+    id: 'ordinare', label: 'Ordinare', frase: 'Rimmetto i libri a posto, uno accanto all’altro.',
+    espressione: 'felice', movimento: 'pick_object', durataMs: 2600,
+  },
+  {
+    id: 'riparare', label: 'Riparare', frase: 'Stringo una vite e il piccolo robot torna a funzionare.',
+    espressione: 'sorpreso', movimento: 'pick_object', durataMs: 2800,
+  },
+  {
+    id: 'dipingere', label: 'Dipingere', frase: 'Dipinggo un colore chiaro sul legno, piano piano.',
+    espressione: 'felice', movimento: 'bravo', durataMs: 2600,
+  },
+  {
+    id: 'fare_castello', label: 'Fare il castello', frase: 'Costruisco un castello di sabbia con due torricelle.',
+    espressione: 'felice', movimento: 'pick_object', durataMs: 3000,
+  },
+  {
+    id: 'navigare', label: 'Navigare', frase: 'Salgo sulla barchetta e navigo vicino alla riva.',
+    espressione: 'felice', movimento: 'dance', durataMs: 2600,
+  },
+  {
+    id: 'esplorare', label: 'Esplorare', frase: 'Guardo le stelle e esploro il pianeta con curiosità.',
+    espressione: 'sorpreso', movimento: 'wave', durataMs: 2800,
+  },
+  {
+    id: 'salutare_aliene', label: 'Salutare gli alieni', frase: 'Ciao, amici delle stelle! Saluto con la mano.',
+    espressione: 'felice', movimento: 'wave', durataMs: 2400,
+  },
 ];
 
 export const STANZE: Stanza[] = [
@@ -99,6 +144,46 @@ export const STANZE: Stanza[] = [
     intro: 'Siamo in camera: tocca il letto per dormire.',
     oggetti: [
       { id: 'letto', label: 'Letto', azioneId: 'dormire' },
+    ],
+  },
+  {
+    id: 'giardino', label: 'Giardino', sceneId: 'giardino-stanze', background: 'giardino-parco',
+    intro: 'Siamo in giardino: tocca l’annaffiatoio o l’albero di mele.',
+    oggetti: [
+      { id: 'annaffiatoio', label: 'Annaffiatoio', azioneId: 'annaffiare' },
+      { id: 'albero', label: 'Albero di mele', azioneId: 'raccogliere' },
+    ],
+  },
+  {
+    id: 'biblioteca', label: 'Biblioteca', sceneId: 'biblioteca-stanze', background: 'biblioteca-elegante',
+    intro: 'Siamo in biblioteca: tocca il libro per leggere o lo scaffale per ordinare.',
+    oggetti: [
+      { id: 'libro', label: 'Libro', azioneId: 'leggere' },
+      { id: 'scaffale', label: 'Scaffale', azioneId: 'ordinare' },
+    ],
+  },
+  {
+    id: 'officina', label: 'Officina', sceneId: 'officina-stanze', background: 'studio-domestico',
+    intro: 'Siamo in officina: tocca il piccolo robot per ripararlo o il tavolo per dipingere.',
+    oggetti: [
+      { id: 'robot-Officina', label: 'Piccolo robot', azioneId: 'riparare' },
+      { id: 'tavolo-pittura', label: 'Tavolo da pittura', azioneId: 'dipingere' },
+    ],
+  },
+  {
+    id: 'spiaggia', label: 'Spiaggia', sceneId: 'spiaggia-stanze', background: 'spiaggia-tropicale',
+    intro: 'Siamo in spiaggia: tocca la sabbia per fare un castello o la barchetta per navigare.',
+    oggetti: [
+      { id: 'sabbia-castello', label: 'Sabbia', azioneId: 'fare_castello' },
+      { id: 'barchetta', label: 'Barchetta', azioneId: 'navigare' },
+    ],
+  },
+  {
+    id: 'spazio', label: 'Spazio', sceneId: 'spazio-stanze', background: 'ambiente-spaziale',
+    intro: 'Siamo nello spazio: tocca il pianeta per esplorare o l’alieno per salutare.',
+    oggetti: [
+      { id: 'pianeta', label: 'Pianeta', azioneId: 'esplorare' },
+      { id: 'alieno', label: 'Alieno', azioneId: 'salutare_aliene' },
     ],
   },
 ];
@@ -229,6 +314,16 @@ const PAROLE_AZIONE: Record<AzioneStanzaId, string[]> = {
   costruire: ['costruisci', 'costruire', 'costruiamo', 'blocchi', 'torre', 'impila', 'impilare'],
   lavarsi: ['lavati', 'lavare', 'laviamoci', 'lavarsi', 'lavandino', 'le mani', 'sapone'],
   dormire: ['dormi', 'dormire', 'dormiamo', 'letto', 'nanna', 'riposa', 'riposare', 'sonno'],
+  annaffiare: ['annaffia', 'annaffiare', 'annaffiamo', 'annaffiatoio', 'acqua ai fiori', 'innaffia'],
+  raccogliere: ['raccogli', 'raccogliere', 'raccogliamo', 'mela', 'mele', 'albero'],
+  leggere: ['leggi', 'leggere', 'leggiamo', 'libro', 'un libro', 'storia'],
+  ordinare: ['ordina', 'ordinare', 'ordiniamo', 'scaffale', 'a posto', 'riordina'],
+  riparare: ['ripara', 'riparare', 'ripariamo', 'vite', 'aggiusta'],
+  dipingere: ['dipingi', 'dipingere', 'dipingiamo', 'dipingo', 'colore', 'pennello'],
+  fare_castello: ['castello di sabbia', 'castello', 'sabbia'],
+  navigare: ['naviga', 'navigare', 'navighiamo', 'barchetta', 'barca', 'vela'],
+  esplorare: ['esplora', 'esplorare', 'esploriamo', 'pianeta', 'stelle'],
+  salutare_aliene: ['alieno', 'alieni', 'saluta gli alieni', 'ciao alieni'],
 };
 
 const PAROLE_ANNILLA = ['ferma', 'fermati', 'stop', 'annulla', 'basta', 'lascia perdere', 'interrompi'];
@@ -238,6 +333,11 @@ const PAROLE_STANZA: Record<StanzaId, string[]> = {
   gioco: ['sala giochi', 'stanza giochi', 'stanza dei giochi', 'angolo giochi', 'giochi'],
   bagno: ['bagno', 'bagnetto'],
   camera: ['camera', 'camera da letto', 'stanza da letto'],
+  giardino: ['giardino', 'orto', 'parco'],
+  biblioteca: ['biblioteca', 'libreria'],
+  officina: ['officina', 'laboratorio', 'garage'],
+  spiaggia: ['spiaggia', 'mare', 'riva'],
+  spazio: ['spazio', 'astronave', 'luna', 'pianeta'],
 };
 
 const VERBI_MOVIMENTO = ['vai', 'entra', 'andiamo', 'portami', 'apri', 'entriamo', 'torna', 'vieni'];

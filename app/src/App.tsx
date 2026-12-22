@@ -3608,6 +3608,9 @@ export default function App() {
             }
           }}
           onStanzaEvent={(tipo) => setStanzeEvent((previous) => ({ tipo, nonce: (previous?.nonce ?? 0) + 1 }))}
+          onStanzaMove={(x, z) => {
+            avatarRef.current?.sendAssistantCommand({ type: 'stanza-vai-a', x, z });
+          }}
           panelOpen={speaking ? false : panel === 'chat' || panel === 'personaggi' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
         />
       </section>
@@ -4363,6 +4366,7 @@ export default function App() {
                 avatarRef.current?.sendAssistantCommand({ type: 'stanza-azione', objectId, azioneId });
               }}
               onStanzaCancel={() => avatarRef.current?.sendAssistantCommand({ type: 'stanza-annulla' })}
+              onStanzaCenter={() => avatarRef.current?.sendAssistantCommand({ type: 'stanza-centro' })}
               onLampada={(evening) => {
                 snapshotVoiceUndo('lampada Biblioteca');
                 applyPersonalizationPatch(evening

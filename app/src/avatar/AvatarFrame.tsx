@@ -31,6 +31,8 @@ export type AssistantCommand =
   | { type: 'studio-scene'; value: string }
   | { type: 'stanza-azione'; objectId: string; azioneId: string }
   | { type: 'stanza-annulla' }
+  | { type: 'stanza-vai-a'; x: number; z: number }
+  | { type: 'stanza-centro' }
   | { type: 'character'; value: CharacterId };
 
 export interface AvatarHandle {
@@ -272,11 +274,23 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   var STUDIO_SCENE_IDS = {
     biblioteca: 1, giardino: 1, cucina: 1, spiaggia: 1, spazio: 1, aula: 1,
     officina: 1, salotto: 1, camera: 1, castello: 1, scrivania: 1, off: 1,
-    gioco: 1, bagno: 1, 'cucina-stanze': 1, 'camera-stanze': 1
+    gioco: 1, bagno: 1, 'cucina-stanze': 1, 'camera-stanze': 1,
+    'giardino-stanze': 1, 'biblioteca-stanze': 1, 'officina-stanze': 1,
+    'spiaggia-stanze': 1, 'spazio-stanze': 1
   };
   // Stanze Robottino: bersagli e azioni ammessi (tipi chiusi).
-  var STANZA_OBJECTS = { piatto:1, bicchiere:1, palla:1, blocchi:1, lavandino:1, letto:1 };
-  var STANZA_ACTIONS = { mangiare:1, bere:1, giocare:1, costruire:1, lavarsi:1, dormire:1 };
+  var STANZA_OBJECTS = {
+    piatto:1, bicchiere:1, palla:1, blocchi:1, lavandino:1, letto:1,
+    annaffiatoio:1, albero:1, libro:1, scaffale:1,
+    'robot-Officina':1, 'tavolo-pittura':1, 'sabbia-castello':1, barchetta:1,
+    pianeta:1, alieno:1
+  };
+  var STANZA_ACTIONS = {
+    mangiare:1, bere:1, giocare:1, costruire:1, lavarsi:1, dormire:1,
+    annaffiare:1, raccogliere:1, leggere:1, ordinare:1,
+    riparare:1, dipingere:1, fare_castello:1, navigare:1,
+    esplorare:1, salutare_aliene:1
+  };
   var pending = [];
   function clickSelector(selector) {
     var btn = document.querySelector(selector);
@@ -633,6 +647,16 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     window.__robottinoAnnullaStanza();
     return true;
   }
+  function runStanzaMove(x, z) {
+    if (typeof x !== 'number' || typeof z !== 'number' ||
+        !isFinite(x) || !isFinite(z) || Math.abs(x) > 3 || Math.abs(z) > 3) return false;
+    if (typeof window.__robottinoVaiA !== 'function') return false;
+    return !!window.__robottinoVaiA(x, z);
+  }
+  function runStanzaCenter() {
+    if (typeof window.__robottinoCentro !== 'function') return false;
+    return !!window.__robottinoCentro();
+  }
   function runCommand(command) {
     if (command.kind === 'character') {
       var characterApplied = typeof window.__robottinoSetCharacter === 'function' &&
@@ -671,6 +695,8 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     if (command.kind === 'studio-scene') return renderStudioScene(command.value);
     if (command.kind === 'stanza-azione') return runStanzaAction(command.objectId, command.azioneId);
     if (command.kind === 'stanza-annulla') return cancelStanzaAction();
+    if (command.kind === 'stanza-vai-a') return runStanzaMove(command.x, command.z);
+    if (command.kind === 'stanza-centro') return runStanzaCenter();
     return true;
   }
   function describeCommand(command) {
@@ -735,6 +761,13 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
       return;
     } else if (data.type === 'stanza-annulla') {
       queue({ kind: 'stanza-annulla' });
+      return;
+    } else if (data.type === 'stanza-vai-a' && typeof data.x === 'number' && typeof data.z === 'number' &&
+        isFinite(data.x) && isFinite(data.z) && Math.abs(data.x) <= 3 && Math.abs(data.z) <= 3) {
+      queue({ kind: 'stanza-vai-a', x: data.x, z: data.z });
+      return;
+    } else if (data.type === 'stanza-centro') {
+      queue({ kind: 'stanza-centro' });
       return;
     } else if (data.type === 'motion' && MOTIONS.indexOf(data.value) >= 0) {
       queue({ kind: 'motion', value: data.value });
@@ -922,12 +955,14 @@ interface Props {
   onStudioObject?: (objectId: string) => void;
   /** Stanze Robottino: fine naturale o annullamento di un'azione 3D. */
   onStanzaEvent?: (event: 'finita' | 'annullata') => void;
+  /** Stanze e sfondi: tocco libero che sposta il Robottino nel punto 3D. */
+  onStanzaMove?: (x: number, z: number) => void;
   /** Optional bridge/load failures (command timeout, sheet load error). */
   onBridgeError?: (error: AvatarBridgeError) => void;
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, character, onCharacterResult, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onStanzaEvent, onBridgeError },
+  { view, character, onCharacterResult, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onStanzaEvent, onStanzaMove, onBridgeError },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -1028,6 +1063,8 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
         value?: string;
         reason?: string;
         kind?: string;
+        x?: number;
+        z?: number;
       };
       if (data?.source === 'robottino-avatar' && data.type === 'view') {
         if (data.value === 'animazioni' || data.value === 'personalizzazione') {
@@ -1041,6 +1078,11 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       if (data?.source === 'robottino-avatar' && data.type === 'studio-object' && typeof data.value === 'string') onStudioObject?.(data.value);
       if (data?.source === 'robottino-avatar' && data.type === 'stanza-finita') onStanzaEvent?.('finita');
       if (data?.source === 'robottino-avatar' && data.type === 'stanza-annullata') onStanzaEvent?.('annullata');
+      if (data?.source === 'robottino-avatar' && data.type === 'stanza-sposta' &&
+          typeof data.x === 'number' && typeof data.z === 'number' &&
+          isFinite(data.x) && isFinite(data.z) && Math.abs(data.x) <= 3 && Math.abs(data.z) <= 3) {
+        onStanzaMove?.(data.x, data.z);
+      }
       if (data?.source === 'robottino-avatar' && data.type === 'character-applied' &&
           typeof data.value === 'string' && CHARACTERS.includes(data.value as CharacterId)) {
         onCharacterResultRef.current?.({ character: data.value as CharacterId, applied: true });
@@ -1062,7 +1104,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onViewChange, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onStanzaEvent]);
+  }, [onViewChange, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onStanzaEvent, onStanzaMove]);
 
   return (
     <iframe

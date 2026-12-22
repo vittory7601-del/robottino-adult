@@ -34,10 +34,11 @@ interface Props {
   onStanzaEventHandled: () => void;
   onStanzaAction: (oggettoId: string, azioneId: AzioneStanzaId) => void;
   onStanzaCancel: () => void;
+  onStanzaCenter: () => void;
 }
 
 const OBJECT_ICONS: Record<string, string> = {
-  libro: '📖', lavagna: '🧑‍🏫', lampada: '💡', scrivania: '🪑',
+  lavagna: '🧑‍🏫', lampada: '💡', scrivania: '🪑',
   fiore: '🌸', albero: '🌳', panchina: '🪑', farfalla: '🦋',
   tazza: '☕', pianta: '🪴', finestra: '🪟', tavolo: '🍽️',
   ombrellone: '⛱️', barchetta: '⛵', onde: '🌊', sabbia: '🏖️',
@@ -48,6 +49,8 @@ const OBJECT_ICONS: Record<string, string> = {
   cuscino: '🛏️', orologio: '🕰️', comodino: '🪑', 'finestra-camera': '🪟',
   torre: '🏰', scudo: '🛡️', scrigno: '🧰', ponte: '🌉',
   piatto: '🍽️', bicchiere: '🥛', palla: '⚽', blocchi: '🧱', lavandino: '🧼', letto: '🛏️', vasca: '🛁',
+  annaffiatoio: '🚿', scaffale: '📚',
+  'robot-Officina': '🤖', 'tavolo-pittura': '🎨', 'sabbia-castello': '🏰',
 };
 
 const MOTION_MAP: Record<MovimentoSuggerito, StudioMotion> = {
@@ -62,7 +65,7 @@ export default function StudioPanel({
   voiceEnabled, onSpeak, onStopSpeech, onAvatarCue, onEnvironment, onLampada,
   sceneObjectRequest, onSceneObjectHandled,
   stanzaRequest, onStanzaRequestHandled, stanzaEvent, onStanzaEventHandled,
-  onStanzaAction, onStanzaCancel,
+  onStanzaAction, onStanzaCancel, onStanzaCenter,
 }: Props) {
   const [environment, setEnvironment] = useState<StudioEnvironment>(STUDIO_ENVIRONMENTS[0]);
   const [evening, setEvening] = useState(false);
@@ -96,9 +99,9 @@ export default function StudioPanel({
   stanzaIdRef.current = stanzaId;
   // I callback del genitore possono cambiare a ogni render: teniamo sempre
   // quelli più recenti in un ref, così gli effetti non si riavviano.
-  const stanzaCbRef = useRef({ onEnvironment, onSpeak, onStanzaAction, onStanzaCancel,
+  const stanzaCbRef = useRef({ onEnvironment, onSpeak, onStanzaAction, onStanzaCancel, onStanzaCenter,
     onStanzaRequestHandled, onStanzaEventHandled, voiceEnabled });
-  stanzaCbRef.current = { onEnvironment, onSpeak, onStanzaAction, onStanzaCancel,
+  stanzaCbRef.current = { onEnvironment, onSpeak, onStanzaAction, onStanzaCancel, onStanzaCenter,
     onStanzaRequestHandled, onStanzaEventHandled, voiceEnabled };
 
   const fermaTimerStanza = () => {
@@ -377,7 +380,8 @@ export default function StudioPanel({
             ))}
           </div>
           <p className="studio-note">
-            {stanza.label} — tocca un oggetto nella scena 3D o qui sotto:
+            {stanza.label} — tocca un oggetto nella scena 3D o qui sotto, oppure tocca un punto
+            libero della stanza o dello sfondo per far camminare Robottino fin lì:
           </p>
           <div className="studio-grid" aria-label={`Oggetti in ${stanza.label}`}>
             {stanza.oggetti.map((object) => {
@@ -403,11 +407,17 @@ export default function StudioPanel({
             {azioneStanzaCorrente ? (
               <button type="button" className="on" onClick={fermaAzioneStanza}>Ferma azione</button>
             ) : (
-              <span className="studio-note">Robottino è fermo: scegli un oggetto.</span>
+              <>
+                <button type="button" onClick={() => stanzaCbRef.current.onStanzaCenter()}>
+                  Torna al centro
+                </button>
+                <span className="studio-note">Robottino è fermo: scegli un oggetto o un punto.</span>
+              </>
             )}
           </div>
           <p className="studio-note">
-            Una sola azione alla volta. In Chat o a voce: “vai in cucina”,
+            Una sola azione alla volta: se Robottino sta facendo qualcosa, finisce prima di
+            muoversi. In Chat o a voce: “vai in cucina”,
             “stanza, gioca con la palla”, “robottino, laviamoci le mani”,
             “stanza, ferma”. Niente viene salvato.
           </p>

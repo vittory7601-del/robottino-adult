@@ -826,6 +826,62 @@ input[type=range]{width:100%;height:32px}
         studioAddTap('vaiStudio',0.05,-0.62,-1.78,0.80,0.35,0.65);
         studioAddTap('occhi',0.95,-0.55,-1.78,0.70,0.55,0.60);
       }
+      // Varianti Stanze Robottino per i nuovi ambienti: oggetti 3D toccabili.
+      if (stanzaVariant) {
+        if (baseId === 'giardino') {
+          var soil=studioMat('#6f543e'), leaf=studioMat('#4f9c69'), apple=studioMat('#ef5f5f'), watering=studioMat('#63b3d1');
+          studioCylinder(soil,0.55,0.48,0.14,-1.10,-1.06,-1.85);
+          studioSphere(leaf,-1.10,-0.72,-1.85,0.32,0.26,0.32);
+          studioCylinder(watering,0.16,0.12,0.28,0.65,-0.82,-1.85,0,Math.PI/4);
+          studioCylinder(trim,0.06,0.06,0.22,1.00,-0.60,-1.85,0,Math.PI/2);
+          studioCylinder(soil,0.18,0.16,0.48,1.35,-0.90,-2.00);
+          studioSphere(leaf,1.35,-0.42,-2.00,0.44,0.48,0.44);
+          studioSphere(apple,1.20,-0.38,-1.65,0.11,0.11,0.11);
+          studioSphere(apple,1.50,-0.46,-1.70,0.11,0.11,0.11);
+          studioAddTap('annaffiatoio',0.65,-0.82,-1.85,0.60,0.55,0.55);
+          studioAddTap('albero',1.35,-0.55,-1.85,0.95,1.10,0.80);
+        } else if (baseId === 'biblioteca') {
+          var woodBook=studioMat('#8b5e3c'), cover=studioMat('#b85d45'), pages=studioMat('#fff8e6');
+          studioBox(woodBook,1.80,0.12,0.50,-1.05,-0.58,-2.05);
+          studioBox(woodBook,0.10,1.35,0.46,-1.92,-0.02,-2.05);
+          studioBox(woodBook,0.10,1.35,0.46,-0.18,-0.02,-2.05);
+          studioBox(cover,0.14,0.42,0.30,-1.50,-0.30,-2.00);
+          studioBox(accent,0.14,0.40,0.30,-1.28,-0.31,-2.00);
+          studioBox(pages,0.08,0.36,0.28,-1.06,-0.33,-2.00);
+          studioBox(cover,0.48,0.08,0.36,0.85,-0.68,-1.78);
+          studioBox(pages,0.44,0.05,0.33,0.85,-0.62,-1.78);
+          studioAddTap('libro',0.85,-0.64,-1.78,0.65,0.35,0.55);
+          studioAddTap('scaffale',-1.05,-0.42,-2.00,1.80,1.20,0.60);
+        } else if (baseId === 'officina') {
+          var steel=studioMat('#79a9c1',0.3,0.6), miniBody=studioMat('#f472b6'), paint=studioMat('#38bdf8');
+          studioBox(steel,2.20,0.12,0.85,0,-0.78,-1.90);
+          studioBox(miniBody,0.42,0.44,0.34,-0.75,-0.48,-1.85);
+          studioBox(dark,0.30,0.12,0.04,-0.75,-0.44,-1.66);
+          studioCylinder(steel,0.05,0.05,0.30,-0.75,-0.98,-1.85);
+          studioCylinder(steel,0.03,0.03,0.30,0.85,-0.58,-1.85,0,Math.PI/3);
+          studioBox(paint,0.34,0.30,0.26,0.85,-0.58,-1.85);
+          studioAddTap('robot-Officina',-0.75,-0.52,-1.80,0.70,0.75,0.60);
+          studioAddTap('tavolo-pittura',0.85,-0.60,-1.80,0.65,0.55,0.55);
+        } else if (baseId === 'spiaggia') {
+          var sandCast=studioMat('#e9c47d'), seaBlue=studioMat('#65b9d1'), boatWood=studioMat('#d47a52');
+          studioBox(sandCast,0.62,0.24,0.58,-1.05,-1.02,-1.75);
+          studioBox(sandCast,0.20,0.30,0.20,-1.25,-0.76,-1.75);
+          studioBox(sandCast,0.20,0.30,0.20,-0.85,-0.76,-1.75);
+          studioBox(boatWood,0.72,0.22,0.34,1.00,-0.92,-1.85);
+          studioBox(trim,0.42,0.36,0.04,1.00,-0.62,-1.85);
+          studioAddTap('sabbia-castello',-1.05,-0.92,-1.75,0.85,0.65,0.80);
+          studioAddTap('barchetta',1.00,-0.82,-1.85,0.95,0.70,0.70);
+        } else if (baseId === 'spazio') {
+          var planet=studioMat('#f5ce58'), alienSkin=studioMat('#8ed081'), rocket=studioMat('#9fc5ff');
+          studioSphere(planet,-1.05,-0.28,-2.00,0.46,0.46,0.46);
+          studioSphere(alienSkin,1.00,-0.42,-1.85,0.30,0.38,0.30);
+          studioSphere(dark,0.90,-0.34,-1.58,0.06,0.08,0.04);
+          studioSphere(dark,1.10,-0.34,-1.58,0.06,0.08,0.04);
+          studioCylinder(rocket,0.10,0.08,0.52,0.05,-0.78,-1.90);
+          studioAddTap('pianeta',-1.05,-0.38,-1.90,1.00,1.00,0.90);
+          studioAddTap('alieno',1.00,-0.45,-1.80,0.80,0.95,0.70);
+        }
+      }
       studioRoomGroup.traverse(function(node){
         if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}
       });
@@ -838,22 +894,43 @@ input[type=range]{width:100%;height:32px}
     // Robottino cammina fino all'oggetto, fa il gesto dell'azione e torna al
     // centro. La durata e i movimenti sono dati, non logica sparsa.
     var STANZA_AZIONI = {
-      mangiare:  { motion:'sitting',     expression:'felice',   duration:2.6, oggetti:['piatto'] },
-      bere:      { motion:'bravo',       expression:'felice',   duration:2.6, oggetti:['bicchiere'] },
-      giocare:   { motion:'jump',        expression:'felice',   duration:1.8, oggetti:['palla'] },
-      costruire: { motion:'pick_object', expression:'sorpreso', duration:2.8, oggetti:['blocchi'] },
-      lavarsi:   { motion:'dance',       expression:'felice',   duration:3.0, oggetti:['lavandino'] },
-      dormire:   { motion:'sitting',     expression:'calmo',    duration:2.8, oggetti:['letto'] }
+      mangiare:        { motion:'sitting',     expression:'felice',   duration:2.6, oggetti:['piatto'] },
+      bere:            { motion:'bravo',       expression:'felice',   duration:2.6, oggetti:['bicchiere'] },
+      giocare:         { motion:'jump',        expression:'felice',   duration:1.8, oggetti:['palla'] },
+      costruire:       { motion:'pick_object', expression:'sorpreso', duration:2.8, oggetti:['blocchi'] },
+      lavarsi:         { motion:'dance',       expression:'felice',   duration:3.0, oggetti:['lavandino'] },
+      dormire:         { motion:'sitting',     expression:'calmo',    duration:2.8, oggetti:['letto'] },
+      annaffiare:      { motion:'pick_object', expression:'felice',   duration:2.6, oggetti:['annaffiatoio'] },
+      raccogliere:     { motion:'pick_object', expression:'sorpreso', duration:2.4, oggetti:['albero'] },
+      leggere:         { motion:'sitting',     expression:'ascolta',  duration:3.0, oggetti:['libro'] },
+      ordinare:        { motion:'pick_object', expression:'felice',   duration:2.6, oggetti:['scaffale'] },
+      riparare:        { motion:'pick_object', expression:'sorpreso', duration:2.8, oggetti:['robot-Officina'] },
+      dipingere:       { motion:'bravo',       expression:'felice',   duration:2.6, oggetti:['tavolo-pittura'] },
+      fare_castello:   { motion:'pick_object', expression:'felice',   duration:3.0, oggetti:['sabbia-castello'] },
+      navigare:        { motion:'dance',       expression:'felice',   duration:2.6, oggetti:['barchetta'] },
+      esplorare:       { motion:'wave',        expression:'sorpreso', duration:2.8, oggetti:['pianeta'] },
+      salutare_aliene: { motion:'wave',        expression:'felice',   duration:2.4, oggetti:['alieno'] }
     };
     var STANZA_TAP = {
-      piatto:    { x:0.00,  z:-0.78 },
-      bicchiere: { x:0.42,  z:-0.78 },
-      palla:     { x:-1.05, z:-0.72 },
-      blocchi:   { x:1.05,  z:-0.72 },
-      lavandino: { x:-1.15, z:-0.72 },
-      letto:     { x:1.10,  z:-0.72 }
+      piatto:          { x:0.00,  z:-0.78 },
+      bicchiere:       { x:0.42,  z:-0.78 },
+      palla:           { x:-1.05, z:-0.72 },
+      blocchi:         { x:1.05,  z:-0.72 },
+      lavandino:       { x:-1.15, z:-0.72 },
+      letto:           { x:1.10,  z:-0.72 },
+      annaffiatoio:    { x:0.65,  z:-0.78 },
+      albero:          { x:1.35,  z:-0.85 },
+      libro:           { x:0.85,  z:-0.75 },
+      scaffale:        { x:-1.05, z:-0.95 },
+      'robot-Officina':{ x:-0.75, z:-0.78 },
+      'tavolo-pittura':{ x:0.85,  z:-0.78 },
+      'sabbia-castello':{ x:-1.05, z:-0.72 },
+      barchetta:       { x:1.00,  z:-0.78 },
+      pianeta:         { x:-1.05, z:-0.85 },
+      alieno:          { x:1.00,  z:-0.78 }
     };
     var stanzaAzione = null;
+    var stanzaCammino = null;
     var stanzaOffset = { x:0, z:0 };
     var STANZA_ANDATA = 0.9, STANZA_RITORNO = 0.9;
     function stanzaEspressione(nome){
@@ -862,6 +939,7 @@ input[type=range]{width:100%;height:32px}
     function stanzaFerma(silenzio){
       if (!stanzaAzione) return false;
       stanzaAzione = null;
+      stanzaCammino = null;
       setMotion('idle');
       if (!silenzio) {
         try { window.parent.postMessage({ source:'robottino-avatar', type:'stanza-annullata' }, '*'); } catch (e) {}
@@ -869,12 +947,36 @@ input[type=range]{width:100%;height:32px}
       return true;
     }
     window.__robottinoAnnullaStanza = function(){ return stanzaFerma(false); };
+    // Tocco libero sul pavimento / sullo sfondo: Cammina fino al punto toccato.
+    // Se un'azione e in corso il tocco viene ignorato: l'azione deve finire.
+    window.__robottinoVaiA = function(x, z){
+      if (stanzaAzione) return false;
+      if (typeof x !== 'number' || typeof z !== 'number' || !isFinite(x) || !isFinite(z)) return false;
+      var tx = Math.max(-1.95, Math.min(1.95, x));
+      var tz = Math.max(-2.25, Math.min(0.65, z));
+      stanzaCammino = {
+        t:0, from:{ x:stanzaOffset.x, z:stanzaOffset.z }, to:{ x:tx, z:tz },
+        durata: Math.max(0.35, Math.min(1.8, Math.hypot(tx - stanzaOffset.x, tz - stanzaOffset.z) * 0.55))
+      };
+      setMotion('walking');
+      return true;
+    };
+    window.__robottinoCentro = function(){
+      if (stanzaAzione) return false;
+      stanzaCammino = {
+        t:0, from:{ x:stanzaOffset.x, z:stanzaOffset.z }, to:{ x:0, z:0 },
+        durata: Math.max(0.35, Math.hypot(stanzaOffset.x, stanzaOffset.z) * 0.55)
+      };
+      if (stanzaCammino.durata > 0.36) setMotion('walking');
+      return true;
+    };
     window.__robottinoStanzaAction = function(objectId, azioneId){
       if (stanzaAzione) return false;
       var def = STANZA_AZIONI[azioneId];
       var tap = STANZA_TAP[objectId];
-      if (!def || !tap || !studioRoomGroup.visible) return false;
+      if (!def || !tap) return false;
       if (def.oggetti.indexOf(objectId) < 0) return false;
+      stanzaCammino = null;
       stanzaAzione = {
         fase:'walk', t:0, def:def, objectId:objectId,
         from:{ x:stanzaOffset.x, z:stanzaOffset.z }, to:{ x:tap.x, z:tap.z }
@@ -903,16 +1005,17 @@ input[type=range]{width:100%;height:32px}
             stanzaOffset.x = 0; stanzaOffset.z = 0;
             var finito = a.objectId;
             stanzaAzione = null;
+            stanzaCammino = null;
             setMotion('idle');
             try { window.parent.postMessage({ source:'robottino-avatar', type:'stanza-finita', value:finito }, '*'); } catch (e) {}
           }
         }
-      } else if (stanzaOffset.x || stanzaOffset.z) {
-        var r = Math.min(1, dt * 5);
-        stanzaOffset.x += (0 - stanzaOffset.x) * r;
-        stanzaOffset.z += (0 - stanzaOffset.z) * r;
-        if (Math.abs(stanzaOffset.x) < 0.002) stanzaOffset.x = 0;
-        if (Math.abs(stanzaOffset.z) < 0.002) stanzaOffset.z = 0;
+      } else if (stanzaCammino) {
+        var c = stanzaCammino; c.t += dt;
+        var kc = Math.min(1, c.t / c.durata); var ec = kc * kc * (3 - 2 * kc);
+        stanzaOffset.x = c.from.x + (c.to.x - c.from.x) * ec;
+        stanzaOffset.z = c.from.z + (c.to.z - c.from.z) * ec;
+        if (kc >= 1) { stanzaCammino = null; setMotion('idle'); }
       }
     }
 
@@ -1896,12 +1999,25 @@ input[type=range]{width:100%;height:32px}
       studioPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       studioRaycaster.setFromCamera(studioPointer, camera);
       var hits = studioRaycaster.intersectObjects(studioTapTargets, false);
-      if (!hits.length) return;
-      var objectId = hits[0].object.userData.studioObjectId;
-      if (!objectId) return;
-      window.parent.postMessage({
-        source: 'robottino-avatar', type: 'studio-object', value: objectId
-      }, '*');
+      if (hits.length) {
+        var objectId = hits[0].object.userData.studioObjectId;
+        if (objectId) {
+          window.parent.postMessage({
+            source: 'robottino-avatar', type: 'studio-object', value: objectId
+          }, '*');
+          return;
+        }
+      }
+      // Tocco libero: proietta il punto sul pavimento della stanza o dello
+      // sfondo e manda la destinazione al ponte (sempre in coordinate 3D).
+      var floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1.19);
+      var point = new THREE.Vector3();
+      if (studioRaycaster.ray.intersectPlane(floorPlane, point)) {
+        window.parent.postMessage({
+          source: 'robottino-avatar', type: 'stanza-sposta',
+          x: point.x, z: point.z
+        }, '*');
+      }
     });
 
     function fitToScreen(){
