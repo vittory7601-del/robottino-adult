@@ -1,0 +1,300 @@
+// Stanze Robottino (22 dic 2026): quattro stanze con oggetti toccabili e
+// sei azioni, una alla volta. Logica pura, nessuna rete e nessun dato
+// personale salvato. Il prototipo originale non era disponibile nel
+// repository: stanze, oggetti e frasi sono ricostruiti dal piano
+// docs/STANZE-ROBOTTINO-ANALISI.md e restano facili da cambiare qui.
+
+export type StanzaId = 'cucina' | 'gioco' | 'bagno' | 'camera';
+
+export type AzioneStanzaId =
+  | 'mangiare' | 'bere' | 'giocare' | 'costruire' | 'lavarsi' | 'dormire';
+
+export type StanzaExpression = 'felice' | 'calmo' | 'sorpreso' | 'ascolta' | 'parla';
+
+export type StanzaMotion =
+  | 'wave' | 'dance' | 'jump' | 'bow' | 'bravo' | 'hug'
+  | 'walking' | 'sitting' | 'pick_object';
+
+export interface AzioneStanza {
+  id: AzioneStanzaId;
+  label: string;
+  /** Frase breve detta quando Robottino arriva all'oggetto. */
+  frase: string;
+  espressione: StanzaExpression;
+  movimento: StanzaMotion;
+  /** Durata dell'azione sul posto, in millisecondi. */
+  durataMs: number;
+}
+
+export interface OggettoStanza {
+  id: string;
+  label: string;
+  azioneId: AzioneStanzaId;
+}
+
+export interface Stanza {
+  id: StanzaId;
+  label: string;
+  /** Identificativo della scena 3D disegnata dalla scheda avatar. */
+  sceneId: string;
+  /** Sfondo galleria esistente, usato dietro la scena 3D. */
+  background: string;
+  intro: string;
+  oggetti: OggettoStanza[];
+}
+
+export const AZIONI_STANZA: AzioneStanza[] = [
+  {
+    id: 'mangiare', label: 'Mangiare', frase: 'Buon appetito! Mi siedo a tavola e mangio piano.',
+    espressione: 'felice', movimento: 'sitting', durataMs: 2600,
+  },
+  {
+    id: 'bere', label: 'Bere', frase: 'Bevo un sorso d’acqua: fa bene alla giornata.',
+    espressione: 'felice', movimento: 'bravo', durataMs: 2600,
+  },
+  {
+    id: 'giocare', label: 'Giocare', frase: 'Che bello giocare! Lancia la palla e ridiamo insieme.',
+    espressione: 'felice', movimento: 'jump', durataMs: 2200,
+  },
+  {
+    id: 'costruire', label: 'Costruire', frase: 'Impilo i blocchi piano, uno sopra l’altro.',
+    espressione: 'sorpreso', movimento: 'pick_object', durataMs: 2800,
+  },
+  {
+    id: 'lavarsi', label: 'Lavarsi', frase: 'Acqua e sapone: laviamoci bene le mani.',
+    espressione: 'felice', movimento: 'dance', durataMs: 3000,
+  },
+  {
+    id: 'dormire', label: 'Dormire', frase: 'È ora di riposare: faccio la nanna e chiudo gli occhi.',
+    espressione: 'calmo', movimento: 'sitting', durataMs: 2800,
+  },
+];
+
+export const STANZE: Stanza[] = [
+  {
+    id: 'cucina', label: 'Cucina', sceneId: 'cucina-stanze', background: 'caffetteria',
+    intro: 'Siamo in cucina: tocca il piatto per mangiare o il bicchiere per bere.',
+    oggetti: [
+      { id: 'piatto', label: 'Piatto', azioneId: 'mangiare' },
+      { id: 'bicchiere', label: 'Bicchiere', azioneId: 'bere' },
+    ],
+  },
+  {
+    id: 'gioco', label: 'Sala giochi', sceneId: 'gioco', background: 'salotto-moderno',
+    intro: 'Siamo in sala giochi: tocca la palla per giocare o i blocchi per costruire.',
+    oggetti: [
+      { id: 'palla', label: 'Palla', azioneId: 'giocare' },
+      { id: 'blocchi', label: 'Blocchi', azioneId: 'costruire' },
+    ],
+  },
+  {
+    id: 'bagno', label: 'Bagno', sceneId: 'bagno', background: 'studio-domestico',
+    intro: 'Siamo in bagno: tocca il lavandino per lavarti le mani.',
+    oggetti: [
+      { id: 'lavandino', label: 'Lavandino', azioneId: 'lavarsi' },
+    ],
+  },
+  {
+    id: 'camera', label: 'Camera', sceneId: 'camera-stanze', background: 'camera-letto',
+    intro: 'Siamo in camera: tocca il letto per dormire.',
+    oggetti: [
+      { id: 'letto', label: 'Letto', azioneId: 'dormire' },
+    ],
+  },
+];
+
+/** Richiesta di comando recapitata da Chat al pannello Studio (una volta). */
+export type RichiestaStanza =
+  | { tipo: 'vai'; stanzaId: StanzaId; nonce: number }
+  | { tipo: 'azione'; azioneId: AzioneStanzaId; nonce: number }
+  | { tipo: 'annulla'; nonce: number };
+
+export const stanzaById = (id: string): Stanza | undefined =>
+  STANZE.find((stanza) => stanza.id === id);
+
+export const azioneStanzaById = (id: string): AzioneStanza | undefined =>
+  AZIONI_STANZA.find((azione) => azione.id === id);
+
+export function oggettoStanza(stanzaId: string, oggettoId: string): OggettoStanza | undefined {
+  return stanzaById(stanzaId)?.oggetti.find((o) => o.id === oggettoId);
+}
+
+export function oggettoPerAzione(azioneId: AzioneStanzaId): OggettoStanza | undefined {
+  for (const stanza of STANZE) {
+    const found = stanza.oggetti.find((o) => o.azioneId === azioneId);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Macchina a stati: una sola azione alla volta.
+// ---------------------------------------------------------------------------
+
+export type StatoStanza =
+  | { status: 'idle' }
+  | {
+      status: 'running';
+      azioneId: AzioneStanzaId;
+      stanzaId: StanzaId;
+      oggettoId: string;
+      avviataIl: number;
+    };
+
+export type EsitoAvvio =
+  | { ok: true; stato: Extract<StatoStanza, { status: 'running' }> }
+  | { ok: false; motivo: 'occupato' | 'non-valida'; messaggio: string; stato: StatoStanza };
+
+export const STATO_INIZIALE: StatoStanza = { status: 'idle' };
+
+/** Tenta di avviare un'azione. Se una è già in corso, la rifiuta e dice quale. */
+export function avviaAzione(
+  stato: StatoStanza,
+  azioneId: AzioneStanzaId,
+  stanzaId: StanzaId,
+  now: number,
+): EsitoAvvio {
+  if (stato.status === 'running') {
+    const corrente = azioneStanzaById(stato.azioneId);
+    return {
+      ok: false, motivo: 'occupato', stato,
+      messaggio: `Robottino sta già facendo: ${corrente?.label ?? stato.azioneId}. Aspetta che finisca o fermalo.`,
+    };
+  }
+  const azione = azioneStanzaById(azioneId);
+  const oggetto = stanzaById(stanzaId)?.oggetti.find((o) => o.azioneId === azioneId);
+  if (!azione || !oggetto) {
+    return {
+      ok: false, motivo: 'non-valida', stato,
+      messaggio: 'Questa azione non si può fare in questa stanza.',
+    };
+  }
+  return {
+    ok: true,
+    stato: { status: 'running', azioneId, stanzaId, oggettoId: oggetto.id, avviataIl: now },
+  };
+}
+
+/** Chiude l'azione corrente (fine naturale o stop). Idempotente. */
+export function concludiAzione(
+  stato: StatoStanza,
+  azioneId?: AzioneStanzaId,
+): StatoStanza {
+  if (stato.status !== 'running') return stato;
+  if (azioneId && stato.azioneId !== azioneId) return stato;
+  return { status: 'idle' };
+}
+
+/** Annulla sempre l'eventuale azione in corso (stop, uscita dalla vista, errore). */
+export function annullaAzione(_stato: StatoStanza): StatoStanza {
+  return { status: 'idle' };
+}
+
+export function azioneInCorso(stato: StatoStanza): AzioneStanza | undefined {
+  return stato.status === 'running' ? azioneStanzaById(stato.azioneId) : undefined;
+}
+
+/** Durata totale dell'azione: avvicinamento + azione + ritorno. */
+export function durataTotaleMs(azioneId: AzioneStanzaId): number {
+  const azione = azioneStanzaById(azioneId);
+  if (!azione) return 0;
+  return 900 + azione.durataMs + 900;
+}
+
+// ---------------------------------------------------------------------------
+// Comandi locali in italiano (testo e voce, nessun servizio online).
+// ---------------------------------------------------------------------------
+
+export type ComandoStanza =
+  | { tipo: 'vai'; stanzaId: StanzaId }
+  | { tipo: 'azione'; azioneId: AzioneStanzaId }
+  | { tipo: 'annulla' }
+  | { tipo: 'ambiguo'; azioni: AzioneStanzaId[] };
+
+export function normalizzaTesto(raw: string): string {
+  return raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[’']/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const PAROLE_AZIONE: Record<AzioneStanzaId, string[]> = {
+  mangiare: ['mangia', 'mangiare', 'mangiamo', 'mangio', 'piatto', 'a tavola', 'buon appetito', 'pranzo', 'cena'],
+  bere: ['bevi', 'bere', 'beviamo', 'bevo', 'bicchiere', 'sete'],
+  giocare: ['gioca', 'giocare', 'giochiamo', 'palla', 'divertiamoci', 'divertirci'],
+  costruire: ['costruisci', 'costruire', 'costruiamo', 'blocchi', 'torre', 'impila', 'impilare'],
+  lavarsi: ['lavati', 'lavare', 'laviamoci', 'lavarsi', 'lavandino', 'le mani', 'sapone'],
+  dormire: ['dormi', 'dormire', 'dormiamo', 'letto', 'nanna', 'riposa', 'riposare', 'sonno'],
+};
+
+const PAROLE_ANNILLA = ['ferma', 'fermati', 'stop', 'annulla', 'basta', 'lascia perdere', 'interrompi'];
+
+const PAROLE_STANZA: Record<StanzaId, string[]> = {
+  cucina: ['cucina'],
+  gioco: ['sala giochi', 'stanza giochi', 'stanza dei giochi', 'angolo giochi', 'giochi'],
+  bagno: ['bagno', 'bagnetto'],
+  camera: ['camera', 'camera da letto', 'stanza da letto'],
+};
+
+const VERBI_MOVIMENTO = ['vai', 'entra', 'andiamo', 'portami', 'apri', 'entriamo', 'torna', 'vieni'];
+
+function contieneParola(testo: string, parola: string): boolean {
+  return ` ${testo} `.includes(` ${parola} `);
+}
+
+function trovaAzioni(testo: string): AzioneStanzaId[] {
+  return (Object.keys(PAROLE_AZIONE) as AzioneStanzaId[])
+    .filter((id) => PAROLE_AZIONE[id].some((parola) => contieneParola(testo, parola)));
+}
+
+function trovaStanza(testo: string): StanzaId | undefined {
+  return (Object.keys(PAROLE_STANZA) as StanzaId[])
+    .find((id) => PAROLE_STANZA[id].some((parola) => contieneParola(testo, parola)));
+}
+
+/**
+ * Interpreta un comando per le Stanze. Restituisce null se il testo non
+ * riguarda le stanze (così Chat può continuare con le sue regole).
+ * Con `soloConPrefisso` accetta il comando globale solo se inizia con
+ * "stanza" oppure "vai in ..." per non rubare frasi ad altre funzioni.
+ */
+export function parseStanzaCommand(raw: string, soloConPrefisso = false): ComandoStanza | null {
+  const testo = normalizzaTesto(raw);
+  if (!testo) return null;
+  if (PAROLE_ANNILLA.some((p) => contieneParole(testo, p))) {
+    if (!soloConPrefisso || /^(stanza|robottino)\b/.test(testo)) return { tipo: 'annulla' };
+    return null;
+  }
+
+  if (soloConPrefisso && !/^(?:stanza|robottino|vai|entra|andiamo|portami)\b/.test(testo)) return null;
+
+  // Togliamo il nome della stanza (es. "camera da letto") prima di cercare
+  // le azioni, così "vai in camera da letto" non diventa "dormire".
+  let senzaStanza = ` ${testo} `;
+  let stanza: StanzaId | undefined;
+  for (const id of Object.keys(PAROLE_STANZA) as StanzaId[]) {
+    for (const frase of [...PAROLE_STANZA[id]].sort((a, b) => b.length - a.length)) {
+      if (contieneParole(testo, frase)) {
+        stanza = stanza ?? id;
+        senzaStanza = senzaStanza.replace(` ${frase} `, ' ');
+      }
+    }
+  }
+  const azioni = trovaAzioni(senzaStanza.trim());
+  const haVerbo = VERBI_MOVIMENTO.some((v) => contieneParola(testo, v));
+
+  if (azioni.length > 1) return { tipo: 'ambiguo', azioni };
+  if (azioni.length === 1) return { tipo: 'azione', azioneId: azioni[0] };
+  if (stanza && (haVerbo || /^(?:stanza|robottino)\b/.test(testo) || !soloConPrefisso)) {
+    return { tipo: 'vai', stanzaId: stanza };
+  }
+  return null;
+}
+
+function contieneParole(testo: string, frase: string): boolean {
+  return ` ${testo} `.includes(` ${frase} `);
+}

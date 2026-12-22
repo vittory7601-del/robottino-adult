@@ -57,6 +57,9 @@ import {
 } from './assistant/localAi';
 import { askGeminiText, geminiOnlineAllowed, loadGeminiSettings } from './assistant/geminiAi';
 import { formatTimerRemaining, parseTimerCommand } from './assistant/timer';
+import {
+  azioneStanzaById, parseStanzaCommand, stanzaById, type AzioneStanzaId, type RichiestaStanza,
+} from './assistant/stanze';
 import { FALLBACKS } from './assistant/replies';
 import {
   LOOKS, adjustColor, parseVoiceControl, validateVoiceSequence,
@@ -206,6 +209,10 @@ export default function App() {
   });
   const [studioSceneObjectRequest, setStudioSceneObjectRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [studioSceneEnvironment, setStudioSceneEnvironment] = useState<string | null>('biblioteca');
+  const [stanzeRequest, setStanzeRequest] = useState<RichiestaStanza | null>(null);
+  const [stanzeEvent, setStanzeEvent] = useState<{ tipo: 'finita' | 'annullata'; nonce: number } | null>(null);
+  const studioPanelRef = useRef(false);
+  studioPanelRef.current = panel === 'studio';
   const lastActivityRef = useRef(Date.now());
   useEffect(() => {
     // Dopo il primo paint, in idle: nessun lavoro durante il primo frame 3D.
@@ -247,9 +254,16 @@ export default function App() {
     return () => { observer?.disconnect(); mutations.disconnect(); };
   }, []);
   useEffect(() => {
+    // Le stanze 3D (Studio e Stanze Robottino) vivono nella scheda Animazioni:
+    // aprendo il pannello Studio l'avatar torna lì, senza aprire altre finestre.
+    if (panel === 'studio' && view !== 'animazioni') {
+      setSheetUi(null);
+      setView('animazioni');
+      return;
+    }
     if (panel === 'studio' && studioSceneEnvironment) {
       avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: studioSceneEnvironment });
-    } else {
+    } else if (panel !== 'studio') {
       setStudioSceneObjectRequest(null);
       avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: 'off' });
     }
@@ -2625,6 +2639,50 @@ export default function App() {
         }
       }
 
+      // --- Stanze Robottino: solo con prefisso esplicito ("vai in cucina",
+      // "stanza, mangia", "robottino, ferma") per non rubare frasi alle altre
+      // funzioni. Cammina fino all'oggetto e fa una azione sola alla volta.
+      const stanzaCommand = memoryResult ? null : parseStanzaCommand(text, true);
+      if (stanzaCommand) {
+        lastTopicRef.current = 'stanze';
+        if (stanzaCommand.tipo === 'ambiguo') {
+          memoryResult = {
+            reply: 'Una azione alla volta: dimmi quale vuoi fare.',
+            actions: [{ type: 'emotion', value: 'curiosita' } as AssistantAction],
+            expression: 'ascolta' as Expression,
+            needsPersonalisation: false,
+          };
+        } else if (stanzaCommand.tipo === 'vai') {
+          const target = stanzaById(stanzaCommand.stanzaId);
+          setPanel('studio');
+          setStanzeRequest({ tipo: 'vai', stanzaId: stanzaCommand.stanzaId, nonce: Date.now() });
+          memoryResult = {
+            reply: target?.intro ?? 'Apro le Stanze.',
+            actions: [{ type: 'emotion', value: 'comprensione' } as AssistantAction],
+            expression: 'felice' as Expression,
+            needsPersonalisation: false,
+          };
+        } else if (stanzaCommand.tipo === 'azione') {
+          const azione = azioneStanzaById(stanzaCommand.azioneId);
+          setPanel('studio');
+          setStanzeRequest({ tipo: 'azione', azioneId: stanzaCommand.azioneId, nonce: Date.now() });
+          memoryResult = {
+            reply: azione?.frase ?? 'Vado!',
+            actions: [{ type: 'emotion', value: 'comprensione' } as AssistantAction],
+            expression: (azione?.espressione ?? 'felice') as Expression,
+            needsPersonalisation: false,
+          };
+        } else {
+          setStanzeRequest({ tipo: 'annulla', nonce: Date.now() });
+          memoryResult = {
+            reply: 'Fermo l’azione e torno al centro.',
+            actions: [],
+            expression: 'calmo' as Expression,
+            needsPersonalisation: false,
+          };
+        }
+      }
+
       // --- Fase 8 visione privacy: i comandi aprono solo il pannello.
       // La fotocamera parte esclusivamente dal pulsante nel pannello.
       const visionCommand = memoryResult ? null : parseVisionCommand(text);
@@ -3183,7 +3241,7 @@ export default function App() {
     setThinking(true);
     if (!voiceHandled) activateMicroById('think.brief', true);
     const shouldSpeak = voiceSettingsRef.current.enabled && !suppressSpeech;
-    if ((result.needsPersonalisation || shouldSpeak) && !voiceHandled) {
+    if ((result.needsPersonalisation || shouldSpeak) && !voiceHandled && !studioPanelRef.current) {
       // Backgrounds/comic/symbols live in Personalizzazione; switch there
       // while keeping sheet controls hidden and the chat panel discreet.
       // Fase 12A navigation already chose the exact view/section: speaking
@@ -3455,6 +3513,7 @@ export default function App() {
               setStudioSceneObjectRequest((previous) => ({ id: objectId, nonce: (previous?.nonce ?? 0) + 1 }));
             }
           }}
+          onStanzaEvent={(tipo) => setStanzeEvent((previous) => ({ tipo, nonce: (previous?.nonce ?? 0) + 1 }))}
           panelOpen={speaking ? false : panel === 'chat' || panel === 'personaggi' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
         />
       </section>
@@ -4155,7 +4214,7 @@ export default function App() {
               }}
               onStopSpeech={() => speechRef.current?.stop()}
               onAvatarCue={(motion, expression) => {
-                setView('personalizzazione');
+                // Resta nella scheda Animazioni: è quella che disegna la stanza 3D.
                 setSheetUi(null);
                 finalExpressionRef.current = expression;
                 avatarRef.current?.sendExpression(expression);
@@ -4163,7 +4222,8 @@ export default function App() {
               }}
               onEnvironment={(background, environmentId) => {
                 snapshotVoiceUndo('ambiente Studio');
-                applyPersonalizationPatch({
+                // Scelta salvata senza cambiare scheda: la stanza 3D resta visibile.
+                writeChoicesPatch({
                   backgroundMode: 'galleria', backgroundGallery: background,
                   backgroundFit: 'cover', sceneSize: 'automatica',
                 });
@@ -4171,6 +4231,14 @@ export default function App() {
               }}
               sceneObjectRequest={studioSceneObjectRequest}
               onSceneObjectHandled={() => setStudioSceneObjectRequest(null)}
+              stanzaRequest={stanzeRequest}
+              onStanzaRequestHandled={() => setStanzeRequest(null)}
+              stanzaEvent={stanzeEvent}
+              onStanzaEventHandled={() => setStanzeEvent(null)}
+              onStanzaAction={(objectId: string, azioneId: AzioneStanzaId) => {
+                avatarRef.current?.sendAssistantCommand({ type: 'stanza-azione', objectId, azioneId });
+              }}
+              onStanzaCancel={() => avatarRef.current?.sendAssistantCommand({ type: 'stanza-annulla' })}
               onLampada={(evening) => {
                 snapshotVoiceUndo('lampada Biblioteca');
                 applyPersonalizationPatch(evening

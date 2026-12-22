@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const dir = mkdtempSync(join(tmpdir(), 'robottino-stanze-test-'));
+const entry = join(dir, 'entry.ts');
+const bundle = join(dir, 'bundle.mjs');
+writeFileSync(entry, `export * from ${JSON.stringify(join(process.cwd(), 'app/src/assistant/stanze.ts'))};`);
+execFileSync('./node_modules/.bin/esbuild', [entry, '--bundle', '--format=esm', `--outfile=${bundle}`], { stdio: 'inherit' });
+const mod = await import(bundle);
+let passed = 0;
+const check = (name, fn) => {
+  fn();
+  passed += 1;
+  console.log('PASS', name);
+};
+
+check('quattro stanze con oggetti e sei azioni', () => {
+  assert.deepEqual(mod.STANZE.map((s) => s.id), ['cucina', 'gioco', 'bagno', 'camera']);
+  assert.deepEqual(
+    mod.AZIONI_STANZA.map((a) => a.id),
+    ['mangiare', 'bere', 'giocare', 'costruire', 'lavarsi', 'dormire'],
+  );
+  const objectIds = new Set();
+  const azioniUsate = new Set();
+  for (const stanza of mod.STANZE) {
+    assert.ok(stanza.label && stanza.sceneId && stanza.background && stanza.intro);
+    assert.ok(stanza.oggetti.length >= 1, stanza.id);
+    for (const oggetto of stanza.oggetti) {
+      assert.ok(oggetto.label, oggetto.id);
+      const azione = mod.azioneStanzaById(oggetto.azioneId);
+      assert.ok(azione, `${oggetto.id} -> ${oggetto.azioneId}`);
+      assert.ok(azione.frase.length > 10);
+      assert.ok(azione.durataMs >= 1500 && azione.durataMs <= 6000);
+      assert.equal(objectIds.has(oggetto.id), false, `oggetto doppio ${oggetto.id}`);
+      objectIds.add(oggetto.id);
+      azioniUsate.add(azione.id);
+    }
+  }
+  assert.equal(azioniUsate.size, 6, 'tutte e sei le azioni hanno un oggetto');
+});
+
+check('macchina a stati: una azione alla volta', () => {
+  const inizio = mod.STATO_INIZIALE;
+  assert.equal(inizio.status, 'idle');
+  const primo = mod.avviaAzione(inizio, 'mangiare', 'cucina', 1000);
+  assert.equal(primo.ok, true);
+  assert.equal(primo.stato.status, 'running');
+  assert.equal(primo.stato.oggettoId, 'piatto');
+
+  const secondo = mod.avviaAzione(primo.stato, 'bere', 'cucina', 1100);
+  assert.equal(secondo.ok, false);
+  assert.equal(secondo.motivo, 'occupato');
+  assert.match(secondo.messaggio, /Mangiare/);
+  assert.equal(secondo.stato, primo.stato, 'lo stato non cambia');
+
+  const sbagliata = mod.avviaAzione(inizio, 'dormire', 'cucina', 1200);
+  assert.equal(sbagliata.ok, false);
+  assert.equal(sbagliata.motivo, 'non-valida');
+
+  const chiuso = mod.concludiAzione(primo.stato, 'bere');
+  assert.equal(chiuso.status, 'running', 'azione diversa: non chiude');
+  const fine = mod.concludiAzione(primo.stato, 'mangiare');
+  assert.equal(fine.status, 'idle');
+  assert.equal(mod.concludiAzione(mod.STATO_INIZIALE).status, 'idle');
+  assert.equal(mod.annullaAzione(primo.stato).status, 'idle');
+  assert.equal(mod.azioneInCorso(primo.stato).label, 'Mangiare');
+  assert.equal(mod.azioneInCorso(inizio), undefined);
+  assert.ok(mod.durataTotaleMs('mangiare') > mod.azioneStanzaById('mangiare').durataMs);
+  assert.equal(mod.durataTotaleMs('sconosciuta'), 0);
+});
+
+check('comando locale in italiano: stanze, azioni, ferma', () => {
+  const p = (t, prefisso = false) => mod.parseStanzaCommand(t, prefisso);
+  assert.deepEqual(p('Vai in cucina'), { tipo: 'vai', stanzaId: 'cucina' });
+  assert.deepEqual(p('vai in bagno!'), { tipo: 'vai', stanzaId: 'bagno' });
+  assert.deepEqual(p('Vai in camera da letto'), { tipo: 'vai', stanzaId: 'camera' });
+  assert.deepEqual(p('sala giochi'), { tipo: 'vai', stanzaId: 'gioco' });
+  assert.deepEqual(p('mangiamo'), { tipo: 'azione', azioneId: 'mangiare' });
+  assert.deepEqual(p('prendi il piatto'), { tipo: 'azione', azioneId: 'mangiare' });
+  assert.deepEqual(p('bevi un bicchiere'), { tipo: 'azione', azioneId: 'bere' });
+  assert.deepEqual(p('giochiamo con la palla'), { tipo: 'azione', azioneId: 'giocare' });
+  assert.deepEqual(p('costruisci una torre'), { tipo: 'azione', azioneId: 'costruire' });
+  assert.deepEqual(p('laviamoci le mani'), { tipo: 'azione', azioneId: 'lavarsi' });
+  assert.deepEqual(p('fai la nanna'), { tipo: 'azione', azioneId: 'dormire' });
+  assert.deepEqual(p('ferma tutto'), { tipo: 'annulla' });
+  assert.deepEqual(p('mangia e bevi'), { tipo: 'ambiguo', azioni: ['mangiare', 'bere'] });
+  assert.equal(p('che bella giornata'), null);
+  assert.equal(p(''), null);
+
+  // Comandi globali dalla Chat: solo con prefisso esplicito.
+  assert.equal(p('dormi', true), null, 'non ruba il comando di micro-interazione');
+  assert.deepEqual(p('stanza, dormi', true), { tipo: 'azione', azioneId: 'dormire' });
+  assert.deepEqual(p('robottino, laviamoci le mani', true), { tipo: 'azione', azioneId: 'lavarsi' });
+  assert.deepEqual(p('vai in cucina', true), { tipo: 'vai', stanzaId: 'cucina' });
+  assert.deepEqual(p('vai in camera da letto', true), { tipo: 'vai', stanzaId: 'camera' });
+  assert.deepEqual(p('stanza, ferma', true), { tipo: 'annulla' });
+  assert.deepEqual(p('stanza, gioca con la palla', true), { tipo: 'azione', azioneId: 'giocare' });
+  assert.equal(p('stanza, che bella giornata', true), null);
+});
+
+check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
+  const html = readFileSync(join(process.cwd(), 'app/src/avatar/scheda-animazioni-v4.html'), 'utf8');
+  const bridge = readFileSync(join(process.cwd(), 'app/src/avatar/AvatarFrame.tsx'), 'utf8');
+  for (const id of ['gioco', 'bagno']) {
+    assert.match(html, new RegExp(`baseId === ["']${id}["']`), `stanza 3D ${id}`);
+    assert.match(html, new RegExp(`\\b${id}:\\s*\\{ wall:`), `palette ${id}`);
+  }
+  for (const oggetto of ['piatto', 'bicchiere', 'palla', 'blocchi', 'lavandino', 'letto']) {
+    assert.match(html, new RegExp(`studioAddTap\\(["']${oggetto}["']`), `tap 3D ${oggetto}`);
+  }
+  assert.match(html, /window\.__robottinoStanzaAction\s*=/);
+  assert.match(html, /window\.__robottinoAnnullaStanza\s*=/);
+  assert.match(html, /stanzaStep\(dt\)/);
+  assert.match(html, /pose\.rootX \+ stanzaOffset\.x/);
+  assert.match(html, /type\s*:\s*['"]stanza-finita['"]/);
+  assert.match(bridge, /STANZA_OBJECTS/);
+  assert.match(bridge, /STANZA_ACTIONS/);
+  assert.match(bridge, /stanza-azione/);
+  assert.match(bridge, /'cucina-stanze': 1, 'camera-stanze': 1/);
+  assert.deepEqual(
+    mod.STANZE.map((s) => s.sceneId),
+    ['cucina-stanze', 'gioco', 'bagno', 'camera-stanze'],
+  );
+});
+
+check('Studio e Stanze: la stanza 3D resta nella scheda Animazioni', () => {
+  const app = readFileSync(join(process.cwd(), 'app/src/App.tsx'), 'utf8');
+  const panel = readFileSync(join(process.cwd(), 'app/src/assistant/StudioPanel.tsx'), 'utf8');
+  assert.match(app, /panel === 'studio' && view !== 'animazioni'/);
+  assert.match(panel, /\['stanze', 'Stanze'\]/);
+  assert.match(panel, /onStanzaAction/);
+  assert.match(panel, /fermaAzioneStanza/);
+  assert.match(panel, /stanzaCbRef\.current\.onStanzaCancel\(\)/);
+  assert.doesNotMatch(panel, /setView\('personalizzazione'\)/, 'il pannello Studio non cambia scheda');
+});
+
+console.log(`\n${passed} test Stanze superati.`);

@@ -29,6 +29,8 @@ export type AssistantCommand =
   | { type: 'micro-interaction'; microId: string; pose: string; symbol: string; chest: string }
   | { type: 'micro-clear' }
   | { type: 'studio-scene'; value: string }
+  | { type: 'stanza-azione'; objectId: string; azioneId: string }
+  | { type: 'stanza-annulla' }
   | { type: 'character'; value: CharacterId };
 
 export interface AvatarHandle {
@@ -248,8 +250,12 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   // la scheda animazioni disegna la stanza e gestisce il tocco sugli oggetti.
   var STUDIO_SCENE_IDS = {
     biblioteca: 1, giardino: 1, cucina: 1, spiaggia: 1, spazio: 1, aula: 1,
-    officina: 1, salotto: 1, camera: 1, castello: 1, scrivania: 1, off: 1
+    officina: 1, salotto: 1, camera: 1, castello: 1, scrivania: 1, off: 1,
+    gioco: 1, bagno: 1, 'cucina-stanze': 1, 'camera-stanze': 1
   };
+  // Stanze Robottino: bersagli e azioni ammessi (tipi chiusi).
+  var STANZA_OBJECTS = { piatto:1, bicchiere:1, palla:1, blocchi:1, lavandino:1, letto:1 };
+  var STANZA_ACTIONS = { mangiare:1, bere:1, giocare:1, costruire:1, lavarsi:1, dormire:1 };
   var pending = [];
   function clickSelector(selector) {
     var btn = document.querySelector(selector);
@@ -595,6 +601,17 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     // icona o finestra viene aggiunta sopra al personaggio.
     return !!window.__robottinoSetStudioScene(sceneId);
   }
+  function runStanzaAction(objectId, azioneId) {
+    if (!Object.prototype.hasOwnProperty.call(STANZA_OBJECTS, objectId)) return false;
+    if (!Object.prototype.hasOwnProperty.call(STANZA_ACTIONS, azioneId)) return false;
+    if (typeof window.__robottinoStanzaAction !== 'function') return false;
+    return !!window.__robottinoStanzaAction(objectId, azioneId);
+  }
+  function cancelStanzaAction() {
+    if (typeof window.__robottinoAnnullaStanza !== 'function') return true;
+    window.__robottinoAnnullaStanza();
+    return true;
+  }
   function runCommand(command) {
     if (command.kind === 'character') {
       var characterApplied = typeof window.__robottinoSetCharacter === 'function' &&
@@ -631,6 +648,8 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     if (command.kind === 'micro-interaction') return applyMicro(command);
     if (command.kind === 'micro-clear') return clearMicro();
     if (command.kind === 'studio-scene') return renderStudioScene(command.value);
+    if (command.kind === 'stanza-azione') return runStanzaAction(command.objectId, command.azioneId);
+    if (command.kind === 'stanza-annulla') return cancelStanzaAction();
     return true;
   }
   function describeCommand(command) {
@@ -686,7 +705,15 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
       queue({ kind: 'character', value: data.value });
       return;
     } else if (data.type === 'studio-scene' && Object.prototype.hasOwnProperty.call(STUDIO_SCENE_IDS, data.value)) {
+      // Cambiare stanza azzera l'eventuale azione in corso.
+      cancelStanzaAction();
       queue({ kind: 'studio-scene', value: data.value });
+      return;
+    } else if (data.type === 'stanza-azione' && typeof data.objectId === 'string' && typeof data.azioneId === 'string') {
+      queue({ kind: 'stanza-azione', objectId: data.objectId, azioneId: data.azioneId });
+      return;
+    } else if (data.type === 'stanza-annulla') {
+      queue({ kind: 'stanza-annulla' });
       return;
     } else if (data.type === 'motion' && MOTIONS.indexOf(data.value) >= 0) {
       queue({ kind: 'motion', value: data.value });
@@ -872,12 +899,14 @@ interface Props {
   onStudioPreset?: () => void;
   onRestorePreset?: () => void;
   onStudioObject?: (objectId: string) => void;
+  /** Stanze Robottino: fine naturale o annullamento di un'azione 3D. */
+  onStanzaEvent?: (event: 'finita' | 'annullata') => void;
   /** Optional bridge/load failures (command timeout, sheet load error). */
   onBridgeError?: (error: AvatarBridgeError) => void;
 }
 
 const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
-  { view, character, onCharacterResult, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onBridgeError },
+  { view, character, onCharacterResult, onViewChange, showSheetControls, panelOpen, speaking, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onStanzaEvent, onBridgeError },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -989,6 +1018,8 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       if (data?.source === 'robottino-avatar' && data.type === 'preset-studio') onStudioPreset?.();
       if (data?.source === 'robottino-avatar' && data.type === 'preset-restore') onRestorePreset?.();
       if (data?.source === 'robottino-avatar' && data.type === 'studio-object' && typeof data.value === 'string') onStudioObject?.(data.value);
+      if (data?.source === 'robottino-avatar' && data.type === 'stanza-finita') onStanzaEvent?.('finita');
+      if (data?.source === 'robottino-avatar' && data.type === 'stanza-annullata') onStanzaEvent?.('annullata');
       if (data?.source === 'robottino-avatar' && data.type === 'character-applied' &&
           typeof data.value === 'string' && CHARACTERS.includes(data.value as CharacterId)) {
         onCharacterResultRef.current?.({ character: data.value as CharacterId, applied: true });
@@ -1010,7 +1041,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onViewChange, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject]);
+  }, [onViewChange, onOutsideTap, onActivity, onStudioPreset, onRestorePreset, onStudioObject, onStanzaEvent]);
 
   return (
     <iframe

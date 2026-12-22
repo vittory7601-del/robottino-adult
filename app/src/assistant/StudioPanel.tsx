@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   argomentiStudio, domandeQuiz, storie, vocaboli,
   type MovimentoSuggerito,
@@ -9,8 +9,14 @@ import {
   type StudioObject,
 } from './studio';
 import type { BackgroundId } from './action-registry';
+import {
+  STANZE, STATO_INIZIALE, annullaAzione, avviaAzione, azioneInCorso,
+  azioneStanzaById, concludiAzione, durataTotaleMs, oggettoPerAzione,
+  stanzaById,
+  type AzioneStanzaId, type RichiestaStanza, type StanzaId, type StatoStanza,
+} from './stanze';
 
-type Tab = 'ambienti' | 'storie' | 'studia' | 'quiz' | 'leggi' | 'parole';
+type Tab = 'ambienti' | 'stanze' | 'storie' | 'studia' | 'quiz' | 'leggi' | 'parole';
 
 interface Props {
   voiceEnabled: boolean;
@@ -21,6 +27,13 @@ interface Props {
   onLampada: (evening: boolean) => void;
   sceneObjectRequest: { id: string; nonce: number } | null;
   onSceneObjectHandled: () => void;
+  /** Stanze Robottino: comandi arrivati da Chat/voce e eventi dalla scena 3D. */
+  stanzaRequest: RichiestaStanza | null;
+  onStanzaRequestHandled: () => void;
+  stanzaEvent: { tipo: 'finita' | 'annullata'; nonce: number } | null;
+  onStanzaEventHandled: () => void;
+  onStanzaAction: (oggettoId: string, azioneId: AzioneStanzaId) => void;
+  onStanzaCancel: () => void;
 }
 
 const OBJECT_ICONS: Record<string, string> = {
@@ -34,6 +47,7 @@ const OBJECT_ICONS: Record<string, string> = {
   pianoforte: '🎹', chitarra: '🎸', altoparlante: '🔊', divano: '🛋️',
   cuscino: '🛏️', orologio: '🕰️', comodino: '🪑', 'finestra-camera': '🪟',
   torre: '🏰', scudo: '🛡️', scrigno: '🧰', ponte: '🌉',
+  piatto: '🍽️', bicchiere: '🥛', palla: '⚽', blocchi: '🧱', lavandino: '🧼', letto: '🛏️', vasca: '🛁',
 };
 
 const MOTION_MAP: Record<MovimentoSuggerito, StudioMotion> = {
@@ -47,8 +61,9 @@ const MOTION_MAP: Record<MovimentoSuggerito, StudioMotion> = {
 export default function StudioPanel({
   voiceEnabled, onSpeak, onStopSpeech, onAvatarCue, onEnvironment, onLampada,
   sceneObjectRequest, onSceneObjectHandled,
+  stanzaRequest, onStanzaRequestHandled, stanzaEvent, onStanzaEventHandled,
+  onStanzaAction, onStanzaCancel,
 }: Props) {
-  const [tab, setTab] = useState<Tab>('ambienti');
   const [environment, setEnvironment] = useState<StudioEnvironment>(STUDIO_ENVIRONMENTS[0]);
   const [evening, setEvening] = useState(false);
   const [message, setMessage] = useState(
@@ -67,6 +82,127 @@ export default function StudioPanel({
   const [summary, setSummary] = useState('');
   const [wordIndex, setWordIndex] = useState(0);
   const [wordShown, setWordShown] = useState(false);
+
+  // --- Stanze Robottino: quattro stanze, sei azioni, una alla volta. ---
+  const [tab, setTab] = useState<Tab>('ambienti');
+  const [stanzaId, setStanzaId] = useState<StanzaId>('cucina');
+  const [statoStanza, setStatoStanza] = useState<StatoStanza>(STATO_INIZIALE);
+  const statoStanzaRef = useRef<StatoStanza>(STATO_INIZIALE);
+  const stanzaIdRef = useRef<StanzaId>('cucina');
+  const stanzaTimerRef = useRef<number | null>(null);
+  const stanza = stanzaById(stanzaId) ?? STANZE[0];
+  const azioneStanzaCorrente = azioneInCorso(statoStanza);
+  statoStanzaRef.current = statoStanza;
+  stanzaIdRef.current = stanzaId;
+  // I callback del genitore possono cambiare a ogni render: teniamo sempre
+  // quelli più recenti in un ref, così gli effetti non si riavviano.
+  const stanzaCbRef = useRef({ onEnvironment, onSpeak, onStanzaAction, onStanzaCancel,
+    onStanzaRequestHandled, onStanzaEventHandled, voiceEnabled });
+  stanzaCbRef.current = { onEnvironment, onSpeak, onStanzaAction, onStanzaCancel,
+    onStanzaRequestHandled, onStanzaEventHandled, voiceEnabled };
+
+  const fermaTimerStanza = () => {
+    if (stanzaTimerRef.current !== null) {
+      window.clearTimeout(stanzaTimerRef.current);
+      stanzaTimerRef.current = null;
+    }
+  };
+
+  const entraInStanza = useCallback((id: StanzaId) => {
+    const target = stanzaById(id);
+    if (!target) return;
+    fermaTimerStanza();
+    stanzaCbRef.current.onStanzaCancel();
+    setStatoStanza(STATO_INIZIALE);
+    setStanzaId(id);
+    stanzaCbRef.current.onEnvironment(target.background as BackgroundId, target.sceneId);
+    setMessage(target.intro);
+  }, []);
+
+  const concludiStanza = useCallback(() => {
+    fermaTimerStanza();
+    setStatoStanza((corrente) => concludiAzione(corrente));
+  }, []);
+
+  const avviaAzioneStanza = useCallback((azioneId: AzioneStanzaId, conVoce: boolean) => {
+    const azione = azioneStanzaById(azioneId);
+    const oggetto = oggettoPerAzione(azioneId);
+    const target = oggetto ? STANZE.find((item) => item.oggetti.includes(oggetto)) : undefined;
+    if (!azione || !oggetto || !target) return;
+    const esito = avviaAzione(statoStanzaRef.current, azioneId, target.id, Date.now());
+    const cb = stanzaCbRef.current;
+    if (!esito.ok) {
+      setMessage(esito.messaggio);
+      if (conVoce && cb.voiceEnabled) cb.onSpeak(esito.messaggio);
+      return;
+    }
+    if (stanzaIdRef.current !== target.id) {
+      setStanzaId(target.id);
+      stanzaIdRef.current = target.id;
+      cb.onEnvironment(target.background as BackgroundId, target.sceneId);
+    }
+    statoStanzaRef.current = esito.stato;
+    setStatoStanza(esito.stato);
+    setMessage(azione.frase);
+    if (conVoce && cb.voiceEnabled) cb.onSpeak(azione.frase);
+    cb.onStanzaAction(esito.stato.oggettoId, azioneId);
+    fermaTimerStanza();
+    // Rete di sicurezza se la scena 3D non risponde (WebGL assente, scheda nascosta).
+    stanzaTimerRef.current = window.setTimeout(() => {
+      stanzaTimerRef.current = null;
+      setStatoStanza((corrente) => concludiAzione(corrente, azioneId));
+    }, durataTotaleMs(azioneId) + 900);
+  }, []);
+
+  const fermaAzioneStanza = useCallback(() => {
+    fermaTimerStanza();
+    stanzaCbRef.current.onStanzaCancel();
+    setStatoStanza((corrente) => annullaAzione(corrente));
+    statoStanzaRef.current = STATO_INIZIALE;
+    setMessage('Robottino si ferma e torna al centro.');
+  }, []);
+
+  // Uscendo dal pannello l'azione in corso viene sempre annullata.
+  useEffect(() => () => {
+    fermaTimerStanza();
+    stanzaCbRef.current.onStanzaCancel();
+  }, []);
+
+  // Aprendo la scheda Stanze si entra nella stanza scelta (scena 3D + sfondo).
+  useEffect(() => {
+    if (tab !== 'stanze') return;
+    const target = stanzaById(stanzaIdRef.current) ?? STANZE[0];
+    stanzaCbRef.current.onEnvironment(target.background as BackgroundId, target.sceneId);
+  }, [tab]);
+
+  // Eventi dalla scena 3D: fine naturale o annullamento (es. trascinamento).
+  useEffect(() => {
+    if (!stanzaEvent) return;
+    fermaTimerStanza();
+    if (stanzaEvent.tipo === 'annullata') {
+      setStatoStanza((corrente) => annullaAzione(corrente));
+      statoStanzaRef.current = STATO_INIZIALE;
+      setMessage('Azione fermata: Robottino torna al centro.');
+    } else {
+      setStatoStanza((corrente) => concludiAzione(corrente));
+      statoStanzaRef.current = STATO_INIZIALE;
+    }
+    stanzaCbRef.current.onStanzaEventHandled();
+  }, [stanzaEvent]);
+
+  // Comandi arrivati da Chat o voce: vai in una stanza, fai un'azione, ferma.
+  useEffect(() => {
+    if (!stanzaRequest) return;
+    setTab('stanze');
+    if (stanzaRequest.tipo === 'vai') {
+      entraInStanza(stanzaRequest.stanzaId);
+    } else if (stanzaRequest.tipo === 'azione') {
+      avviaAzioneStanza(stanzaRequest.azioneId, false);
+    } else {
+      fermaAzioneStanza();
+    }
+    stanzaCbRef.current.onStanzaRequestHandled();
+  }, [stanzaRequest, entraInStanza, avviaAzioneStanza, fermaAzioneStanza]);
 
   const story = useMemo(() => storie.find((s) => s.id === storyId) ?? storie[0], [storyId]);
   const topic = useMemo(
@@ -123,10 +259,16 @@ export default function StudioPanel({
   // esattamente la stessa azione del corrispondente oggetto nel pannello.
   useEffect(() => {
     if (!sceneObjectRequest) return;
+    if (tab === 'stanze') {
+      const stanzaObject = stanza.oggetti.find((item) => item.id === sceneObjectRequest.id);
+      if (stanzaObject) avviaAzioneStanza(stanzaObject.azioneId, true);
+      onSceneObjectHandled();
+      return;
+    }
     const object = environment.objects.find((item) => item.id === sceneObjectRequest.id);
     if (object) touchObject(object);
     onSceneObjectHandled();
-  }, [sceneObjectRequest, environment, onSceneObjectHandled]);
+  }, [sceneObjectRequest, environment, stanza, tab, onSceneObjectHandled, avviaAzioneStanza]);
 
   const readParagraph = (index: number) => {
     if (!story) return;
@@ -158,8 +300,8 @@ export default function StudioPanel({
     <section className="panel studio-panel" aria-label="Studio: storie, aiuto per studiare e quiz">
       <div className="studio-tabs" role="tablist" aria-label="Sezioni Studio">
         {([
-          ['ambienti', 'Ambienti'], ['storie', 'Storie'], ['studia', 'Studia'],
-          ['quiz', 'Quiz'], ['leggi', 'Leggi'], ['parole', 'Parole'],
+          ['ambienti', 'Ambienti'], ['stanze', 'Stanze'], ['storie', 'Storie'],
+          ['studia', 'Studia'], ['quiz', 'Quiz'], ['leggi', 'Leggi'], ['parole', 'Parole'],
         ] as Array<[Tab, string]>).map(([id, label]) => (
           <button
             key={id} type="button" role="tab" aria-selected={tab === id}
@@ -218,6 +360,57 @@ export default function StudioPanel({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {tab === 'stanze' && (
+        <div className="studio-block">
+          <div className="studio-grid" aria-label="Scegli stanza">
+            {STANZE.map((item) => (
+              <button
+                key={item.id} type="button" aria-pressed={stanzaId === item.id}
+                className={stanzaId === item.id ? 'on' : ''}
+                onClick={() => entraInStanza(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <p className="studio-note">
+            {stanza.label} — tocca un oggetto nella scena 3D o qui sotto:
+          </p>
+          <div className="studio-grid" aria-label={`Oggetti in ${stanza.label}`}>
+            {stanza.oggetti.map((object) => {
+              const azione = azioneStanzaById(object.azioneId);
+              return (
+                <button
+                  key={object.id}
+                  type="button"
+                  className="studio-object"
+                  disabled={Boolean(azioneStanzaCorrente)}
+                  aria-label={`Tocca ${object.label} per ${azione?.label.toLowerCase() ?? object.azioneId}`}
+                  onClick={() => avviaAzioneStanza(object.azioneId, true)}
+                >
+                  <span className="studio-object-icon" aria-hidden="true">
+                    {OBJECT_ICONS[object.id] ?? '✨'}
+                  </span>
+                  <span>{object.label} · {azione?.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="studio-actions">
+            {azioneStanzaCorrente ? (
+              <button type="button" className="on" onClick={fermaAzioneStanza}>Ferma azione</button>
+            ) : (
+              <span className="studio-note">Robottino è fermo: scegli un oggetto.</span>
+            )}
+          </div>
+          <p className="studio-note">
+            Una sola azione alla volta. In Chat o a voce: “vai in cucina”,
+            “stanza, gioca con la palla”, “robottino, laviamoci le mani”,
+            “stanza, ferma”. Niente viene salvato.
+          </p>
         </div>
       )}
 
