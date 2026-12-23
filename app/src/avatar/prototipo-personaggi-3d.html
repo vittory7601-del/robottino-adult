@@ -575,7 +575,7 @@ input[type=range]{width:100%;height:32px}
         aula: { wall:'#e8eef7', side:'#d5dfee', floor:'#a98d70', trim:'#ffffff', accent:'#6ba6cf', rug:'#78b77d' },
         scrivania: { wall:'#e3eaf3', side:'#d0dceb', floor:'#a07c5c', trim:'#ffffff', accent:'#38bdf8', rug:'#7b9ac6' }
       };
-      var p = palettes[id]; if (!p) return false;
+      var p = palettes[baseId]; if (!p) return false;
       var wall=studioMat(p.wall), side=studioMat(p.side), floor=studioMat(p.floor),
           trim=studioMat(p.trim), accent=studioMat(p.accent,0.55,0.08),
           rug=studioMat(p.rug), dark=studioMat('#342f35'), light=studioMat('#f5ead7');
@@ -770,8 +770,6 @@ input[type=range]{width:100%;height:32px}
         studioCylinder(tapMetal,0.03,0.03,0.50,0.10,0.44,-2.58,0,Math.PI/2);
         studioAddTap("lavandino",-1.15,-0.62,-2.05,1.00,0.80,0.70);
         studioAddTap("vasca",1.10,-0.92,-2.05,1.40,0.70,0.75);
-      } else if (baseId === "camera") {
-        if (stanzaVariant) studioAddTap("letto",1.12,-0.82,-1.72,1.50,0.36,0.42);
       } else if (baseId === 'spiaggia') {
         var sand=studioMat('#e9c47d'), sea=studioMat('#65b9d1'), cloth=studioMat('#f17d67'), boat=studioMat('#d47a52'), pole=studioMat('#9a6840');
         studioPlane(sand,4.60,2.60,0,-1.16,-1.00,-Math.PI/2);
@@ -828,7 +826,9 @@ input[type=range]{width:100%;height:32px}
       }
       // Varianti Stanze Robottino per i nuovi ambienti: oggetti 3D toccabili.
       if (stanzaVariant) {
-        if (baseId === 'giardino') {
+        if (baseId === 'camera') {
+          studioAddTap('letto',1.12,-0.82,-1.72,1.50,0.36,0.42);
+        } else if (baseId === 'giardino') {
           var soil=studioMat('#6f543e'), leaf=studioMat('#4f9c69'), apple=studioMat('#ef5f5f'), watering=studioMat('#63b3d1');
           studioCylinder(soil,0.55,0.48,0.14,-1.10,-1.06,-1.85);
           studioSphere(leaf,-1.10,-0.72,-1.85,0.32,0.26,0.32);

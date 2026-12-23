@@ -153,6 +153,15 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
     ['cucina-stanze', 'gioco', 'bagno', 'camera-stanze',
       'giardino-stanze', 'biblioteca-stanze', 'officina-stanze', 'spiaggia-stanze', 'spazio-stanze'],
   );
+  // La scena usa l'id base (senza "-stanze") per il colore e il letto in
+  // Camera deve avere il suo bersaglio toccabile anche nella variante.
+  assert.match(html, /var p = palettes\[baseId\];/);
+  assert.doesNotMatch(html, /palettes\[id\]/);
+  for (const stanza of mod.STANZE) {
+    const base = stanza.sceneId.replace(/-stanze$/, '');
+    assert.match(html, new RegExp(`\\b${base}:\\s*\\{ wall:`), `palette base ${base}`);
+  }
+  assert.match(html, /baseId === 'camera'[\s\S]{0,120}studioAddTap\('letto'/);
 });
 
 check('Studio e Stanze: la stanza 3D resta nella scheda Animazioni', () => {
