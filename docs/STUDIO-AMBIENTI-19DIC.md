@@ -72,6 +72,18 @@ piano, contenuti originali locali, nessuna cronologia salvata:
   gli oggetti si toccano direttamente nella scena e riusano le stesse
   azioni dei pulsanti del pannello. Nessuna finestra nuova, nessun dato
   salvato.
+- **Tocco libero nelle stanze 3D** (23 dic 2026): toccare un punto
+  libero della stanza o dello sfondo fa camminare Robottino fin lì,
+  girato verso la direzione di marcia e seguito dalla telecamera
+  (stesso spostamento in verticale, 40% in orizzontale). Il tocco sugli
+  oggetti ha la priorità; il tocco su Robottino non lo muove; durante
+  un'azione il tocco libero è ignorato. Il pannello Studio resta aperto
+  (niente finestre nuove) e la stanza non scompare al primo tocco; il
+  punto d'arrivo è sempre dentro i bordi calpestabili (x ±1,95,
+  z −2,25…0,65). Se il raggio non tocca il pavimento (pareti, sfondo in
+  verticale) si usa il muro di fondo, così anche in verticale si può
+  indicare destra/sinistra/indietro. Cambiando stanza Robottino torna al
+  centro; «Torna al centro» lo riporta camminando.
 - **Storie**: 7 storie originali per adulti, parte per parte
   (Racconta/Continua/Ripeti/Finale diverso/Fermati), espressione e
   movimento coerenti.

@@ -138,6 +138,20 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
   assert.match(html, /type\s*:\s*['"]stanza-sposta['"]/);
   assert.match(html, /if \(stanzaAzione\) return false;/, 'azione in corso: il tocco non la interrompe');
   assert.match(html, /stanzaStep\(dt\)/);
+  // Movimento nella stanza: il tocco sullo sfondo non chiude il pannello
+  // (altrimenti la stanza sparirebbe al primo tocco), le coordinate sono
+  // sempre dentro i bordi prima del ponte, la telecamera segue Robottino.
+  assert.match(html, /classList\.toggle\('studio-scene-on', id !== 'off'\)/);
+  assert.match(bridge, /classList\.contains\('studio-scene-on'\)/);
+  assert.match(bridge, /interactive \|\| inStanzeScene \? 'activity' : 'outside'/);
+  assert.match(html, /Math\.max\(-1\.95, Math\.min\(1\.95, targetX\)\)/);
+  assert.match(html, /Math\.max\(-2\.25, Math\.min\(0\.65, targetZ\)\)/);
+  assert.match(html, /intersectObject\(rig\.root, true\)/, 'tocco su Robottino ignorato');
+  assert.match(html, /wallPlane/, 'tocco su pareti/sfondo in verticale');
+  assert.match(html, /var followX = stanzaOffset\.x \*/, 'telecamera segue Robottino');
+  assert.match(html, /camera\.position\.x = followX/);
+  assert.match(html, /stanzaGiro/, 'Robottino guarda dove cammina');
+  assert.match(html, /stanzaFerma\(true\);[\s\S]{0,80}stanzaOffset\.x = 0/, 'cambio stanza riporta al centro');
   assert.match(html, /pose\.rootX \+ stanzaOffset\.x/);
   assert.match(html, /type\s*:\s*['"]stanza-finita['"]/);
   assert.match(bridge, /STANZA_OBJECTS/);

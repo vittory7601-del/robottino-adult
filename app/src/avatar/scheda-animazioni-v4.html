@@ -555,6 +555,12 @@ input[type=range]{width:100%;height:32px}
     }
     function studioBuildRoom(id){
       studioRoomClear();
+      // Cambiare stanza mentre Robottino cammina o fa un'azione riporta
+      // tutto al centro: posizione, movimento e azione non restano appesi.
+      stanzaFerma(true);
+      stanzaCammino = null;
+      stanzaOffset.x = 0; stanzaOffset.z = 0;
+      document.body.classList.toggle('studio-scene-on', id !== 'off');
       if (id === 'off') { studioRoomGroup.visible = false; return true; }
       // Varianti "-stanze" (Stanze Robottino): stessa stanza base con in più
       // gli oggetti-azione toccabili (piatto, bicchiere, letto, ...).
@@ -932,6 +938,7 @@ input[type=range]{width:100%;height:32px}
     var stanzaAzione = null;
     var stanzaCammino = null;
     var stanzaOffset = { x:0, z:0 };
+    var stanzaGiro = 0;
     var STANZA_ANDATA = 0.9, STANZA_RITORNO = 0.9;
     function stanzaEspressione(nome){
       try { if (typeof applyExpression === 'function') applyExpression(nome); } catch (e) {}
@@ -1017,6 +1024,13 @@ input[type=range]{width:100%;height:32px}
         stanzaOffset.z = c.from.z + (c.to.z - c.from.z) * ec;
         if (kc >= 1) { stanzaCammino = null; setMotion('idle'); }
       }
+      // Robottino guarda verso dove sta camminando e torna rivolto alla
+      // telecamera quando si ferma (angolo più corto, niente scatti).
+      var giroTarget = 0;
+      if (stanzaCammino) giroTarget = Math.atan2(stanzaCammino.to.x - stanzaCammino.from.x, stanzaCammino.to.z - stanzaCammino.from.z);
+      else if (stanzaAzione && stanzaAzione.fase === 'walk') giroTarget = Math.atan2(stanzaAzione.to.x - stanzaAzione.from.x, stanzaAzione.to.z - stanzaAzione.from.z);
+      var giroDelta = Math.atan2(Math.sin(giroTarget - stanzaGiro), Math.cos(giroTarget - stanzaGiro));
+      stanzaGiro += giroDelta * Math.min(1, dt * 9);
     }
 
     var motion = 'idle';
@@ -2010,14 +2024,33 @@ input[type=range]{width:100%;height:32px}
       }
       // Tocco libero: proietta il punto sul pavimento della stanza o dello
       // sfondo e manda la destinazione al ponte (sempre in coordinate 3D).
+      // Se il raggio non tocca il pavimento (pareti, soffitto, sfondo in
+      // verticale) usa il muro di fondo: toccare a destra/sinistra/in alto
+      // porta comunque Robottino verso quel lato. Se il dito è su di lui,
+      // il tocco non lo fa camminare.
       var floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1.19);
+      var wallPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 2.25);
       var point = new THREE.Vector3();
+      var origin = studioRaycaster.ray.origin;
+      var targetX = null, targetZ = null, targetDist = Infinity;
       if (studioRaycaster.ray.intersectPlane(floorPlane, point)) {
-        window.parent.postMessage({
-          source: 'robottino-avatar', type: 'stanza-sposta',
-          x: point.x, z: point.z
-        }, '*');
+        targetX = point.x; targetZ = point.z; targetDist = origin.distanceTo(point);
+      } else if (studioRaycaster.ray.intersectPlane(wallPlane, point)) {
+        targetX = point.x; targetZ = -2.25; targetDist = origin.distanceTo(point);
+      } else {
+        var dir = studioRaycaster.ray.direction;
+        targetX = dir.x >= 0 ? 1.95 : -1.95; targetZ = -2.25;
       }
+      var suDiLui = studioRaycaster.intersectObject(rig.root, true);
+      if (suDiLui.length && suDiLui[0].distance < targetDist) return;
+      // I raggi radenti (tocco in alto o di lato) cadono molto lontano:
+      // si fermano ai bordi calpestabili della stanza, così il ponte
+      // riceve sempre una destinazione valida e Robottino non esce mai.
+      window.parent.postMessage({
+        source: 'robottino-avatar', type: 'stanza-sposta',
+        x: Math.max(-1.95, Math.min(1.95, targetX)),
+        z: Math.max(-2.25, Math.min(0.65, targetZ))
+      }, '*');
     });
 
     function fitToScreen(){
@@ -2482,7 +2515,7 @@ input[type=range]{width:100%;height:32px}
         : (previousMotion === 'sitting' ? 1 - sitBlend : 0);
       rig.root.position.set(pose.rootX + stanzaOffset.x,
         pose.rootY - squash * 1.16 + legGroundOffset * (1 - sitFactor), stanzaOffset.z);
-      rig.root.rotation.y = pose.rootYaw + yaw;
+      rig.root.rotation.y = pose.rootYaw + yaw + stanzaGiro;
       rig.torso.scale.set(custom.bodyScale * (1 + pose.torsoBreath),
         0.72 * custom.bodyScale * (1 + pose.torsoBreath * 0.35),
         0.95 * custom.bodyScale * (1 + pose.torsoBreath));
@@ -2515,8 +2548,12 @@ input[type=range]{width:100%;height:32px}
       rig.updateFace(dt, elapsed);
       rig.coreGlow.emissiveIntensity = 1.25 + Math.sin(elapsed * 2.2) * 0.18;
 
+      // La telecamera segue Robottino: in verticale lo stesso spostamento
+      // (altrimenti esce dallo schermo), in orizzontale il 40%.
+      var followX = stanzaOffset.x * (camera.aspect < 0.7 ? 1 : 0.4);
+      camera.position.x = followX;
       camera.position.y = 0.35 + pitch * 3;
-      camera.lookAt(0, 0.14, 0);
+      camera.lookAt(followX, 0.14, stanzaOffset.z * 0.2);
       renderer.render(scene, camera);
     }
     animate();

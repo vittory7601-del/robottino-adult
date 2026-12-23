@@ -863,8 +863,11 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     var interactive = event.target.closest
       ? event.target.closest('#tabs,section.panel,#btns,button,input,select,textarea,a,summary,label')
       : null;
+    // Nelle stanze 3D il tocco sullo sfondo serve a far camminare Robottino,
+    // non a chiudere il pannello (altrimenti la stanza sparirebbe al primo tocco).
+    var inStanzeScene = document.body.classList.contains('studio-scene-on');
     window.parent.postMessage(
-      { source: 'robottino-avatar', type: interactive ? 'activity' : 'outside' },
+      { source: 'robottino-avatar', type: interactive || inStanzeScene ? 'activity' : 'outside' },
       '*'
     );
   });
