@@ -16,8 +16,13 @@ Insieme; Adulti richiede un PIN adulto di sessione (salvato solo come hash).
 Passando a Insieme si chiudono pannelli sensibili, si fermano voce, ascolto,
 fotocamera e richieste IA in corso, e memoria/agenda/diario/impostazioni
 non sono raggiungibili; anche i comandi locali sensibili vengono rimandati.
-Le stanze 3D con oggetti toccabili e i 17 movimenti sono nella scheda
-Animazioni realmente caricata (rigenerata da `npm run build:characters`).
+Le 9 stanze 3D con 16 oggetti/azioni toccabili sono nella scheda **Stanze**
+del pannello **Studio**: tocco libero per spostare Robottino, una sola azione
+alla volta (un tocco durante un'azione non la interrompe), comandi locali in
+Chat e voce. I 17 movimenti e la scena 3D sono nella scheda Animazioni
+realmente caricata (rigenerata da `npm run build:characters`). Dettagli in
+`docs/STANZE-ROBOTTINO.md` e prova pratica in
+`docs/PROVA-TELEFONO-STANZE.md`.
 Fotocamera: "Cosa vedi? (locale)" non invia nulla; solo il pulsante Gemini
 esplicito invia la foto a Google. Precache offline include le schede avatar
 reali, la versione è visibile nell'app e la CI gira su `unificazione`.
@@ -258,6 +263,10 @@ da provare, perché il browser del telefono può conservare una copia vecchia.
 14. **IA locale Fase 10:** avviare Termux/llama-server come in
     `docs/FASE-10-IA-LOCALE.md`, poi Chat → IA locale → accendi →
     **Prova connessione** e compilare `docs/FASE-10-CHECKLIST-TELEFONO.md`.
+15. **Stanze:** aprire **Studio → Stanze**, girare le 9 stanze, toccare gli
+    oggetti e il pavimento, provare in Chat `vai in giardino`, `stanza, leggi`,
+    `stanza, ferma` e verificare che `dormi` da solo non avvii l'azione
+    Dormire. Vedi `docs/PROVA-TELEFONO-STANZE.md`.
 
 ## Sviluppo
 
@@ -286,6 +295,8 @@ Struttura principale:
 - `docs/FASE-9-CHECKLIST-TELEFONO.md` — accettazione finale Betty OK/NO/NON TESTATO.
 - `docs/AVATAR-INTEGRATION.md` — integrazione avatar/ponte/privacy.
 - `docs/FASE-4-CHECKLIST.md` — accettazione Betty Fase 1–4.
+- `docs/STANZE-ROBOTTINO.md` — 9 stanze 3D, 16 oggetti/azioni, tocco libero, comandi e limiti.
+- `docs/PROVA-TELEFONO-STANZE.md` — checklist pratica per provare le stanze sul telefono.
 
 ## Regole del progetto
 
