@@ -63,7 +63,8 @@ import {
 } from './assistant/appMode';
 import { formatTimerRemaining, parseTimerCommand } from './assistant/timer';
 import {
-  azioneStanzaById, parseStanzaCommand, stanzaById, type AzioneStanzaId, type RichiestaStanza,
+  azioneStanzaById, oggettoPerAzione, parseStanzaCommand, STANZE, stanzaById,
+  type AzioneStanzaId, type RichiestaStanza,
 } from './assistant/stanze';
 import { FALLBACKS } from './assistant/replies';
 import {
@@ -2600,9 +2601,16 @@ export default function App() {
     } else {
 
 
+      // I comandi espliciti delle Stanze ("stanza, ...", "robottino, ...")
+      // hanno la precedenza sul registro vocale, che altrimenti legge
+      // "stanza" come cambio stanza della personalizzazione.
+      const stanzaPrefissata = !memoryResult && /^(?:stanza|robottino)\b/.test(trimmedNorm)
+        ? parseStanzaCommand(text, true)
+        : null;
+
       // --- Fase 12A controllo vocale: registro azioni prima del fallback/IA,
       // dopo conferme pendenti e senza toccare timer/memoria esistenti.
-      if (!memoryResult && !sensitiveReason(text)) {
+      if (!memoryResult && !stanzaPrefissata && !sensitiveReason(text)) {
         const currentTopic: HelpTopic = voiceContextRef.current.section
           ?? (sheetUi === 'personalizzazione' ? 'personalizza'
             : panel === 'personaggi' ? 'generale'
@@ -2730,7 +2738,7 @@ export default function App() {
       // --- Stanze Robottino: solo con prefisso esplicito ("vai in cucina",
       // "stanza, mangia", "robottino, ferma") per non rubare frasi alle altre
       // funzioni. Cammina fino all'oggetto e fa una azione sola alla volta.
-      const stanzaCommand = memoryResult ? null : parseStanzaCommand(text, true);
+      const stanzaCommand = memoryResult ? null : (stanzaPrefissata ?? parseStanzaCommand(text, true));
       if (stanzaCommand) {
         lastTopicRef.current = 'stanze';
         if (stanzaCommand.tipo === 'ambiguo') {
@@ -2742,6 +2750,9 @@ export default function App() {
           };
         } else if (stanzaCommand.tipo === 'vai') {
           const target = stanzaById(stanzaCommand.stanzaId);
+          // Impostiamo la scena prima di aprire il pannello: niente lampo
+          // della Biblioteca predefinita quando si cambia stanza da Chat.
+          if (target) setStudioSceneEnvironment(target.sceneId);
           setPanel('studio');
           setStanzeRequest({ tipo: 'vai', stanzaId: stanzaCommand.stanzaId, nonce: Date.now() });
           memoryResult = {
@@ -2752,6 +2763,9 @@ export default function App() {
           };
         } else if (stanzaCommand.tipo === 'azione') {
           const azione = azioneStanzaById(stanzaCommand.azioneId);
+          const oggettoAzione = oggettoPerAzione(stanzaCommand.azioneId);
+          const target = oggettoAzione ? STANZE.find((item) => item.oggetti.includes(oggettoAzione)) : undefined;
+          if (target) setStudioSceneEnvironment(target.sceneId);
           setPanel('studio');
           setStanzeRequest({ tipo: 'azione', azioneId: stanzaCommand.azioneId, nonce: Date.now() });
           memoryResult = {

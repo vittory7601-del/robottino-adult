@@ -188,6 +188,12 @@ check('Studio e Stanze: la stanza 3D resta nella scheda Animazioni', () => {
   assert.match(panel, /fermaAzioneStanza/);
   assert.match(panel, /stanzaCbRef\.current\.onStanzaCancel\(\)/);
   assert.doesNotMatch(panel, /setView\('personalizzazione'\)/, 'il pannello Studio non cambia scheda');
+  // I comandi espliciti "stanza, ..." / "robottino, ..." passano prima del
+  // registro vocale (che altrimenti legge "stanza" come cambio stanza).
+  assert.match(app, /const stanzaPrefissata = [\s\S]{0,200}parseStanzaCommand\(text, true\)/);
+  assert.match(app, /if \(!memoryResult && !stanzaPrefissata && !sensitiveReason\(text\)\)/);
+  assert.match(app, /stanzaPrefissata \?\? parseStanzaCommand\(text, true\)/);
+  assert.match(app, /setStudioSceneEnvironment\(target\.sceneId\)/);
 });
 
 console.log(`\n${passed} test Stanze superati.`);
