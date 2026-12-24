@@ -238,4 +238,76 @@ check('Studio e Stanze: la stanza 3D resta nella scheda Animazioni', () => {
   assert.match(app, /setStudioSceneEnvironment\(target\.sceneId\)/);
 });
 
+check('pannello Studio compatto nella scheda Stanze', () => {
+  const panel = readFileSync(join(process.cwd(), 'app/src/assistant/StudioPanel.tsx'), 'utf8');
+  const css = readFileSync(join(process.cwd(), 'app/src/styles.css'), 'utf8');
+  assert.match(panel, /studio-panel\$\{tab === 'stanze' \? ' studio-panel-stanze' : ''\}/);
+  assert.match(panel, /studio-rooms/);
+  assert.match(panel, /studio-objects/);
+  assert.match(panel, /hint-short/);
+  assert.match(panel, /studio-note-help/);
+  assert.match(css, /\.studio-panel-stanze \.studio-rooms\{[^}]*overflow-x:auto/);
+  assert.match(css, /\.studio-panel-stanze \.studio-tabs\{[^}]*overflow-x:auto/);
+  assert.match(css, /\.studio-panel-stanze \.studio-note-help\{display:none\}/);
+  assert.match(css, /@media \(max-width:699px\)\{[\s\S]{0,500}\.studio-panel-stanze\{max-height:42dvh/);
+  // Il tocco sulla scheda Stanze aggiorna il messaggio con l'intro della stanza.
+  assert.match(panel, /const apriScheda = \(id: Tab\) => \{/);
+});
+
+check('durate, movimenti ed espressioni coincidono tra TS e scena 3D', () => {
+  const html = readFileSync(join(process.cwd(), 'app/src/avatar/scheda-animazioni-v4.html'), 'utf8');
+  const mappaHtml = new Map();
+  for (const m of html.matchAll(/^\s*([a-z_]+):\s*\{\s*motion:'([a-z_]+)',\s*expression:'([a-z_]+)',\s*duration:([\d.]+)/gm)) {
+    mappaHtml.set(m[1], { movimento: m[2], espressione: m[3], durataMs: Math.round(Number(m[4]) * 1000) });
+  }
+  assert.equal(mappaHtml.size, mod.AZIONI_STANZA.length);
+  for (const azione of mod.AZIONI_STANZA) {
+    const scena = mappaHtml.get(azione.id);
+    assert.ok(scena, `azione ${azione.id} presente nella scena 3D`);
+    assert.equal(scena.movimento, azione.movimento, `movimento ${azione.id}`);
+    assert.equal(scena.espressione, azione.espressione, `espressione ${azione.id}`);
+    assert.equal(scena.durataMs, azione.durataMs, `durata ${azione.id}`);
+  }
+  assert.equal(mod.azioneStanzaById('giocare')?.durataMs, 1800);
+});
+
+check('rete di sicurezza: annulla nella scena e reset in background', () => {
+  const panel = readFileSync(join(process.cwd(), 'app/src/assistant/StudioPanel.tsx'), 'utf8');
+  // Timer di sicurezza: ferma anche la scena 3D e torna allo stato iniziale.
+  assert.match(panel, /stanzaTimerRef\.current = window\.setTimeout\(\(\) => \{[\s\S]{0,400}stanzaCbRef\.current\.onStanzaCancel\(\);[\s\S]{0,400}statoStanzaRef\.current = STATO_INIZIALE;[\s\S]{0,200}concludiAzione\(corrente, azioneId\)/);
+  // Uscita dall'app / schermo spento: l'azione in corso si annulla.
+  assert.match(panel, /document\.visibilityState === 'visible'\) return;[\s\S]{0,400}annullaAzione\(corrente\)/);
+  assert.match(panel, /document\.addEventListener\('visibilitychange', onVisibility\)/);
+  // Il timer viene fermato in ogni percorso (fine, annulla, uscita, background).
+  assert.ok((panel.match(/fermaTimerStanza\(\)/g) || []).length >= 4);
+});
+
+check('ponte Stanze: i comandi rifiutati non restano in coda', () => {
+  const bridge = readFileSync(join(process.cwd(), 'app/src/avatar/AvatarFrame.tsx'), 'utf8');
+  assert.match(bridge, /if \(window\.__robottinoStanzaAction\(objectId, azioneId\)\) return true;/);
+  assert.match(bridge, /reportFailed\('rejected'/);
+  assert.doesNotMatch(bridge, /return !!window\.__robottinoStanzaAction/);
+  assert.doesNotMatch(bridge, /return !!window\.__robottinoVaiA/);
+  assert.doesNotMatch(bridge, /return !!window\.__robottinoCentro/);
+  // Le liste ammesse del ponte devono contenere TUTTI gli oggetti e le azioni
+  // dichiarati in stanze.ts (altrimenti il comando viene scartato in silenzio).
+  const blocco = (nome) => {
+    const m = bridge.match(new RegExp(`var ${nome} = \\{([\\s\\S]*?)\\};`));
+    assert.ok(m, `${nome} presente nel ponte`);
+    const chiavi = new Set();
+    for (const k of m[1].matchAll(/(?:'([^']+)'|([a-zA-Z_][\w]*))\s*:\s*1/g)) chiavi.add(k[1] ?? k[2]);
+    return chiavi;
+  };
+  const oggetti = blocco('STANZA_OBJECTS');
+  const azioni = blocco('STANZA_ACTIONS');
+  for (const stanza of mod.STANZE) {
+    for (const oggetto of stanza.oggetti) {
+      assert.ok(oggetti.has(oggetto.id), `oggetto ${oggetto.id} ammesso dal ponte`);
+      assert.ok(azioni.has(oggetto.azioneId), `azione ${oggetto.azioneId} ammessa dal ponte`);
+    }
+  }
+  assert.equal(oggetti.size, 17);
+  assert.equal(azioni.size, 17);
+});
+
 console.log(`\n${passed} test Stanze superati.`);

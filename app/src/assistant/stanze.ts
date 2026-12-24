@@ -59,7 +59,7 @@ export const AZIONI_STANZA: AzioneStanza[] = [
   },
   {
     id: 'giocare', label: 'Giocare', frase: 'Che bello giocare! Lancia la palla e ridiamo insieme.',
-    espressione: 'felice', movimento: 'jump', durataMs: 2200,
+    espressione: 'felice', movimento: 'jump', durataMs: 1800,
   },
   {
     id: 'costruire', label: 'Costruire', frase: 'Impilo i blocchi piano, uno sopra l’altro.',

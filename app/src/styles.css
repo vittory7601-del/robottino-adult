@@ -900,6 +900,37 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
   .studio-object-icon{flex-basis:32px;height:32px;font-size:1.25rem}
 }
 
+/* Studio, scheda Stanze: pannello compatto per lasciare più spazio tattile
+   alla scena 3D in verticale. Stanze in una sola riga scorrevole, oggetti
+   compatti, testi di aiuto lunghi solo su schermi larghi. */
+.studio-panel-stanze{max-height:44dvh;gap:6px}
+.studio-panel-stanze .studio-tabs{display:flex;overflow-x:auto;scrollbar-width:none;gap:4px}
+.studio-panel-stanze .studio-tabs::-webkit-scrollbar{display:none}
+.studio-panel-stanze .studio-tabs button{flex:0 0 auto;min-height:40px;padding:6px 12px;white-space:nowrap}
+.studio-panel-stanze .studio-block-stanze{gap:6px}
+.studio-panel-stanze .studio-rooms{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;padding-bottom:2px;scroll-snap-type:x proximity}
+.studio-panel-stanze .studio-rooms::-webkit-scrollbar{display:none}
+.studio-panel-stanze .studio-rooms button{flex:0 0 auto;min-height:42px;padding:6px 14px;white-space:nowrap;scroll-snap-align:start}
+.studio-panel-stanze .studio-objects{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.studio-panel-stanze .studio-objects .studio-object{min-height:50px;padding:6px 10px;gap:8px}
+.studio-panel-stanze .studio-objects .studio-object-icon{flex-basis:32px;height:32px;font-size:1.25rem}
+.studio-panel-stanze .studio-actions{align-items:center}
+.studio-panel-stanze .studio-actions button{flex:0 1 auto;min-height:44px;padding:8px 16px}
+.studio-panel-stanze .studio-note{font-size:.82rem;line-height:1.32}
+.studio-panel-stanze .hint-short{display:none}
+@media (max-width:699px){
+  .studio-panel-stanze{max-height:42dvh;padding:8px 10px;border-radius:18px}
+  .studio-panel-stanze .studio-message{font-size:.88rem;line-height:1.32;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .studio-panel-stanze .studio-note-hint .hint-long{display:none}
+  .studio-panel-stanze .studio-note-hint .hint-short{display:inline}
+  .studio-panel-stanze .studio-note-help{display:none}
+  .studio-panel-stanze .studio-note-voce{font-size:.78rem}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .studio-panel-stanze{max-height:62dvh}
+  .studio-panel-stanze .studio-note-help{display:none}
+}
+
 
 /* Minimal chat + connection dots: keep the avatar fully visible. */
 .connection-dot{

@@ -280,13 +280,13 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   };
   // Stanze Robottino: bersagli e azioni ammessi (tipi chiusi).
   var STANZA_OBJECTS = {
-    piatto:1, bicchiere:1, palla:1, blocchi:1, lavandino:1, letto:1,
+    piatto:1, bicchiere:1, palla:1, blocchi:1, lavandino:1, gabinetto:1, letto:1,
     annaffiatoio:1, albero:1, libro:1, scaffale:1,
     'robot-Officina':1, 'tavolo-pittura':1, 'sabbia-castello':1, barchetta:1,
     pianeta:1, alieno:1
   };
   var STANZA_ACTIONS = {
-    mangiare:1, bere:1, giocare:1, costruire:1, lavarsi:1, dormire:1,
+    mangiare:1, bere:1, giocare:1, costruire:1, lavarsi:1, dormire:1, usare_bagno:1,
     annaffiare:1, raccogliere:1, leggere:1, ordinare:1,
     riparare:1, dipingere:1, fare_castello:1, navigare:1,
     esplorare:1, salutare_aliene:1
@@ -636,11 +636,20 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     // icona o finestra viene aggiunta sopra al personaggio.
     return !!window.__robottinoSetStudioScene(sceneId, Boolean(stanzaMode));
   }
+  // I comandi delle Stanze non si riprovano se la scena li rifiuta (per
+  // esempio un'azione è già in corso): si scartano subito e si segnala il
+  // rifiuto. Si aspetta solo che le funzioni della scena siano pronte.
   function runStanzaAction(objectId, azioneId) {
-    if (!Object.prototype.hasOwnProperty.call(STANZA_OBJECTS, objectId)) return false;
-    if (!Object.prototype.hasOwnProperty.call(STANZA_ACTIONS, azioneId)) return false;
+    var known = Object.prototype.hasOwnProperty.call(STANZA_OBJECTS, objectId) &&
+      Object.prototype.hasOwnProperty.call(STANZA_ACTIONS, azioneId);
+    if (!known) {
+      reportFailed('rejected', { kind: 'stanza-azione', objectId: objectId, azioneId: azioneId });
+      return true;
+    }
     if (typeof window.__robottinoStanzaAction !== 'function') return false;
-    return !!window.__robottinoStanzaAction(objectId, azioneId);
+    if (window.__robottinoStanzaAction(objectId, azioneId)) return true;
+    reportFailed('rejected', { kind: 'stanza-azione', objectId: objectId, azioneId: azioneId });
+    return true;
   }
   function cancelStanzaAction() {
     if (typeof window.__robottinoAnnullaStanza !== 'function') return true;
@@ -649,13 +658,16 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   }
   function runStanzaMove(x, z) {
     if (typeof x !== 'number' || typeof z !== 'number' ||
-        !isFinite(x) || !isFinite(z) || Math.abs(x) > 3 || Math.abs(z) > 3) return false;
+        !isFinite(x) || !isFinite(z) || Math.abs(x) > 3 || Math.abs(z) > 3) return true;
     if (typeof window.__robottinoVaiA !== 'function') return false;
-    return !!window.__robottinoVaiA(x, z);
+    // Accettato o ignorato (es. azione in corso): mai in coda.
+    window.__robottinoVaiA(x, z);
+    return true;
   }
   function runStanzaCenter() {
     if (typeof window.__robottinoCentro !== 'function') return false;
-    return !!window.__robottinoCentro();
+    window.__robottinoCentro();
+    return true;
   }
   function runCommand(command) {
     if (command.kind === 'character') {
