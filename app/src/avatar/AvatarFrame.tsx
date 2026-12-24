@@ -28,7 +28,7 @@ export type AssistantCommand =
   | { type: 'personalization-section'; section: PersonalizationSection }
   | { type: 'micro-interaction'; microId: string; pose: string; symbol: string; chest: string }
   | { type: 'micro-clear' }
-  | { type: 'studio-scene'; value: string }
+  | { type: 'studio-scene'; value: string; stanzaMode?: boolean }
   | { type: 'stanza-azione'; objectId: string; azioneId: string }
   | { type: 'stanza-annulla' }
   | { type: 'stanza-vai-a'; x: number; z: number }
@@ -629,12 +629,12 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     symbol.className = command.symbol === 'none' ? '' : ('show' + (MICRO_OBJECTS.indexOf(command.symbol) >= 0 ? ' object' : ''));
     return true;
   }
-  function renderStudioScene(sceneId) {
+  function renderStudioScene(sceneId, stanzaMode) {
     if (!Object.prototype.hasOwnProperty.call(STUDIO_SCENE_IDS, sceneId)) return false;
     if (typeof window.__robottinoSetStudioScene !== 'function') return false;
     // La stanza e i suoi oggetti interattivi sono geometria 3D: nessuna
     // icona o finestra viene aggiunta sopra al personaggio.
-    return !!window.__robottinoSetStudioScene(sceneId);
+    return !!window.__robottinoSetStudioScene(sceneId, Boolean(stanzaMode));
   }
   function runStanzaAction(objectId, azioneId) {
     if (!Object.prototype.hasOwnProperty.call(STANZA_OBJECTS, objectId)) return false;
@@ -692,7 +692,7 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     if (command.kind === 'personalization-section') return openSection(command.section);
     if (command.kind === 'micro-interaction') return applyMicro(command);
     if (command.kind === 'micro-clear') return clearMicro();
-    if (command.kind === 'studio-scene') return renderStudioScene(command.value);
+    if (command.kind === 'studio-scene') return renderStudioScene(command.value, command.stanzaMode);
     if (command.kind === 'stanza-azione') return runStanzaAction(command.objectId, command.azioneId);
     if (command.kind === 'stanza-annulla') return cancelStanzaAction();
     if (command.kind === 'stanza-vai-a') return runStanzaMove(command.x, command.z);
@@ -754,7 +754,7 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     } else if (data.type === 'studio-scene' && Object.prototype.hasOwnProperty.call(STUDIO_SCENE_IDS, data.value)) {
       // Cambiare stanza azzera l'eventuale azione in corso.
       cancelStanzaAction();
-      queue({ kind: 'studio-scene', value: data.value });
+      queue({ kind: 'studio-scene', value: data.value, stanzaMode: data.stanzaMode === true });
       return;
     } else if (data.type === 'stanza-azione' && typeof data.objectId === 'string' && typeof data.azioneId === 'string') {
       queue({ kind: 'stanza-azione', objectId: data.objectId, azioneId: data.azioneId });

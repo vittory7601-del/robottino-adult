@@ -553,7 +553,16 @@ input[type=range]{width:100%;height:32px}
       m.position.set(x,y,z); if(rx)m.rotation.x=rx; if(ry)m.rotation.y=ry;
       studioRoomGroup.add(m); return m;
     }
-    function studioBuildRoom(id){
+    // Le 9 scene delle Stanze Robottino: includono anche 'gioco' e 'bagno'
+    // senza suffisso "-stanze", quindi il riconoscimento non può basarsi
+    // solo sul suffisso.
+    var STANZA_SCENE_IDS = {
+      'cucina-stanze': 1, 'gioco': 1, 'bagno': 1, 'camera-stanze': 1,
+      'giardino-stanze': 1, 'biblioteca-stanze': 1, 'officina-stanze': 1,
+      'spiaggia-stanze': 1, 'spazio-stanze': 1
+    };
+    var stanzaScala = 1;
+    function studioBuildRoom(id, stanzaMode){
       studioRoomClear();
       // Cambiare stanza mentre Robottino cammina o fa un'azione riporta
       // tutto al centro: posizione, movimento e azione non restano appesi.
@@ -561,10 +570,16 @@ input[type=range]{width:100%;height:32px}
       stanzaCammino = null;
       stanzaOffset.x = 0; stanzaOffset.z = 0;
       document.body.classList.toggle('studio-scene-on', id !== 'off');
+      var inStanze = Boolean(stanzaMode) && Boolean(STANZA_SCENE_IDS[id]);
+      stanzaScala = inStanze ? 0.5 : 1;
+      STANZA_RAGGIO_ROBOT = 0.22 * stanzaScala;
+      for (var oi = 0; oi < STANZA_OSTACOLI.length; oi++) {
+        STANZA_OSTACOLI[oi].r = STANZA_RAGGIO_ROBOT + 0.26;
+      }
       if (id === 'off') { studioRoomGroup.visible = false; return true; }
       // Varianti "-stanze" (Stanze Robottino): stessa stanza base con in più
       // gli oggetti-azione toccabili (piatto, bicchiere, letto, ...).
-      var stanzaVariant = /-stanze$/.test(id);
+      var stanzaVariant = inStanze;
       var baseId = id.replace(/-stanze$/, '');
       var palettes = {
         gioco: { wall:'#ffe9cf', side:'#f5d6b3', floor:'#c99a6b', trim:'#fffaf0', accent:'#f28c6b', rug:'#7fc3c9' },
@@ -776,6 +791,14 @@ input[type=range]{width:100%;height:32px}
         studioCylinder(tapMetal,0.03,0.03,0.50,0.10,0.44,-2.58,0,Math.PI/2);
         studioAddTap("lavandino",-1.15,-0.62,-2.05,1.00,0.80,0.70);
         studioAddTap("vasca",1.10,-0.92,-2.05,1.40,0.70,0.75);
+        if (stanzaVariant) {
+          // Gabinetto (WC) toccabile: tazza, coperchio e serbatoio.
+          studioCylinder(porcelain,0.26,0.22,0.40,0.15,-0.72,-2.05);
+          studioCylinder(water,0.20,0.20,0.03,0.15,-0.51,-2.05);
+          studioBox(porcelain,0.46,0.50,0.22,0.15,-0.45,-2.30);
+          studioBox(tapMetal,0.06,0.04,0.04,0.15,-0.17,-2.30);
+          studioAddTap('gabinetto',0.15,-0.62,-2.05,0.58,0.86,0.58);
+        }
       } else if (baseId === 'spiaggia') {
         var sand=studioMat('#e9c47d'), sea=studioMat('#65b9d1'), cloth=studioMat('#f17d67'), boat=studioMat('#d47a52'), pole=studioMat('#9a6840');
         studioPlane(sand,4.60,2.60,0,-1.16,-1.00,-Math.PI/2);
@@ -906,6 +929,7 @@ input[type=range]{width:100%;height:32px}
       costruire:       { motion:'pick_object', expression:'sorpreso', duration:2.8, oggetti:['blocchi'] },
       lavarsi:         { motion:'dance',       expression:'felice',   duration:3.0, oggetti:['lavandino'] },
       dormire:         { motion:'sitting',     expression:'calmo',    duration:2.8, oggetti:['letto'] },
+      usare_bagno:     { motion:'sitting',     expression:'calmo',    duration:2.8, oggetti:['gabinetto'] },
       annaffiare:      { motion:'pick_object', expression:'felice',   duration:2.6, oggetti:['annaffiatoio'] },
       raccogliere:     { motion:'pick_object', expression:'sorpreso', duration:2.4, oggetti:['albero'] },
       leggere:         { motion:'sitting',     expression:'ascolta',  duration:3.0, oggetti:['libro'] },
@@ -923,6 +947,7 @@ input[type=range]{width:100%;height:32px}
       palla:           { x:-1.05, z:-0.72 },
       blocchi:         { x:1.05,  z:-0.72 },
       lavandino:       { x:-1.15, z:-0.72 },
+      gabinetto:       { x:0.15,  z:-0.78 },
       letto:           { x:1.10,  z:-0.72 },
       annaffiatoio:    { x:0.65,  z:-0.78 },
       albero:          { x:1.35,  z:-0.85 },
@@ -935,6 +960,68 @@ input[type=range]{width:100%;height:32px}
       pianeta:         { x:-1.05, z:-0.85 },
       alieno:          { x:1.00,  z:-0.78 }
     };
+    // Ostacoli derivati dai punti degli oggetti toccabili: raggio del
+    // Robottino (ridotto a metà nelle Stanze) + ingombro dell'oggetto.
+    // Così né il tocco libero né andata/ritorno di un'azione attraversano
+    // la geometria 3D; ci si ferma davanti all'oggetto.
+    var STANZA_RAGGIO_ROBOT = 0.22 * stanzaScala;
+    var STANZA_OSTACOLI = Object.keys(STANZA_TAP).map(function(id){
+      return { id: id, x: STANZA_TAP[id].x, z: STANZA_TAP[id].z, r: STANZA_RAGGIO_ROBOT + 0.26 };
+    });
+    function stanzaLibera(x, z, ignoraId){
+      for (var i = 0; i < STANZA_OSTACOLI.length; i++) {
+        var o = STANZA_OSTACOLI[i];
+        if (o.id === ignoraId) continue;
+        var dx = x - o.x, dz = z - o.z;
+        if (dx * dx + dz * dz < o.r * o.r) return false;
+      }
+      return true;
+    }
+    function stanzaRespingi(x, z, ignoraId){
+      var px = Math.max(-1.95, Math.min(1.95, x));
+      var pz = Math.max(-2.25, Math.min(0.65, z));
+      for (var pass = 0; pass < 6; pass++) {
+        var mosso = false;
+        for (var i = 0; i < STANZA_OSTACOLI.length; i++) {
+          var o = STANZA_OSTACOLI[i];
+          if (o.id === ignoraId) continue;
+          var dx = px - o.x, dz = pz - o.z;
+          var d2 = dx * dx + dz * dz;
+          if (d2 < o.r * o.r) {
+            var d = Math.sqrt(d2);
+            if (d < 0.0001) { dx = 0; dz = 1; d = 1; }
+            px = Math.max(-1.95, Math.min(1.95, o.x + (dx / d) * o.r));
+            pz = Math.max(-2.25, Math.min(0.65, o.z + (dz / d) * o.r));
+            mosso = true;
+          }
+        }
+        if (!mosso) break;
+      }
+      return { x: px, z: pz };
+    }
+    // Punto di arrivo davanti all'oggetto lato telecamera (z maggiore),
+    // così Robottino si ferma a guardarlo senza sovrapporsi.
+    function stanzaPuntoDavanti(objectId){
+      var t = STANZA_TAP[objectId];
+      if (!t) return { x: 0, z: 0 };
+      var o = STANZA_OSTACOLI.find(function(item){ return item.id === objectId; });
+      var r = o ? o.r : STANZA_RAGGIO_ROBOT + 0.26;
+      return stanzaRespingi(t.x, t.z + r + 0.04, objectId);
+    }
+    // Muove verso la destinazione a piccoli passi, rispettando gli ostacoli:
+    // se la linea retta è bloccata devia lateralmente invece di attraversare.
+    function stanzaPassoLibero(from, to, ignoraId, frazione){
+      var px = from.x, pz = from.z;
+      var passi = 12;
+      var dx = (to.x - from.x) / passi, dz = (to.z - from.z) / passi;
+      for (var i = 0; i < passi; i++) {
+        var nx = px + dx * frazione, nz = pz + dz * frazione;
+        if (stanzaLibera(nx, nz, ignoraId)) { px = nx; pz = nz; continue; }
+        var lib = stanzaRespingi(nx, nz, ignoraId);
+        if (stanzaLibera(lib.x, lib.z, ignoraId)) { px = lib.x; pz = lib.z; }
+      }
+      return { x: px, z: pz };
+    }
     var stanzaAzione = null;
     var stanzaCammino = null;
     var stanzaOffset = { x:0, z:0 };
@@ -959,8 +1046,8 @@ input[type=range]{width:100%;height:32px}
     window.__robottinoVaiA = function(x, z){
       if (stanzaAzione) return false;
       if (typeof x !== 'number' || typeof z !== 'number' || !isFinite(x) || !isFinite(z)) return false;
-      var tx = Math.max(-1.95, Math.min(1.95, x));
-      var tz = Math.max(-2.25, Math.min(0.65, z));
+      var dest = stanzaRespingi(x, z, null);
+      var tx = dest.x, tz = dest.z;
       stanzaCammino = {
         t:0, from:{ x:stanzaOffset.x, z:stanzaOffset.z }, to:{ x:tx, z:tz },
         durata: Math.max(0.35, Math.min(1.8, Math.hypot(tx - stanzaOffset.x, tz - stanzaOffset.z) * 0.55))
@@ -986,7 +1073,7 @@ input[type=range]{width:100%;height:32px}
       stanzaCammino = null;
       stanzaAzione = {
         fase:'walk', t:0, def:def, objectId:objectId,
-        from:{ x:stanzaOffset.x, z:stanzaOffset.z }, to:{ x:tap.x, z:tap.z }
+        from:{ x:stanzaOffset.x, z:stanzaOffset.z }, to:stanzaPuntoDavanti(objectId)
       };
       setMotion('walking');
       return true;
@@ -996,8 +1083,9 @@ input[type=range]{width:100%;height:32px}
         var a = stanzaAzione; a.t += dt;
         if (a.fase === 'walk') {
           var k = Math.min(1, a.t / STANZA_ANDATA); var e = k * k * (3 - 2 * k);
-          stanzaOffset.x = a.from.x + (a.to.x - a.from.x) * e;
-          stanzaOffset.z = a.from.z + (a.to.z - a.from.z) * e;
+          var passo = stanzaPassoLibero(a.from, a.to, a.objectId, e);
+          stanzaOffset.x = passo.x;
+          stanzaOffset.z = passo.z;
           if (k >= 1) { a.fase = 'act'; a.t = 0; setMotion(a.def.motion); stanzaEspressione(a.def.expression); }
         } else if (a.fase === 'act') {
           if (a.t >= a.def.duration) {
@@ -1006,8 +1094,10 @@ input[type=range]{width:100%;height:32px}
           }
         } else if (a.fase === 'back') {
           var kb = Math.min(1, a.t / STANZA_RITORNO); var eb = kb * kb * (3 - 2 * kb);
-          stanzaOffset.x = a.from.x * (1 - eb);
-          stanzaOffset.z = a.from.z * (1 - eb);
+          var indietro = { x: a.from.x * (1 - eb), z: a.from.z * (1 - eb) };
+          var sicuro = stanzaPassoLibero(a.from, indietro, null, 1);
+          stanzaOffset.x = sicuro.x;
+          stanzaOffset.z = sicuro.z;
           if (kb >= 1) {
             stanzaOffset.x = 0; stanzaOffset.z = 0;
             var finito = a.objectId;
@@ -1020,8 +1110,9 @@ input[type=range]{width:100%;height:32px}
       } else if (stanzaCammino) {
         var c = stanzaCammino; c.t += dt;
         var kc = Math.min(1, c.t / c.durata); var ec = kc * kc * (3 - 2 * kc);
-        stanzaOffset.x = c.from.x + (c.to.x - c.from.x) * ec;
-        stanzaOffset.z = c.from.z + (c.to.z - c.from.z) * ec;
+        var libero = stanzaPassoLibero(c.from, c.to, null, ec);
+        stanzaOffset.x = libero.x;
+        stanzaOffset.z = libero.z;
         if (kc >= 1) { stanzaCammino = null; setMotion('idle'); }
       }
       // Robottino guarda verso dove sta camminando e torna rivolto alla
@@ -2508,7 +2599,11 @@ input[type=range]{width:100%;height:32px}
       // Squash massimo 3%, compensato in altezza cosi' i piedi
       // restano appoggiati durante preparazione e atterraggio.
       var squash = Math.max(0, Math.min(0.03, pose.squash));
-      rig.root.scale.set(1 + squash * 0.45, 1 - squash, 1 + squash * 0.45);
+      rig.root.scale.set(
+        stanzaScala * (1 + squash * 0.45),
+        stanzaScala * (1 - squash),
+        stanzaScala * (1 + squash * 0.45)
+      );
       var sitBlend = smoothstep(blendAge / blendTime);
       var sitFactor = motion === 'sitting'
         ? (previousMotion === 'sitting' ? 1 : sitBlend)

@@ -23,7 +23,7 @@ interface Props {
   onSpeak: (text: string) => void;
   onStopSpeech: () => void;
   onAvatarCue: (motion: StudioMotion | null, expression: StudioExpression) => void;
-  onEnvironment: (background: BackgroundId, environmentId: string) => void;
+  onEnvironment: (background: BackgroundId, environmentId: string, stanzaMode?: boolean) => void;
   onLampada: (evening: boolean) => void;
   sceneObjectRequest: { id: string; nonce: number } | null;
   onSceneObjectHandled: () => void;
@@ -49,7 +49,7 @@ const OBJECT_ICONS: Record<string, string> = {
   cuscino: '🛏️', orologio: '🕰️', comodino: '🪑', 'finestra-camera': '🪟',
   torre: '🏰', scudo: '🛡️', scrigno: '🧰', ponte: '🌉',
   piatto: '🍽️', bicchiere: '🥛', palla: '⚽', blocchi: '🧱', lavandino: '🧼', letto: '🛏️', vasca: '🛁',
-  annaffiatoio: '🚿', scaffale: '📚',
+  annaffiatoio: '🚿', scaffale: '📚', gabinetto: '🚽',
   'robot-Officina': '🤖', 'tavolo-pittura': '🎨', 'sabbia-castello': '🏰',
 };
 
@@ -118,7 +118,7 @@ export default function StudioPanel({
     stanzaCbRef.current.onStanzaCancel();
     setStatoStanza(STATO_INIZIALE);
     setStanzaId(id);
-    stanzaCbRef.current.onEnvironment(target.background as BackgroundId, target.sceneId);
+    stanzaCbRef.current.onEnvironment(target.background as BackgroundId, target.sceneId, true);
     setMessage(target.intro);
   }, []);
 
@@ -142,7 +142,7 @@ export default function StudioPanel({
     if (stanzaIdRef.current !== target.id) {
       setStanzaId(target.id);
       stanzaIdRef.current = target.id;
-      cb.onEnvironment(target.background as BackgroundId, target.sceneId);
+      cb.onEnvironment(target.background as BackgroundId, target.sceneId, true);
     }
     statoStanzaRef.current = esito.stato;
     setStatoStanza(esito.stato);
@@ -175,7 +175,7 @@ export default function StudioPanel({
   useEffect(() => {
     if (tab !== 'stanze') return;
     const target = stanzaById(stanzaIdRef.current) ?? STANZE[0];
-    stanzaCbRef.current.onEnvironment(target.background as BackgroundId, target.sceneId);
+    stanzaCbRef.current.onEnvironment(target.background as BackgroundId, target.sceneId, true);
   }, [tab]);
 
   // Eventi dalla scena 3D: fine naturale o annullamento (es. trascinamento).

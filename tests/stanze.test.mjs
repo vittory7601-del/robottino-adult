@@ -17,11 +17,11 @@ const check = (name, fn) => {
   console.log('PASS', name);
 };
 
-check('nove stanze con oggetti e sedici azioni', () => {
+check('nove stanze con oggetti e diciassette azioni', () => {
   assert.deepEqual(mod.STANZE.map((s) => s.id), [
     'cucina', 'gioco', 'bagno', 'camera', 'giardino', 'biblioteca', 'officina', 'spiaggia', 'spazio',
   ]);
-  assert.equal(mod.AZIONI_STANZA.length, 16);
+  assert.equal(mod.AZIONI_STANZA.length, 17);
   const objectIds = new Set();
   const azioniUsate = new Set();
   for (const stanza of mod.STANZE) {
@@ -38,7 +38,7 @@ check('nove stanze con oggetti e sedici azioni', () => {
       azioniUsate.add(azione.id);
     }
   }
-  assert.equal(azioniUsate.size, 16, 'tutte e sedici le azioni hanno un oggetto');
+  assert.equal(azioniUsate.size, 17, 'tutte e diciassette le azioni hanno un oggetto');
 });
 
 check('macchina a stati: una azione alla volta', () => {
@@ -125,7 +125,7 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
     assert.match(html, new RegExp(`\\b${id}:\\s*\\{ wall:`), `palette ${id}`);
   }
   for (const oggetto of [
-    'piatto', 'bicchiere', 'palla', 'blocchi', 'lavandino', 'letto',
+    'piatto', 'bicchiere', 'palla', 'blocchi', 'lavandino', 'gabinetto', 'letto',
     'annaffiatoio', 'albero', 'libro', 'scaffale', 'robot-Officina', 'tavolo-pittura',
     'sabbia-castello', 'barchetta', 'pianeta', 'alieno',
   ]) {
@@ -176,6 +176,48 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
     assert.match(html, new RegExp(`\\b${base}:\\s*\\{ wall:`), `palette base ${base}`);
   }
   assert.match(html, /baseId === 'camera'[\s\S]{0,120}studioAddTap\('letto'/);
+});
+
+check('scala 0.5 in Stanze, ripristino a 1.0 fuori e nessuna intersezione', () => {
+  const html = readFileSync(join(process.cwd(), 'app/src/avatar/scheda-animazioni-v4.html'), 'utf8');
+  const bridge = readFileSync(join(process.cwd(), 'app/src/avatar/AvatarFrame.tsx'), 'utf8');
+  // Riconoscimento esplicito delle 9 scene Stanze, incluse 'gioco' e 'bagno'
+  // senza suffisso, più passaggio del flag stanzaMode dal ponte.
+  assert.match(html, /var STANZA_SCENE_IDS = \{[\s\S]*?'gioco': 1, 'bagno': 1/);
+  assert.match(html, /var inStanze = Boolean\(stanzaMode\) && Boolean\(STANZA_SCENE_IDS\[id\]\)/);
+  assert.match(html, /stanzaScala = inStanze \? 0\.5 : 1;/);
+  assert.match(html, /stanzaScala \* \(1 \+ squash \* 0\.45\)/);
+  assert.match(html, /STANZA_RAGGIO_ROBOT = 0\.22 \* stanzaScala/);
+  assert.match(bridge, /stanzaMode\?: boolean/);
+  assert.match(bridge, /renderStudioScene\(command\.value, command\.stanzaMode\)/);
+  assert.match(bridge, /stanzaMode: data\.stanzaMode === true/);
+  // Ostacoli derivati da STANZA_TAP, usati in tocco libero, andata e ritorno.
+  assert.match(html, /STANZA_OSTACOLI = Object\.keys\(STANZA_TAP\)\.map/);
+  assert.match(html, /function stanzaLibera\(x, z, ignoraId\)/);
+  assert.match(html, /function stanzaRespingi\(x, z, ignoraId\)/);
+  assert.match(html, /function stanzaPuntoDavanti\(objectId\)/);
+  assert.match(html, /function stanzaPassoLibero\(from, to, ignoraId, frazione\)/);
+  assert.match(html, /var dest = stanzaRespingi\(x, z, null\);/);
+  assert.match(html, /to:\s*stanzaPuntoDavanti\(objectId\)/);
+  assert.equal((html.match(/stanzaPassoLibero\(/g) || []).length >= 4, true, 'cammino libero, andata e ritorno protetti');
+});
+
+check('gabinetto in Bagno e frasi contestuali senza prefisso', () => {
+  const bagno = mod.STANZE.find((s) => s.id === 'bagno');
+  assert.equal(bagno.oggetti.some((o) => o.id === 'gabinetto' && o.azioneId === 'usare_bagno'), true);
+  assert.equal(mod.azioneStanzaById('usare_bagno')?.label, 'Fare il bagno');
+  const p = (t) => mod.parseStanzaCommand(t, true);
+  assert.deepEqual(p('fai il bagno'), { tipo: 'azione', azioneId: 'usare_bagno' });
+  assert.deepEqual(p('stanza, fai il bagno'), { tipo: 'azione', azioneId: 'usare_bagno' });
+  assert.deepEqual(p('vai nel gabinetto'), { tipo: 'azione', azioneId: 'usare_bagno' });
+  assert.deepEqual(p('vai in bagno'), { tipo: 'vai', stanzaId: 'bagno' });
+  assert.deepEqual(p('dormi nel letto'), { tipo: 'azione', azioneId: 'dormire' });
+  assert.deepEqual(p('mangia in cucina'), { tipo: 'azione', azioneId: 'mangiare' });
+  assert.equal(p('dormi'), null, 'dormi da solo resta micro-interazione');
+  assert.equal(p('stanza di notte'), null, 'stanza di notte resta personalizzazione');
+  const app = readFileSync(join(process.cwd(), 'app/src/App.tsx'), 'utf8');
+  assert.match(app, /contestoStanza/);
+  assert.match(app, /stanzaPrefissata/);
 });
 
 check('Studio e Stanze: la stanza 3D resta nella scheda Animazioni', () => {

@@ -9,7 +9,7 @@ export type StanzaId =
   | 'giardino' | 'biblioteca' | 'officina' | 'spiaggia' | 'spazio';
 
 export type AzioneStanzaId =
-  | 'mangiare' | 'bere' | 'giocare' | 'costruire' | 'lavarsi' | 'dormire'
+  | 'mangiare' | 'bere' | 'giocare' | 'costruire' | 'lavarsi' | 'dormire' | 'usare_bagno'
   | 'annaffiare' | 'raccogliere' | 'leggere' | 'ordinare'
   | 'riparare' | 'dipingere' | 'fare_castello' | 'navigare'
   | 'esplorare' | 'salutare_aliene';
@@ -74,6 +74,10 @@ export const AZIONI_STANZA: AzioneStanza[] = [
     espressione: 'calmo', movimento: 'sitting', durataMs: 2800,
   },
   {
+    id: 'usare_bagno', label: 'Fare il bagno', frase: 'Vado nel gabinetto: faccio il bagno con calma e poi mi lavo le mani.',
+    espressione: 'calmo', movimento: 'sitting', durataMs: 2800,
+  },
+  {
     id: 'annaffiare', label: 'Annaffiare', frase: 'Do un po’ d’acqua ai fiori: crescano belli e verdi.',
     espressione: 'felice', movimento: 'pick_object', durataMs: 2600,
   },
@@ -134,8 +138,9 @@ export const STANZE: Stanza[] = [
   },
   {
     id: 'bagno', label: 'Bagno', sceneId: 'bagno', background: 'studio-domestico',
-    intro: 'Siamo in bagno: tocca il lavandino per lavarti le mani.',
+    intro: 'Siamo in bagno: tocca il gabinetto per fare il bagno o il lavandino per lavarti le mani.',
     oggetti: [
+      { id: 'gabinetto', label: 'Gabinetto', azioneId: 'usare_bagno' },
       { id: 'lavandino', label: 'Lavandino', azioneId: 'lavarsi' },
     ],
   },
@@ -314,6 +319,7 @@ const PAROLE_AZIONE: Record<AzioneStanzaId, string[]> = {
   costruire: ['costruisci', 'costruire', 'costruiamo', 'blocchi', 'torre', 'impila', 'impilare'],
   lavarsi: ['lavati', 'lavare', 'laviamoci', 'lavarsi', 'lavandino', 'le mani', 'sapone'],
   dormire: ['dormi', 'dormire', 'dormiamo', 'letto', 'nanna', 'riposa', 'riposare', 'sonno'],
+  usare_bagno: ['fare il bagno', 'fai il bagno', 'facciamo il bagno', 'gabinetto', 'wc', 'water', 'toilette', 'nel bagno'],
   annaffiare: ['annaffia', 'annaffiare', 'annaffiamo', 'annaffiatoio', 'acqua ai fiori', 'innaffia'],
   raccogliere: ['raccogli', 'raccogliere', 'raccogliamo', 'mela', 'mele', 'albero'],
   leggere: ['leggi', 'leggere', 'leggiamo', 'libro', 'un libro', 'storia'],
@@ -370,7 +376,26 @@ export function parseStanzaCommand(raw: string, soloConPrefisso = false): Comand
     return null;
   }
 
-  if (soloConPrefisso && !/^(?:stanza|robottino|vai|entra|andiamo|portami)\b/.test(testo)) return null;
+  // Azioni contestuali esplicite che nominano l'ambiente ("fai il bagno",
+  // "vai nel gabinetto"): valutate prima di togliere il nome della stanza,
+  // altrimenti "bagno" verrebbe rimosso e l'azione non sarebbe riconosciuta.
+  const AZIONI_CONTESTUALI: Array<[RegExp, AzioneStanzaId]> = [
+    [/^(?:stanza\s+)?(?:fai|fare|facciamo) il bagno\b/, 'usare_bagno'],
+    [/^(?:stanza\s+)?(?:vai|entra|andiamo|portami)\s+(?:nel|nella|al|alla|in)\s+(?:gabinetto|wc|water|toilette)\b/, 'usare_bagno'],
+  ];
+  for (const [pattern, azioneId] of AZIONI_CONTESTUALI) {
+    if (pattern.test(testo)) return { tipo: 'azione', azioneId };
+  }
+
+  if (soloConPrefisso && !/^(?:stanza|robottino|vai|entra|andiamo|portami)\b/.test(testo)) {
+    // Frasi contestuali esplicite senza prefisso: "dormi nel letto",
+    // "mangia in cucina", "fai il bagno", "vai nel gabinetto".
+    // Non rubano "dormi" da solo né "stanza di notte" (personalizzazione).
+    if (/stanza di notte|stanza del giorno|stanza luminosa|stanza scura/.test(testo)) return null;
+    const contesto = /^(?:dormi|mangia|bevi|gioca|leggi|lavati|fai|fa|vai|entra|andiamo|portami|ripara|dipingi|naviga|esplora)\b/.test(testo)
+      && (/(?:\b(?:nel|nella|sul|sulla|in|al|alla|con|il|la|lo|gli|le|un|una)\b)/.test(testo));
+    if (!contesto) return null;
+  }
 
   // Togliamo il nome della stanza (es. "camera da letto") prima di cercare
   // le azioni, così "vai in camera da letto" non diventa "dormire".

@@ -215,6 +215,7 @@ export default function App() {
   });
   const [studioSceneObjectRequest, setStudioSceneObjectRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [studioSceneEnvironment, setStudioSceneEnvironment] = useState<string | null>('biblioteca');
+  const [studioSceneStanzaMode, setStudioSceneStanzaMode] = useState(false);
   const [stanzeRequest, setStanzeRequest] = useState<RichiestaStanza | null>(null);
   const [stanzeEvent, setStanzeEvent] = useState<{ tipo: 'finita' | 'annullata'; nonce: number } | null>(null);
   const studioPanelRef = useRef(false);
@@ -268,12 +269,12 @@ export default function App() {
       return;
     }
     if (panel === 'studio' && studioSceneEnvironment) {
-      avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: studioSceneEnvironment });
+      avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: studioSceneEnvironment, stanzaMode: studioSceneStanzaMode });
     } else if (panel !== 'studio') {
       setStudioSceneObjectRequest(null);
-      avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: 'off' });
+      avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: 'off', stanzaMode: false });
     }
-  }, [panel, studioSceneEnvironment, view]);
+  }, [panel, studioSceneEnvironment, studioSceneStanzaMode, view]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [thinking, setThinking] = useState(false);
   const [draft, setDraft] = useState('');
@@ -2602,9 +2603,15 @@ export default function App() {
 
 
       // I comandi espliciti delle Stanze ("stanza, ...", "robottino, ...")
-      // hanno la precedenza sul registro vocale, che altrimenti legge
-      // "stanza" come cambio stanza della personalizzazione.
-      const stanzaPrefissata = !memoryResult && /^(?:stanza|robottino)\b/.test(trimmedNorm)
+      // e le frasi contestuali che nominano oggetto/ambiente ("dormi nel
+      // letto", "mangia in cucina", "fai il bagno") hanno la precedenza sul
+      // registro vocale, che altrimenti legge "stanza" come cambio stanza
+      // della personalizzazione o "bagno" come azione generica.
+      const contestoStanza = /^(?:dormi|mangia|bevi|gioca|leggi|lavati|fai|fa|vai|entra|andiamo|portami|ripara|dipingi|naviga|esplora)\b/.test(trimmedNorm)
+        && !/stanza di notte|stanza del giorno|stanza luminosa|stanza scura/.test(trimmedNorm)
+        && /(?:\b(?:nel|nella|sul|sulla|in|al|alla|con|il|la|lo|gli|le|un|una)\b)/.test(trimmedNorm);
+      const stanzaPrefissata = !memoryResult
+        && (/^(?:stanza|robottino)\b/.test(trimmedNorm) || contestoStanza)
         ? parseStanzaCommand(text, true)
         : null;
 
@@ -2752,7 +2759,10 @@ export default function App() {
           const target = stanzaById(stanzaCommand.stanzaId);
           // Impostiamo la scena prima di aprire il pannello: niente lampo
           // della Biblioteca predefinita quando si cambia stanza da Chat.
-          if (target) setStudioSceneEnvironment(target.sceneId);
+          if (target) {
+            setStudioSceneEnvironment(target.sceneId);
+            setStudioSceneStanzaMode(true);
+          }
           setPanel('studio');
           setStanzeRequest({ tipo: 'vai', stanzaId: stanzaCommand.stanzaId, nonce: Date.now() });
           memoryResult = {
@@ -2765,7 +2775,10 @@ export default function App() {
           const azione = azioneStanzaById(stanzaCommand.azioneId);
           const oggettoAzione = oggettoPerAzione(stanzaCommand.azioneId);
           const target = oggettoAzione ? STANZE.find((item) => item.oggetti.includes(oggettoAzione)) : undefined;
-          if (target) setStudioSceneEnvironment(target.sceneId);
+          if (target) {
+            setStudioSceneEnvironment(target.sceneId);
+            setStudioSceneStanzaMode(true);
+          }
           setPanel('studio');
           setStanzeRequest({ tipo: 'azione', azioneId: stanzaCommand.azioneId, nonce: Date.now() });
           memoryResult = {
@@ -4361,7 +4374,8 @@ export default function App() {
                 avatarRef.current?.sendExpression(expression);
                 if (motion) avatarRef.current?.sendMotion(motion);
               }}
-              onEnvironment={(background, environmentId) => {
+              onEnvironment={(background, environmentId, stanzaMode) => {
+                setStudioSceneStanzaMode(Boolean(stanzaMode));
                 snapshotVoiceUndo('ambiente Studio');
                 // Scelta salvata senza cambiare scheda: la stanza 3D resta visibile.
                 writeChoicesPatch({
