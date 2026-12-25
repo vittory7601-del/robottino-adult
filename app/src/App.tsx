@@ -3710,6 +3710,7 @@ export default function App() {
         <section className="panel altro-panel" aria-label="Altre funzioni">
           <div className="altro-grid">
             <button type="button" className={sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={sheetUi === 'animazioni'} onClick={() => toggleSheet('animazioni')}>Animazioni</button>
+            <button type="button" className={view === 'nuovo' ? 'on' : ''} aria-pressed={view === 'nuovo'} onClick={() => toggleSheet('nuovo')}>Nuovo personaggio (prova)</button>
             <button type="button" onClick={() => togglePanel('organizza')}>Organizza</button>
             <button type="button" onClick={() => togglePanel('benessere')}>Benessere</button>
             <button type="button" onClick={() => togglePanel('fotocamera')}>Fotocamera</button>
