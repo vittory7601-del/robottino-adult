@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 // so their embedded 3D library keeps working offline with no CDN. Each sheet
 // is loaded lazily, one at a time, to keep the first load light on the phone.
 const loadSheet = (view: AvatarView): Promise<string> => {
-  if (view === 'nuovo') return import('../../public/nuovo-personaggio.html?raw').then((m) => m.default);
+  if (view === 'nuovo') return import('./nuovo-personaggio.html?raw').then((m) => m.default);
   if (view === 'animazioni') return import('./scheda-animazioni-v4.html?raw').then((m) => m.default);
   return import('./scheda-personalizzazione-v23.html?raw').then((m) => m.default);
 };
