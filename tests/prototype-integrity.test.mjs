@@ -29,6 +29,9 @@ for (const expression of ['felice','calmo','sorpreso','triste','ascolta','parla'
 assert.match(avatarFrame, /nuovo-personaggio\.html\?raw/, 'AvatarFrame deve caricare la demo come HTML raw');
 assert.match(app, /Nuovo personaggio \(prova\)/, 'L’app deve esporre il comando per aprire il prototipo');
 
-const scripts = packageJson.scripts.test.split('&&').map((part) => part.trim());
-assert.ok(scripts.includes('node tests/prototype-integrity.test.mjs'), 'Il test integrità prototipo deve essere incluso in npm test');
+const parsedPackage = JSON.parse(packageJson);
+assert.ok(
+  parsedPackage.scripts?.test?.includes('node tests/prototype-integrity.test.mjs'),
+  'Il test integrità prototipo deve essere incluso in npm test'
+);
 console.log('OK: integrità del prototipo 3D, copie pubbliche, asset locali, comandi e collegamento app verificati.');
