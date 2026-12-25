@@ -47,22 +47,44 @@ export function createRobottinoCharacter(THREE, options = {}) {
     mesh(leg,sphere,dark,"Foot",[0,-0.36,0.1],[0.22,0.13,0.29]); legs.push(leg);
   }
   let elapsed = 0, motion = "idle", expression = "neutral";
+  let blinkTimer = 0, blinkAmount = 0;
+  const motionAliases = { walking: "walk", yes: "nod", bravo: "wave", hug: "idle", sitting: "idle" };
+  const expressionAliases = {
+    felice: "happy", calmo: "neutral", sorpreso: "surprised",
+    triste: "sad", ascolta: "curious", parla: "happy",
+    felicita: "happy", curiosita: "curious", sorpresa: "surprised",
+    pensiero: "thinking", sonno: "sleepy", ascolto: "curious",
+    comprensione: "happy", tristezza: "sad"
+  };
   function setExpression(name) {
-    expression = name;
-    const eyeScale = name === "surprised" ? 1.35 : name === "sleepy" ? 0.55 : 1;
+    expression = expressionAliases[name] || name || "neutral";
+    const eyeScale = expression === "surprised" ? 1.35 : expression === "sleepy" ? 0.58 : expression === "sad" ? 0.82 : 1;
     eyes.forEach(e => e.scale.y = 0.125 * eyeScale);
+    eyeMat.color.set(expression === "sad" ? 0x7d91d8 : expression === "happy" ? 0x82a8ff : 0x9294ff);
   }
-  function play(name) { motion = name || "idle"; }
+  function play(name) {
+    motion = motionAliases[name] || name || "idle";
+    if (!["idle","wave","walk","dance","jump","nod","no","bow"].includes(motion)) motion = "idle";
+  }
   function update(dt = 0) {
-    elapsed += Math.min(Math.max(dt,0),0.05);
-    const wave = Math.sin(elapsed*2.2);
-    torso.position.y = 0.05 + Math.sin(elapsed*2.4)*0.025;
-    head.rotation.z = Math.sin(elapsed*1.1)*0.035;
-    arms[0].rotation.z = (motion === "wave" ? Math.sin(elapsed*7)*0.55 : wave*0.035);
-    arms[1].rotation.z = motion === "wave" ? -Math.sin(elapsed*7)*0.55 : -wave*0.035;
-    legs[0].rotation.x = motion === "walk" ? Math.sin(elapsed*6)*0.42 : 0;
-    legs[1].rotation.x = motion === "walk" ? -Math.sin(elapsed*6)*0.42 : 0;
-    if (motion === "nod") head.rotation.x = Math.sin(elapsed*4)*0.18;
+    const step = Math.min(Math.max(dt,0),0.05);
+    elapsed += step;
+    blinkTimer += step;
+    if (blinkTimer > 3.2 + (Math.sin(elapsed*0.37)+1)*1.3) { blinkAmount = 0.18; blinkTimer = 0; }
+    blinkAmount = Math.max(0, blinkAmount - step*3.8);
+    const blinkScale = 1 - blinkAmount;
+    const sway = Math.sin(elapsed*2.2);
+    torso.position.y = 0.05 + Math.sin(elapsed*2.4)*0.025 + (motion === "jump" ? Math.abs(Math.sin(elapsed*4))*0.22 : 0);
+    head.rotation.set(0, 0, Math.sin(elapsed*1.1)*0.035);
+    arms[0].rotation.z = motion === "wave" ? Math.sin(elapsed*7)*0.55 : motion === "dance" ? Math.sin(elapsed*4)*0.38 : motion === "bow" ? 0.32 : sway*0.035;
+    arms[1].rotation.z = motion === "wave" ? -Math.sin(elapsed*7)*0.55 : motion === "dance" ? -Math.sin(elapsed*4)*0.38 : motion === "bow" ? -0.32 : -sway*0.035;
+    const walking = motion === "walk" || motion === "dance";
+    legs[0].rotation.x = walking ? Math.sin(elapsed*(motion === "dance" ? 4 : 6))*0.42 : 0;
+    legs[1].rotation.x = walking ? -Math.sin(elapsed*(motion === "dance" ? 4 : 6))*0.42 : 0;
+    if (motion === "nod" || motion === "no") head.rotation.x = Math.sin(elapsed*(motion === "no" ? 5 : 4))*(motion === "no" ? 0.12 : 0.18);
+    if (motion === "bow") head.rotation.x = 0.22;
+    eyes.forEach(e => e.scale.y = Math.max(0.008, 0.125 * blinkScale * (expression === "surprised" ? 1.35 : expression === "sleepy" ? 0.58 : expression === "sad" ? 0.82 : 1)));
   }
-  return { group, update, setExpression, play, parts: { torso, head, arms, legs } };
+  setExpression("neutral");
+  return { group, update, setExpression, play, parts: { torso, head, arms, legs }, getState: () => ({ motion, expression }) };
 }
