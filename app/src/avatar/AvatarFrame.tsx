@@ -3,12 +3,13 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 // The standalone sheets are imported as raw HTML modules and shown via srcDoc,
 // so their embedded 3D library keeps working offline with no CDN. Each sheet
 // is loaded lazily, one at a time, to keep the first load light on the phone.
-const loadSheet = (view: AvatarView): Promise<string> =>
-  view === 'animazioni'
-    ? import('./scheda-animazioni-v4.html?raw').then((m) => m.default)
-    : import('./scheda-personalizzazione-v23.html?raw').then((m) => m.default);
+const loadSheet = (view: AvatarView): Promise<string> => {
+  if (view === 'nuovo') return import('../../public/nuovo-personaggio.html?raw').then((m) => m.default);
+  if (view === 'animazioni') return import('./scheda-animazioni-v4.html?raw').then((m) => m.default);
+  return import('./scheda-personalizzazione-v23.html?raw').then((m) => m.default);
+};
 
-export type AvatarView = 'animazioni' | 'personalizzazione';
+export type AvatarView = 'animazioni' | 'personalizzazione' | 'nuovo';
 export type Motion =
   | 'idle' | 'wave' | 'walking' | 'dance' | 'jump' | 'yes' | 'no'
   | 'bow' | 'sitting' | 'bravo' | 'hug';
@@ -836,7 +837,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     <iframe
       ref={iframeRef}
       className="avatar-frame"
-      title={view === 'animazioni' ? 'Robottino — animazioni' : 'Robottino — personalizzazione'}
+      title={view === 'nuovo' ? 'Robottino — nuovo personaggio (prova)' : view === 'animazioni' ? 'Robottino — animazioni' : 'Robottino — personalizzazione'}
       srcDoc={srcDoc}
       onLoad={() => {
         if (srcDoc && srcDocView === view) {
