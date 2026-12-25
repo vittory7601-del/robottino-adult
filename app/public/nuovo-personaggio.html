@@ -12,7 +12,7 @@ button{border:1px solid #536888;background:#182641;color:#fff;border-radius:12px
 <nav><button data-motion="idle">Riposo</button><button data-motion="wave">Saluta</button><button data-motion="walk">Cammina</button><button data-motion="nod">Annuisci</button><button data-expression="happy">Felice</button><button data-expression="surprised">Sorpreso</button><button data-expression="sleepy">Assonnato</button></nav>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import { createRobottinoCharacter } from '/src/avatar/RobottinoCharacterPrototype.js';
+import { createRobottinoCharacter } from '/RobottinoCharacterPrototype.js';
 const stage=document.querySelector('#stage'),status=document.querySelector('#status');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x101a2d);
 const camera=new THREE.PerspectiveCamera(35,1,.1,100);camera.position.set(0,.35,5.4);camera.lookAt(0,.05,0);
