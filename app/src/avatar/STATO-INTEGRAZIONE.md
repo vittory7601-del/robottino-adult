@@ -14,3 +14,12 @@
 
 ## Passo successivo
 Collegare il renderer e il ciclo di vita React in `AvatarFrame.tsx`, mantenendo selezionabile il personaggio originale come fallback, poi installare Three.js come dipendenza locale e aggiornare lockfile/service worker.
+
+## Selezione tra i due personaggi
+- Aggiunta la vista `nuovo` ad `AvatarView`.
+- In `Altro` è disponibile il comando `Nuovo personaggio (prova)`.
+- La vista originale resta disponibile tramite `Animazioni` e `Personalizza`.
+- Il prototipo viene caricato come scheda separata; non sostituisce le schede originali né modifica il personaggio predefinito.
+- La scheda demo è stata copiata in `app/src/avatar/nuovo-personaggio.html` per l'import raw di Vite.
+- La demo continua a caricare Three.js da CDN: non è ancora garantito il funzionamento offline.
+- Build, test completi e prova su Android ancora da eseguire.
