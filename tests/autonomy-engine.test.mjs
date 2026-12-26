@@ -14,6 +14,8 @@ assert.match(html, /geminiVoiceDock/);
 assert.match(html, /eventAgeMs/);
 assert.match(html, /localCommandPriority:Date\.now\(\) < localCommandPriorityUntil/);
 assert.match(html, /sensorApi\.abstractForBehavior/);
+assert.match(source, /schedule\(500\); \/\/ controlla spesso voce e stop/);
+assert.match(source, /choreographyUntil = Date\.now\(\) \+ 20500/);
 
 const listeners = {};
 const timers = new Map();
