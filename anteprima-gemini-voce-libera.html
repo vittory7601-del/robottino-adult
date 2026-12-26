@@ -452,6 +452,31 @@ body.panel-open #geminiVoiceDock{top:calc(66px + env(safe-area-inset-top));botto
     <input type="search" id="movementBankSearch" placeholder="Cerca primitiva o categoria" aria-label="Cerca nella banca movimenti" style="width:100%;padding:10px;border-radius:10px;margin:6px 0">
     <div class="lab-grid" id="movementBankGrid"></div>
     <pre id="movementBankDetail" class="ai-contract-pre" aria-live="polite"></pre>
+    <label class="field">Sensori telefono · movimento</label>
+    <p class="note">Spenti di default. Se li attivi col tocco, orientamento, giroscopio, accelerometro e luce ambiente (se disponibili), batteria, rete e visibilità pagina guidano equilibrio, sguardo, inclinazione, scuotimento, caduta simulata e coreografie adattive. Privacy: i dati grezzi restano sul telefono e non vengono inviati a Gemini; solo eventi astratti (es. "scuotimento", "buio", "batteria bassa").</p>
+    <label class="checkRow"><input type="checkbox" id="sensorsEnabled"> Sensori movimento attivi</label>
+    <label class="checkRow"><input type="checkbox" id="sensorsAdaptive" checked> Coreografie adattive ai sensori</label>
+    <div class="choice-row"><button type="button" id="sensorsCalibrate">Calibra posizione</button><span class="note" id="sensorsStatus" aria-live="polite">Sensori spenti</span></div>
+    <div class="slider-row"><label for="sensorsSensitivity">Sensibilità sensori</label><output id="sensorsSensitivityValue">100%</output></div>
+    <input id="sensorsSensitivity" class="intensity-slider" type="range" min="30" max="180" step="10" value="100" aria-label="Sensibilità sensori movimento">
+    <pre id="sensorsDetail" class="ai-contract-pre" aria-live="polite"></pre>
+    <label class="field">Ostacoli · camera locale</label>
+    <p class="note">Spenta di default: si accende solo col tuo tocco e permesso. Analisi locale di bordi e vicinanza approssimata sinistra/centro/destra per sterzare, frenare, fare un passo laterale o fermare la coreografia. Nessuna immagine salvata o inviata, niente riconoscimento di persone/oggetti. Il telefono non ha LiDAR né ultrasuoni utilizzabili qui: è una stima dalla camera, non una misura di distanza. Senza camera restano i sensori telefono (inclinazione, scuotimento, caduta simulata).</p>
+    <label class="checkRow"><input type="checkbox" id="obstaclesEnabled"> Evita ostacoli con camera</label>
+    <div class="choice-row"><label>Camera <select id="obstaclesFacing" aria-label="Camera ostacoli"><option value="environment" selected>Posteriore</option><option value="user">Frontale</option></select></label><span class="note" id="obstaclesStatus" aria-live="polite">Camera ostacoli spenta</span></div>
+    <video id="obstaclesVideo" playsinline muted style="width:100%;max-height:180px;object-fit:cover;border-radius:12px;display:none;background:#111" aria-label="Anteprima locale camera ostacoli"></video>
+    <div id="obstaclesIndicators" aria-live="polite" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0">
+      <div>Sinistra<div style="height:12px;background:#334;border-radius:6px;overflow:hidden"><div id="obstacleBarLeft" style="height:100%;width:0%;background:#4ade80"></div></div><span id="obstacleValLeft">0%</span></div>
+      <div>Centro<div style="height:12px;background:#334;border-radius:6px;overflow:hidden"><div id="obstacleBarCenter" style="height:100%;width:0%;background:#4ade80"></div></div><span id="obstacleValCenter">0%</span></div>
+      <div>Destra<div style="height:12px;background:#334;border-radius:6px;overflow:hidden"><div id="obstacleBarRight" style="height:100%;width:0%;background:#4ade80"></div></div><span id="obstacleValRight">0%</span></div>
+    </div>
+    <pre id="obstaclesDetail" class="ai-contract-pre" aria-live="polite"></pre>
+    <label class="field">Comprensione ambiente · camera locale</label>
+    <p class="note">Spenta di default: si accende solo col tuo tocco e permesso camera. Stima locale e incerta di stanza (cucina, soggiorno, camera, bagno, esterno, ufficio), oggetti probabili (tavolo, sedia, porta, finestra, persona, animale), luce, spazio libero e ostacoli. È un'euristica da colori/bordi sul telefono, non un riconoscimento certo: la confidenza è sempre dichiarata e mai totale. Nessuna immagine salvata o inviata a Gemini; solo etichette astratte con confidenza.</p>
+    <label class="checkRow"><input type="checkbox" id="sceneEnabled"> Capisci ambiente con camera</label>
+    <label class="checkRow"><input type="checkbox" id="sceneAdaptEnv" checked> Adatta ambiente virtuale e movimenti alla scena</label>
+    <div class="choice-row"><span class="note" id="sceneStatus" aria-live="polite">Comprensione ambiente spenta</span></div>
+    <pre id="sceneDetail" class="ai-contract-pre" aria-live="polite"></pre>
     <p class="note">Animazioni Adult più canali umanoidi scomposti: testa/collo, spalle, gomiti, polsi, dita unite/pollice, colonna, bacino, anche, ginocchia, caviglie e equilibrio. La maschera segue la testa in ogni posa.</p>
   </section>
   <section class="panel" id="panel-aspetto">
@@ -5733,10 +5758,15 @@ scheduleAutoReturn();
       var s = Math.abs(Math.floor(seed || Date.now())) % 2147483647 || 12345;
       function rnd(){ s = (s * 48271) % 2147483647; return s / 2147483647; }
       function pick(list){ return list[Math.floor(rnd()*list.length)]; }
-      var main = pick(['dance','step','march','bounce','side-step','twist']);
+      var sensorCalm = typeof sensorState!=='undefined' && sensorState.enabled && sensorState.energy < 0.35;
+      var sensorWalking = typeof sensorState!=='undefined' && sensorState.enabled && sensorState.stepHz > 0.8;
+      var main = sensorCalm ? pick(['sway','breathe','weight-shift','twist'])
+        : sensorWalking ? pick(['dance','march','step','bounce'])
+        : pick(['dance','step','march','bounce','side-step','twist']);
       var arms = pick(['wave','clap','talk','shrug','reach','beckon']);
       var head = pick(['nod','shake','look-around','sway']);
-      var finale = pick(['spin','jump','balance','stretch','bow']);
+      var finale = sensorCalm ? pick(['bow','stretch','balance'])
+        : pick(['spin','jump','balance','stretch','bow']);
       return {
         name:'Coreografia autonoma', description:'Composta dalle primitive: '+main+', '+arms+', '+head+', '+finale,
         durationSeconds:10, loopCount:2, pingpong:false, transitionSeconds:0.6,
@@ -5799,7 +5829,7 @@ scheduleAutoReturn();
         var trackEnv = Math.max(0, Math.min(aEnv, rEnv)) * track.weight;
         if (track.type === 'pattern') {
           var before = Object.assign({}, p);
-          applyFreeBodyPattern(p, { amplitude:spec.amplitude*track.amplitude, rhythmHz:track.rhythmHz },
+          applyFreeBodyPattern(p, { amplitude:spec.amplitude*track.amplitude*((typeof sensorState!=='undefined'&&sensorState.enabled&&sensorState.adaptive)?sensorState.amplitudeScale:1)*((typeof obstacleState!=='undefined'&&obstacleState.enabled)?obstacleState.factor:1)*((typeof sceneState!=='undefined'&&sceneState.enabled&&sceneState.adaptEnv)?sceneState.factor:1), rhythmHz:track.rhythmHz*((typeof sensorState!=='undefined'&&sensorState.enabled&&sensorState.adaptive)?sensorState.rhythmScale:1) },
             { name:track.pattern, weight:1, phaseOffset:track.phaseOffset, rhythmMultiplier:1 }, tLocal);
           Object.keys(p).forEach(function(k){
             if (typeof p[k]==='number' && typeof before[k]==='number') {
@@ -6042,6 +6072,849 @@ scheduleAutoReturn();
     if (movementBankSearch) movementBankSearch.addEventListener('input', function(){
       renderMovementBank(movementBankSearch.value);
     });
+
+    // --- Sensori telefono -> logica di movimento ---
+    // OFF di default, permesso solo al tocco sul toggle. Dati grezzi
+    // solo locali: a Gemini arrivano al massimo eventi astratti.
+    var sensorState = {
+      enabled:false, mock:false, permission:'off', sensitivity:1, adaptive:true,
+      available:{ orientation:'DeviceOrientationEvent' in window,
+        motion:'DeviceMotionEvent' in window,
+        gyroscope:'Gyroscope' in window, accelerometer:'Accelerometer' in window,
+        light:'AmbientLightSensor' in window, battery:!!navigator.getBattery,
+        network:!!navigator.connection },
+      raw:{ alpha:null, beta:null, gamma:null },
+      calibration:{ alpha:0, beta:0, gamma:0 }, calibrated:false,
+      tiltX:0, tiltY:0, gyro:{ x:0, y:0, z:0 },
+      accelMag:9.81, jerk:0, shakeEnergy:0, stepHz:0, lastStepAt:0, lastPeakAt:0,
+      lightLux:null, batteryLevel:null, charging:null,
+      online:navigator.onLine !== false, visible:!document.hidden,
+      energy:0.7, amplitudeScale:1, rhythmScale:1,
+      event:'nessuno', reaction:'nessuna', reactionUntil:0,
+      freeFallSince:0, falling:false, landingAt:0,
+      gazeX:0, gazeY:0, lastGazeAt:0, updatedAt:0
+    };
+    var sensorAbstractEvents = [];
+    var sensorGeneric = [];
+    var sensorBattery = null;
+    function sensorClamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+    function sensorWrapDeg(d){ return ((d + 540) % 360) - 180; }
+    function pushSensorEvent(name) {
+      var now = Date.now();
+      var last = sensorAbstractEvents[sensorAbstractEvents.length-1];
+      if (last && last.event === name && now - last.at < 3000) return;
+      sensorAbstractEvents.push({ event:name, at:now });
+      if (sensorAbstractEvents.length > 20) sensorAbstractEvents.shift();
+      sensorState.event = name;
+      document.body.dataset.sensorEvent = name;
+    }
+    function sensorEnergyBand() {
+      return sensorState.energy < 0.35 ? 'bassa' : sensorState.energy > 0.75 ? 'alta' : 'media';
+    }
+    function updateSensorDerived() {
+      var energy = 0.65;
+      if (sensorState.lightLux != null) {
+        if (sensorState.lightLux < 15) { energy -= 0.3; pushSensorEvent('buio'); }
+        else if (sensorState.lightLux > 500) { energy += 0.15; pushSensorEvent('luce-forte'); }
+      }
+      if (sensorState.batteryLevel != null && sensorState.batteryLevel < 0.2 && !sensorState.charging) {
+        energy -= 0.3; pushSensorEvent('batteria-bassa');
+      }
+      if (sensorState.stepHz > 0.8) { energy += 0.2; pushSensorEvent('camminata'); }
+      if (!sensorState.online) pushSensorEvent('offline');
+      sensorState.energy = sensorClamp(energy, 0.1, 1);
+      sensorState.amplitudeScale = sensorState.adaptive
+        ? sensorClamp(0.45 + sensorState.energy * 0.7, 0.45, 1.15) : 1;
+      sensorState.rhythmScale = sensorState.adaptive
+        ? sensorClamp(0.75 + sensorState.energy * 0.45 + sensorState.stepHz * 0.08, 0.7, 1.3) : 1;
+      renderSensorDetail();
+    }
+    function renderSensorDetail() {
+      var el = document.getElementById('sensorsDetail');
+      var status = document.getElementById('sensorsStatus');
+      if (status) status.textContent = !sensorState.enabled ? 'Sensori spenti'
+        : sensorState.mock ? 'Sensori simulati (mock)'
+        : 'Sensori attivi · ' + sensorState.reaction;
+      if (!el) return;
+      el.textContent = JSON.stringify({
+        attivi:sensorState.enabled, permesso:sensorState.permission,
+        disponibili:sensorState.available, calibrati:sensorState.calibrated,
+        inclinazione:{ x:+sensorState.tiltX.toFixed(2), y:+sensorState.tiltY.toFixed(2) },
+        giroscopioDegS:{ x:Math.round(sensorState.gyro.x), y:Math.round(sensorState.gyro.y), z:Math.round(sensorState.gyro.z) },
+        accelerazione:+sensorState.accelMag.toFixed(2), passiHz:+sensorState.stepHz.toFixed(2),
+        luceLux:sensorState.lightLux, batteria:sensorState.batteryLevel,
+        inCarica:sensorState.charging, online:sensorState.online, visibile:sensorState.visible,
+        energia:sensorEnergyBand(), ampiezzaCoreografia:+sensorState.amplitudeScale.toFixed(2),
+        eventoAstratto:sensorState.event, reazione:sensorState.reaction,
+        privacy:'dati grezzi solo sul telefono'
+      }, null, 2);
+      document.body.dataset.sensorEnabled = String(sensorState.enabled);
+      document.body.dataset.sensorReaction = sensorState.reaction;
+      document.body.dataset.sensorAmplitude = sensorState.amplitudeScale.toFixed(2);
+    }
+    function handleSensorOrientation(beta, gamma, alpha) {
+      if (beta == null || gamma == null) return;
+      sensorState.raw = { alpha:alpha, beta:beta, gamma:gamma };
+      if (!sensorState.calibrated) {
+        sensorState.calibration = { alpha:alpha||0, beta:beta, gamma:gamma };
+        sensorState.calibrated = true;
+      }
+      var dx = sensorWrapDeg(gamma - sensorState.calibration.gamma) / 45;
+      var dy = sensorWrapDeg(beta - sensorState.calibration.beta) / 45;
+      sensorState.tiltX += (sensorClamp(dx,-1,1) - sensorState.tiltX) * 0.35;
+      sensorState.tiltY += (sensorClamp(dy,-1,1) - sensorState.tiltY) * 0.35;
+      if (Math.abs(sensorState.tiltX) > 0.55 || Math.abs(sensorState.tiltY) > 0.55)
+        pushSensorEvent('inclinazione-forte');
+      sensorState.updatedAt = Date.now();
+    }
+    function handleSensorMotion(accelMag, gyro) {
+      var now = performance.now();
+      if (gyro) sensorState.gyro = { x:gyro.x||0, y:gyro.y||0, z:gyro.z||0 };
+      if (accelMag == null || !isFinite(accelMag)) return;
+      sensorState.jerk = Math.abs(accelMag - sensorState.accelMag);
+      sensorState.accelMag = accelMag;
+      if (sensorState.jerk > 9) sensorState.shakeEnergy += sensorState.jerk / 14;
+      if (sensorState.shakeEnergy > 2.4 && sensorState.reaction !== 'scuotimento') {
+        sensorState.reaction = 'scuotimento';
+        sensorState.reactionUntil = elapsed + 1.6;
+        sensorState.shakeEnergy = 0;
+        pushSensorEvent('scuotimento');
+      }
+      // Passi: picchi ritmici dell'accelerazione.
+      if (accelMag > 12.6 && now - sensorState.lastPeakAt > 300) {
+        if (sensorState.lastPeakAt) {
+          var interval = (now - sensorState.lastPeakAt) / 1000;
+          if (interval > 0.3 && interval < 1.4) {
+            var hz = 1 / interval;
+            sensorState.stepHz = sensorState.stepHz ? sensorState.stepHz*0.6 + hz*0.4 : hz;
+            sensorState.lastStepAt = now;
+          }
+        }
+        sensorState.lastPeakAt = now;
+      }
+      // Caduta simulata: quasi assenza di gravità, poi impatto.
+      if (accelMag < 2.5) {
+        if (!sensorState.freeFallSince) sensorState.freeFallSince = now;
+        if (now - sensorState.freeFallSince > 180 && !sensorState.falling) {
+          sensorState.falling = true;
+          sensorState.reaction = 'caduta-simulata';
+          pushSensorEvent('caduta-simulata');
+        }
+      } else {
+        if (sensorState.falling && accelMag > 17) {
+          sensorState.falling = false;
+          sensorState.freeFallSince = 0;
+          sensorState.landingAt = elapsed;
+          sensorState.reaction = 'atterraggio';
+          sensorState.reactionUntil = elapsed + 0.8;
+          pushSensorEvent('atterraggio');
+        } else if (accelMag > 5) sensorState.freeFallSince = 0;
+      }
+      sensorState.updatedAt = Date.now();
+      updateSensorDerived();
+    }
+    function onDeviceOrientation(e){ handleSensorOrientation(e.beta, e.gamma, e.alpha); }
+    function onDeviceMotion(e){
+      var a = e.accelerationIncludingGravity || {};
+      var mag = (a.x==null && a.y==null && a.z==null) ? null
+        : Math.hypot(a.x||0, a.y||0, a.z||0);
+      var r = e.rotationRate || {};
+      handleSensorMotion(mag, { x:r.beta||0, y:r.gamma||0, z:r.alpha||0 });
+    }
+    function onSensorOnline(){ sensorState.online = true; pushSensorEvent('online'); updateSensorDerived(); }
+    function onSensorOffline(){ sensorState.online = false; pushSensorEvent('offline'); updateSensorDerived(); }
+    function onSensorVisibility(){
+      sensorState.visible = !document.hidden;
+      pushSensorEvent(sensorState.visible ? 'pagina-visibile' : 'pagina-nascosta');
+      renderSensorDetail();
+    }
+    function startGenericSensors() {
+      function trySensor(Ctor, opts, fn) {
+        try {
+          var s = new Ctor(opts);
+          s.onreading = function(){ fn(s); };
+          s.onerror = function(){};
+          s.start(); sensorGeneric.push(s);
+        } catch (e) { /* non disponibile/permesso negato: resta DeviceMotion */ }
+      }
+      if (sensorState.available.gyroscope) trySensor(window.Gyroscope, { frequency:30 }, function(s){
+        sensorState.gyro = { x:(s.x||0)*57.3, y:(s.y||0)*57.3, z:(s.z||0)*57.3 };
+      });
+      if (sensorState.available.accelerometer) trySensor(window.Accelerometer, { frequency:30 }, function(s){
+        handleSensorMotion(Math.hypot(s.x||0, s.y||0, s.z||0), null);
+      });
+      if (sensorState.available.light) trySensor(window.AmbientLightSensor, { frequency:2 }, function(s){
+        sensorState.lightLux = Math.round(s.illuminance || 0);
+        updateSensorDerived();
+      });
+    }
+    function stopGenericSensors() {
+      sensorGeneric.forEach(function(s){ try { s.stop(); } catch(e){} });
+      sensorGeneric = [];
+    }
+    async function enableSensors(mock) {
+      sensorState.mock = !!mock;
+      if (!mock) {
+        try {
+          if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) {
+            var po = await DeviceOrientationEvent.requestPermission();
+            if (po !== 'granted') throw new Error('orientamento negato');
+          }
+          if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) {
+            var pm = await DeviceMotionEvent.requestPermission();
+            if (pm !== 'granted') throw new Error('movimento negato');
+          }
+          sensorState.permission = 'concesso';
+        } catch (e) {
+          sensorState.permission = 'negato';
+          sensorState.enabled = false;
+          var t = document.getElementById('sensorsEnabled');
+          if (t) t.checked = false;
+          renderSensorDetail();
+          return { ok:false, error:String(e && e.message || e) };
+        }
+        window.addEventListener('deviceorientation', onDeviceOrientation);
+        window.addEventListener('devicemotion', onDeviceMotion);
+        window.addEventListener('online', onSensorOnline);
+        window.addEventListener('offline', onSensorOffline);
+        document.addEventListener('visibilitychange', onSensorVisibility);
+        startGenericSensors();
+        if (navigator.getBattery) {
+          try {
+            sensorBattery = await navigator.getBattery();
+            var upd = function(){
+              sensorState.batteryLevel = +sensorBattery.level.toFixed(2);
+              sensorState.charging = !!sensorBattery.charging;
+              updateSensorDerived();
+            };
+            sensorBattery.addEventListener('levelchange', upd);
+            sensorBattery.addEventListener('chargingchange', upd);
+            upd();
+          } catch (e) { sensorState.available.battery = false; }
+        }
+      } else sensorState.permission = 'mock';
+      sensorState.enabled = true;
+      sensorState.visible = !document.hidden;
+      sensorState.online = navigator.onLine !== false;
+      pushSensorEvent('sensori-attivi');
+      updateSensorDerived();
+      return { ok:true, available:sensorState.available };
+    }
+    function disableSensors() {
+      window.removeEventListener('deviceorientation', onDeviceOrientation);
+      window.removeEventListener('devicemotion', onDeviceMotion);
+      window.removeEventListener('online', onSensorOnline);
+      window.removeEventListener('offline', onSensorOffline);
+      document.removeEventListener('visibilitychange', onSensorVisibility);
+      stopGenericSensors();
+      sensorState.enabled = false; sensorState.mock = false;
+      sensorState.permission = 'off'; sensorState.tiltX = 0; sensorState.tiltY = 0;
+      sensorState.reaction = 'nessuna'; sensorState.falling = false;
+      sensorState.amplitudeScale = 1; sensorState.rhythmScale = 1;
+      renderSensorDetail();
+      return { ok:true };
+    }
+    function calibrateSensors() {
+      if (sensorState.raw.beta != null) {
+        sensorState.calibration = { alpha:sensorState.raw.alpha||0,
+          beta:sensorState.raw.beta, gamma:sensorState.raw.gamma };
+        sensorState.calibrated = true;
+        sensorState.tiltX = 0; sensorState.tiltY = 0;
+        pushSensorEvent('calibrazione');
+      }
+      renderSensorDetail();
+      return { ok:sensorState.calibrated, calibration:sensorState.calibration };
+    }
+    function injectSensorSample(sample) {
+      if (!sensorState.enabled) enableSensors(true);
+      sample = sample || {};
+      if (sample.orientation) handleSensorOrientation(
+        sample.orientation.beta, sample.orientation.gamma, sample.orientation.alpha);
+      if (sample.motion) handleSensorMotion(sample.motion.accelMag, sample.motion.gyro);
+      if (sample.lightLux != null) { sensorState.lightLux = sample.lightLux; }
+      if (sample.battery) {
+        sensorState.batteryLevel = sample.battery.level;
+        sensorState.charging = !!sample.battery.charging;
+      }
+      if (sample.online != null) sensorState.online = !!sample.online;
+      if (sample.visible != null) sensorState.visible = !!sample.visible;
+      updateSensorDerived();
+      return sensorState;
+    }
+    function applySensorPose(base, dt) {
+      if (!sensorState.enabled || !sensorState.visible) return base;
+      sensorState.shakeEnergy = Math.max(0, sensorState.shakeEnergy - dt * 1.8);
+      if (sensorState.stepHz && performance.now() - sensorState.lastStepAt > 2500)
+        sensorState.stepHz = 0;
+      if (sensorState.reaction !== 'caduta-simulata' && elapsed > sensorState.reactionUntil)
+        sensorState.reaction = 'nessuna';
+      var sens = sensorState.sensitivity;
+      var tx = sensorState.tiltX * sens, ty = sensorState.tiltY * sens;
+      var p = Object.assign({}, base);
+      // Equilibrio: contro-inclinazione rispetto al telefono.
+      p.rootX += -tx * 0.07; p.pelvisX += -tx * 0.04;
+      p.torsoRoll += -tx * 0.22; p.headRoll += -tx * 0.18;
+      p.rootZ += -ty * 0.04; p.torsoPitch += -ty * 0.15; p.headPitch += -ty * 0.12;
+      p.leftAnkleZ += tx * 0.18; p.rightAnkleZ += tx * 0.18;
+      var bal = Math.max(0, Math.abs(tx) - 0.35);
+      if (bal > 0) { p.leftArmZ -= bal * 0.9; p.rightArmZ += bal * 0.9; }
+      // Giroscopio: micro-sguardo/torsione coerente con la rotazione.
+      p.headYaw += sensorClamp(sensorState.gyro.z / 300, -0.25, 0.25);
+      p.torsoYaw += sensorClamp(sensorState.gyro.z / 600, -0.12, 0.12);
+      // Sguardo segue l'inclinazione.
+      sensorState.gazeX = sensorClamp(tx, -1, 1);
+      sensorState.gazeY = sensorClamp(-ty, -1, 1);
+      if (rig && rig.lab && elapsed - sensorState.lastGazeAt > 0.12) {
+        sensorState.lastGazeAt = elapsed;
+        try { rig.lookAt(sensorState.gazeX, sensorState.gazeY); } catch(e){}
+      }
+      // Camminata: rimbalzo sincronizzato col ritmo dei passi.
+      if (sensorState.stepHz > 0.7 && sensorState.adaptive) {
+        var stepPhase = elapsed * Math.PI * 2 * sensorState.stepHz;
+        p.rootY += Math.abs(Math.sin(stepPhase)) * 0.025;
+        p.leftKneeX += Math.max(0, Math.sin(stepPhase)) * 0.18;
+        p.rightKneeX += Math.max(0, -Math.sin(stepPhase)) * 0.18;
+      }
+      if (sensorState.reaction === 'scuotimento') {
+        var env = sensorClamp(sensorState.reactionUntil - elapsed, 0, 1);
+        p.headYaw += Math.sin(elapsed * 22) * 0.20 * env;
+        p.headRoll += Math.sin(elapsed * 17) * 0.12 * env;
+        p.rootX += Math.sin(elapsed * 22) * 0.02 * env;
+        p.leftArmZ -= 0.5 * env; p.rightArmZ += 0.5 * env;
+      }
+      if (sensorState.falling) {
+        p.rootY += 0.10; p.leftArmZ -= 1.1; p.rightArmZ += 1.1;
+        p.leftKneeX += 0.5; p.rightKneeX += 0.5; p.headPitch -= 0.2;
+      }
+      if (sensorState.reaction === 'atterraggio') {
+        var lenv = sensorClamp(1 - (elapsed - sensorState.landingAt) / 0.8, 0, 1);
+        p.rootY -= 0.12 * lenv; p.squash = Math.max(p.squash, 0.03 * lenv);
+        p.leftKneeX += 0.7 * lenv; p.rightKneeX += 0.7 * lenv;
+        p.torsoPitch += 0.25 * lenv;
+      }
+      if (sensorState.lightLux != null && sensorState.lightLux < 15) p.headPitch += 0.08;
+      if (sensorState.batteryLevel != null && sensorState.batteryLevel < 0.2 && !sensorState.charging)
+        p.headPitch += 0.05;
+      return clampFreeBodyPose(p);
+    }
+    window.__robottinoSensors = {
+      enable:function(){ return enableSensors(false); },
+      enableMock:function(){ return enableSensors(true); },
+      disable:disableSensors, calibrate:calibrateSensors, inject:injectSensorSample,
+      getState:function(){ return sensorState; },
+      getAbstractEvents:function(){ return sensorAbstractEvents.slice(); },
+      abstractForGemini:function(){
+        return sensorState.enabled ? { event:sensorState.event,
+          energy:sensorEnergyBand(),
+          amplitudeScale:+sensorState.amplitudeScale.toFixed(2) } : null;
+      }
+    };
+    (function wireSensorUI(){
+      var toggle = document.getElementById('sensorsEnabled');
+      var adaptive = document.getElementById('sensorsAdaptive');
+      var calibrate = document.getElementById('sensorsCalibrate');
+      var sensitivity = document.getElementById('sensorsSensitivity');
+      var sensitivityValue = document.getElementById('sensorsSensitivityValue');
+      if (toggle) toggle.addEventListener('change', function(){
+        if (toggle.checked) enableSensors(false); else disableSensors();
+      });
+      if (adaptive) adaptive.addEventListener('change', function(){
+        sensorState.adaptive = adaptive.checked; updateSensorDerived();
+      });
+      if (calibrate) calibrate.addEventListener('click', calibrateSensors);
+      if (sensitivity) sensitivity.addEventListener('input', function(){
+        sensorState.sensitivity = Number(sensitivity.value) / 100;
+        if (sensitivityValue) sensitivityValue.textContent = sensitivity.value + '%';
+      });
+      renderSensorDetail();
+    })();
+
+
+    // --- Percezione ostacoli locale da camera ---
+    // Solo tocco/permesso Betty. Frame analizzati in memoria a bassa
+    // risoluzione, mai salvati/inviati. Niente LiDAR/ultrasuoni sul
+    // telefono: vicinanza approssimata da bordi/contrasto per zone.
+    var obstacleState = {
+      enabled:false, mock:false, permission:'off', facing:'environment',
+      zones:{ left:0, center:0, right:0 }, nearest:'libero', action:'nessuna',
+      factor:1, frames:0, lastFrameAt:0, stream:null, timer:null,
+      fallback:'sensori telefono', stoppedChoreography:false
+    };
+    function obstacleBarColor(v){ return v > 0.78 ? '#ef4444' : v > 0.55 ? '#facc15' : '#4ade80'; }
+    function renderObstacleDetail() {
+      var z = obstacleState.zones;
+      [['Left',z.left],['Center',z.center],['Right',z.right]].forEach(function(pair){
+        var bar = document.getElementById('obstacleBar'+pair[0]);
+        var val = document.getElementById('obstacleVal'+pair[0]);
+        if (bar) { bar.style.width = Math.round(pair[1]*100)+'%';
+          bar.style.background = obstacleBarColor(pair[1]); }
+        if (val) val.textContent = Math.round(pair[1]*100)+'%';
+      });
+      var status = document.getElementById('obstaclesStatus');
+      if (status) status.textContent = !obstacleState.enabled
+        ? 'Camera ostacoli spenta · fallback ' + obstacleState.fallback
+        : (obstacleState.mock ? 'Ostacoli simulati (mock) · ' : 'Camera locale attiva · ')
+          + obstacleState.action;
+      var el = document.getElementById('obstaclesDetail');
+      if (el) el.textContent = JSON.stringify({
+        attivi:obstacleState.enabled, permesso:obstacleState.permission,
+        camera:obstacleState.facing,
+        vicinanzaApprossimata:{ sinistra:+z.left.toFixed(2),
+          centro:+z.center.toFixed(2), destra:+z.right.toFixed(2) },
+        ostacoloPiuVicino:obstacleState.nearest, azione:obstacleState.action,
+        fattoreCoreografia:+obstacleState.factor.toFixed(2),
+        frameAnalizzatiLocalmente:obstacleState.frames,
+        privacy:'nessuna immagine salvata o inviata',
+        limiti:'niente LiDAR/ultrasuoni: stima da bordi camera, non distanza reale'
+      }, null, 2);
+      document.body.dataset.obstacleAction = obstacleState.action;
+      document.body.dataset.obstacleNearest = obstacleState.nearest;
+      document.body.dataset.obstacleCenter = z.center.toFixed(2);
+    }
+    function updateObstacleAction() {
+      var z = obstacleState.zones;
+      var entries = [['sinistra',z.left],['centro',z.center],['destra',z.right]]
+        .sort(function(a,b){ return b[1]-a[1]; });
+      obstacleState.nearest = entries[0][1] < 0.35 ? 'libero' : entries[0][0];
+      var prev = obstacleState.action;
+      if (!obstacleState.enabled) obstacleState.action = 'nessuna';
+      else if (z.center > 0.78 || (z.left > 0.7 && z.right > 0.7 && z.center > 0.6))
+        obstacleState.action = 'stop';
+      else if (z.center > 0.55) obstacleState.action = 'frena';
+      else if (z.left > 0.55 && z.left >= z.right) obstacleState.action = 'sterza-destra';
+      else if (z.right > 0.55) obstacleState.action = 'sterza-sinistra';
+      else if (z.left > 0.4 || z.right > 0.4) obstacleState.action = 'passo-laterale';
+      else obstacleState.action = 'nessuna';
+      obstacleState.factor = obstacleState.action === 'stop' ? 0.15
+        : obstacleState.action === 'frena' ? 0.4
+        : obstacleState.action.indexOf('sterza') === 0 ? 0.65
+        : obstacleState.action === 'passo-laterale' ? 0.8 : 1;
+      if (obstacleState.action === 'stop' && typeof choreography !== 'undefined' && choreography) {
+        clearChoreography();
+        obstacleState.stoppedChoreography = true;
+      }
+      if (obstacleState.action !== prev && obstacleState.action !== 'nessuna')
+        pushSensorEvent('ostacolo-' + obstacleState.action);
+      renderObstacleDetail();
+      return obstacleState.action;
+    }
+    function setObstacleZones(zones, smooth) {
+      ['left','center','right'].forEach(function(k){
+        var v = sensorClamp(Number(zones && zones[k]) || 0, 0, 1);
+        obstacleState.zones[k] = smooth
+          ? obstacleState.zones[k] * 0.55 + v * 0.45 : v;
+      });
+      obstacleState.frames++;
+      obstacleState.lastFrameAt = Date.now();
+      return updateObstacleAction();
+    }
+    // Analisi frame: densità bordi + contrasto locale per terzi
+    // orizzontali, metà inferiore pesata di più (ostacoli vicini/bassi).
+    function analyzeObstacleImageData(img) {
+      var w = img.width, h = img.height, d = img.data;
+      var gray = new Float32Array(w*h);
+      for (var i = 0; i < w*h; i++)
+        gray[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2];
+      var zones = { left:0, center:0, right:0 };
+      var counts = { left:0, center:0, right:0 };
+      for (var y = Math.floor(h*0.2); y < h-1; y++) {
+        var rowWeight = 0.6 + 0.8 * (y / h);
+        for (var x = 1; x < w-1; x++) {
+          var idx = y*w + x;
+          var gx = Math.abs(gray[idx+1] - gray[idx-1]);
+          var gy = Math.abs(gray[idx+w] - gray[idx-w]);
+          var edge = Math.min(1, (gx + gy) / 90);
+          var key = x < w/3 ? 'left' : x < 2*w/3 ? 'center' : 'right';
+          zones[key] += edge * rowWeight;
+          counts[key] += rowWeight;
+        }
+      }
+      ['left','center','right'].forEach(function(k){
+        var density = counts[k] ? zones[k] / counts[k] : 0;
+        zones[k] = sensorClamp(density * 2.6, 0, 1);
+      });
+      return zones;
+    }
+    var obstacleCanvas = document.createElement('canvas');
+    obstacleCanvas.width = 96; obstacleCanvas.height = 72;
+    function analyzeObstacleFrame() {
+      var video = document.getElementById('obstaclesVideo');
+      if (!obstacleState.enabled || obstacleState.mock || !video ||
+          video.readyState < 2 || document.hidden) return;
+      var ctx = obstacleCanvas.getContext('2d', { willReadFrequently:true });
+      ctx.drawImage(video, 0, 0, 96, 72);
+      var img = ctx.getImageData(0, 0, 96, 72);
+      setObstacleZones(analyzeObstacleImageData(img), true);
+      // Frame scartato subito: nessuna copia salvata o inviata.
+    }
+    async function enableObstacles(mock) {
+      obstacleState.mock = !!mock;
+      var facingEl = document.getElementById('obstaclesFacing');
+      if (facingEl) obstacleState.facing = facingEl.value;
+      if (!mock) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          obstacleState.permission = 'non-disponibile';
+          obstacleState.fallback = 'sensori telefono (camera non disponibile)';
+          renderObstacleDetail();
+          return { ok:false, error:'camera non disponibile', fallback:obstacleState.fallback };
+        }
+        try {
+          obstacleState.stream = await navigator.mediaDevices.getUserMedia({
+            audio:false,
+            video:{ facingMode:{ ideal:obstacleState.facing },
+              width:{ ideal:320 }, height:{ ideal:240 } }
+          });
+          obstacleState.permission = 'concesso';
+        } catch (e) {
+          obstacleState.permission = 'negato';
+          obstacleState.enabled = false;
+          obstacleState.fallback = 'sensori telefono (permesso camera negato)';
+          var t = document.getElementById('obstaclesEnabled');
+          if (t) t.checked = false;
+          renderObstacleDetail();
+          return { ok:false, error:String(e && e.name || e), fallback:obstacleState.fallback };
+        }
+        var video = document.getElementById('obstaclesVideo');
+        if (video) {
+          video.srcObject = obstacleState.stream;
+          video.style.display = 'block';
+          try { await video.play(); } catch(e){}
+        }
+        obstacleState.timer = setInterval(analyzeObstacleFrame, 160);
+      } else obstacleState.permission = 'mock';
+      obstacleState.enabled = true;
+      pushSensorEvent('ostacoli-attivi');
+      updateObstacleAction();
+      return { ok:true, facing:obstacleState.facing };
+    }
+    function disableObstacles() {
+      if (obstacleState.timer) clearInterval(obstacleState.timer);
+      obstacleState.timer = null;
+      if (obstacleState.stream)
+        obstacleState.stream.getTracks().forEach(function(t){ t.stop(); });
+      obstacleState.stream = null;
+      var video = document.getElementById('obstaclesVideo');
+      if (video) { video.srcObject = null; video.style.display = 'none'; }
+      obstacleState.enabled = false; obstacleState.mock = false;
+      obstacleState.permission = 'off';
+      obstacleState.zones = { left:0, center:0, right:0 };
+      obstacleState.action = 'nessuna'; obstacleState.factor = 1;
+      obstacleState.nearest = 'libero';
+      renderObstacleDetail();
+      return { ok:true };
+    }
+    function applyObstaclePose(base) {
+      if (!obstacleState.enabled || obstacleState.action === 'nessuna') return base;
+      var p = Object.assign({}, base);
+      var z = obstacleState.zones;
+      if (obstacleState.action === 'stop') {
+        p.rootZ -= 0.08; p.torsoPitch -= 0.18; p.headPitch -= 0.10;
+        p.leftArmX -= 0.9; p.rightArmX -= 0.9;
+        p.leftKneeX += 0.35; p.rightKneeX += 0.35;
+        p.leftFingerCurl = Math.max(p.leftFingerCurl, 0.5);
+        p.rightFingerCurl = Math.max(p.rightFingerCurl, 0.5);
+      } else if (obstacleState.action === 'frena') {
+        p.rootZ -= 0.05; p.torsoPitch -= 0.12;
+        p.leftArmX -= 0.55; p.rightArmX -= 0.55;
+        p.leftKneeX += 0.3; p.rightKneeX += 0.3; p.squash = Math.max(p.squash, 0.015);
+      } else if (obstacleState.action === 'sterza-destra' ||
+                 obstacleState.action === 'sterza-sinistra') {
+        var dir = obstacleState.action === 'sterza-destra' ? 1 : -1;
+        p.rootX += dir * 0.09; p.pelvisX += dir * 0.04;
+        p.torsoYaw += dir * 0.35; p.headYaw += dir * 0.3;
+        p.torsoRoll += dir * 0.12;
+        p.leftLegX += dir > 0 ? 0.25 : -0.1;
+        p.rightLegX += dir > 0 ? -0.1 : 0.25;
+        if (rig && rig.lab) { try { rig.lookAt(dir, 0); } catch(e){} }
+      } else if (obstacleState.action === 'passo-laterale') {
+        var side = z.left >= z.right ? 1 : -1;
+        var step = Math.sin(elapsed * Math.PI * 2 * 0.9);
+        p.rootX += side * (0.05 + Math.abs(step) * 0.04);
+        p.torsoRoll += side * 0.10;
+        p.leftLegZ += side > 0 ? -0.2 : 0.05;
+        p.rightLegZ += side > 0 ? -0.05 : 0.2;
+        p.leftKneeX += Math.max(0, step) * 0.25;
+        p.rightKneeX += Math.max(0, -step) * 0.25;
+      }
+      return clampFreeBodyPose(p);
+    }
+    window.__robottinoObstacles = {
+      enable:function(){ return enableObstacles(false); },
+      enableMock:function(){ return enableObstacles(true); },
+      disable:disableObstacles,
+      injectZones:function(z){ if (!obstacleState.enabled) enableObstacles(true);
+        return setObstacleZones(z, false); },
+      analyzeImageData:analyzeObstacleImageData,
+      getState:function(){ return obstacleState; }
+    };
+    (function wireObstacleUI(){
+      var toggle = document.getElementById('obstaclesEnabled');
+      var facing = document.getElementById('obstaclesFacing');
+      if (toggle) toggle.addEventListener('change', function(){
+        if (toggle.checked) enableObstacles(false); else disableObstacles();
+      });
+      if (facing) facing.addEventListener('change', function(){
+        obstacleState.facing = facing.value;
+        if (obstacleState.enabled && !obstacleState.mock) {
+          disableObstacles();
+          var t = document.getElementById('obstaclesEnabled');
+          if (t) t.checked = true;
+          enableObstacles(false);
+        }
+      });
+      renderObstacleDetail();
+    })();
+
+
+    // --- Comprensione scena locale da camera ---
+    // Euristica colori/bordi/luce sul telefono, confidenza dichiarata
+    // e mai totale. Nessuna immagine salvata/inviata: solo etichette
+    // astratte (stanza/oggetti probabili) con confidenza.
+    var sceneState = {
+      enabled:false, mock:false, adaptEnv:true, ownsCamera:false, timer:null,
+      room:'incerta', roomConfidence:0, objects:[], light:'incerta',
+      brightness:0, freeSpace:0.5, factor:1, virtualEnv:null,
+      frames:0, prevGray:null, lastEnvApplied:'', faceDetector:null
+    };
+    var SCENE_VIRTUAL_ENV = { cucina:'caffetteria', soggiorno:'salotto-moderno',
+      camera:'camera-letto', esterno:'giardino-parco', ufficio:'studio-moderno',
+      bagno:null, incerta:null };
+    function renderSceneDetail() {
+      var status = document.getElementById('sceneStatus');
+      if (status) status.textContent = !sceneState.enabled
+        ? 'Comprensione ambiente spenta'
+        : (sceneState.mock ? 'Scena simulata (mock) · ' : 'Scena locale · ')
+          + sceneState.room + ' ' + Math.round(sceneState.roomConfidence*100) + '% (incerta)';
+      var el = document.getElementById('sceneDetail');
+      if (el) el.textContent = JSON.stringify({
+        attiva:sceneState.enabled,
+        stanzaProbabile:sceneState.room,
+        confidenzaStanza:+sceneState.roomConfidence.toFixed(2),
+        oggettiProbabili:sceneState.objects.map(function(o){
+          return { oggetto:o.label, confidenza:+o.confidence.toFixed(2), zona:o.zone };
+        }),
+        luce:sceneState.light, luminosita:+sceneState.brightness.toFixed(2),
+        spazioLibero:+sceneState.freeSpace.toFixed(2),
+        ostacoli:obstacleState.zones, azioneOstacoli:obstacleState.action,
+        ambienteVirtualeSuggerito:sceneState.virtualEnv,
+        fattoreMovimenti:+sceneState.factor.toFixed(2),
+        avviso:'stima euristica incerta, non riconoscimento certo',
+        privacy:'nessuna immagine salvata o inviata'
+      }, null, 2);
+      document.body.dataset.sceneRoom = sceneState.room;
+      document.body.dataset.sceneConfidence = sceneState.roomConfidence.toFixed(2);
+      document.body.dataset.sceneFreeSpace = sceneState.freeSpace.toFixed(2);
+    }
+    function applySceneAdaptation() {
+      var calm = ['camera','bagno'].includes(sceneState.room);
+      var lively = ['esterno','cucina'].includes(sceneState.room);
+      sceneState.factor = !sceneState.adaptEnv ? 1
+        : sensorClamp((0.5 + sceneState.freeSpace * 0.65) *
+            (calm ? 0.7 : lively ? 1.1 : 1), 0.4, 1.15);
+      sceneState.virtualEnv = SCENE_VIRTUAL_ENV[sceneState.room] || null;
+      if (sceneState.enabled && sceneState.adaptEnv && sceneState.virtualEnv &&
+          sceneState.roomConfidence >= 0.45 &&
+          sceneState.lastEnvApplied !== sceneState.virtualEnv) {
+        var btn = document.querySelector(
+          '#backgroundGalleryChoices button[data-background-gallery="' +
+          sceneState.virtualEnv + '"]');
+        if (btn) { btn.click(); sceneState.lastEnvApplied = sceneState.virtualEnv;
+          pushSensorEvent('ambiente-virtuale-' + sceneState.room); }
+      }
+      renderSceneDetail();
+    }
+    function setSceneResult(result) {
+      sceneState.room = result.room || 'incerta';
+      sceneState.roomConfidence = sensorClamp(result.roomConfidence || 0, 0, 0.85);
+      sceneState.objects = (result.objects || []).slice(0, 6).map(function(o){
+        return { label:String(o.label), confidence:sensorClamp(o.confidence||0,0,0.85),
+          zone:o.zone || 'centro' };
+      });
+      sceneState.light = result.light || 'incerta';
+      sceneState.brightness = sensorClamp(result.brightness || 0, 0, 1);
+      sceneState.freeSpace = sensorClamp(
+        result.freeSpace != null ? result.freeSpace
+          : 1 - Math.max(obstacleState.zones.left, obstacleState.zones.center,
+              obstacleState.zones.right), 0, 1);
+      sceneState.frames++;
+      if (sceneState.roomConfidence >= 0.45)
+        pushSensorEvent('stanza-' + sceneState.room);
+      sceneState.objects.forEach(function(o){
+        if (o.confidence >= 0.5) pushSensorEvent('oggetto-' + o.label);
+      });
+      applySceneAdaptation();
+      return sceneState;
+    }
+    function analyzeSceneImageData(img) {
+      var w = img.width, h = img.height, d = img.data;
+      var n = w*h, gray = new Float32Array(n);
+      var bright=0, sat=0, green=0, blueTop=0, warm=0, white=0, skin=0, brownLow=0;
+      var edgeH=0, edgeV=0, edgeCount=0, brightTop=0, topCount=0;
+      for (var i = 0; i < n; i++) {
+        var r=d[i*4], g=d[i*4+1], b=d[i*4+2];
+        var mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+        gray[i] = 0.299*r + 0.587*g + 0.114*b;
+        bright += gray[i]/255; sat += mx ? (mx-mn)/mx : 0;
+        if (g > r+18 && g > b+10) green++;
+        if (r > b+25 && r > 110) warm++;
+        if (mx > 205 && mx-mn < 35) white++;
+        if (r > 95 && g > 40 && b > 20 && r > g && r > b && mx-mn > 15 && mx-mn < 120) skin++;
+        var y = Math.floor(i/w);
+        if (y < h*0.35) { topCount++; if (b > r+15 && b > 90) blueTop++;
+          if (gray[i] > 190) brightTop++; }
+        if (y > h*0.55 && r > 60 && r < 190 && r >= g && g >= b) brownLow++;
+      }
+      for (var yy = 1; yy < h-1; yy++) for (var xx = 1; xx < w-1; xx++) {
+        var idx = yy*w+xx;
+        edgeH += Math.min(1, Math.abs(gray[idx+w]-gray[idx-w])/80);
+        edgeV += Math.min(1, Math.abs(gray[idx+1]-gray[idx-1])/80);
+        edgeCount++;
+      }
+      var f = { brightness:bright/n, saturation:sat/n, green:green/n,
+        blueTop:topCount?blueTop/topCount:0, warm:warm/n, white:white/n,
+        skin:skin/n, brownLow:brownLow/n, brightTop:topCount?brightTop/topCount:0,
+        edgeH:edgeCount?edgeH/edgeCount:0, edgeV:edgeCount?edgeV/edgeCount:0 };
+      var scores = {
+        esterno: f.green*2.2 + f.blueTop*1.4 + f.brightness*0.5,
+        cucina: f.white*1.1 + f.edgeH*1.6 + f.brightness*0.5,
+        bagno: f.white*1.7 + f.brightness*0.7 + (1-f.saturation)*0.4,
+        soggiorno: f.warm*1.2 + f.saturation*0.5 + f.edgeH*0.7,
+        camera: f.warm*0.9 + (1-f.brightness)*0.7 + (1-f.edgeV)*0.4,
+        ufficio: f.white*0.8 + f.edgeV*1.5 + f.brightness*0.4 + (1-f.warm)*0.4
+      };
+      var ranked = Object.entries(scores).sort(function(a,b){ return b[1]-a[1]; });
+      var total = ranked.reduce(function(a,e){ return a+e[1]; }, 0) || 1;
+      var room = ranked[0][0];
+      var confidence = Math.min(0.68, 0.25 + (ranked[0][1]/total) * 0.8);
+      if (ranked[0][1] - ranked[1][1] < 0.06) { room = 'incerta'; confidence = 0.3; }
+      var objects = [];
+      if (f.brightTop > 0.35 && f.edgeV > 0.08)
+        objects.push({ label:'finestra', confidence:Math.min(0.65,0.35+f.brightTop*0.5), zone:'alto' });
+      if (f.edgeV > 0.16 && f.white > 0.12)
+        objects.push({ label:'porta', confidence:Math.min(0.6,0.3+f.edgeV*1.2), zone:'centro' });
+      if (f.edgeH > 0.15)
+        objects.push({ label:'tavolo', confidence:Math.min(0.62,0.3+f.edgeH*1.4), zone:'centro' });
+      if (f.edgeH > 0.1 && f.edgeV > 0.12)
+        objects.push({ label:'sedia', confidence:Math.min(0.55,0.28+(f.edgeH+f.edgeV)*0.8), zone:'basso' });
+      if (f.skin > 0.03)
+        objects.push({ label:'persona', confidence:Math.min(0.6,0.3+f.skin*4), zone:'centro' });
+      // Animale: macchia calda bassa in movimento tra frame (molto incerto).
+      var motion = 0;
+      if (sceneState.prevGray && sceneState.prevGray.length === n) {
+        var diff = 0;
+        for (var j = Math.floor(n*0.5); j < n; j++)
+          if (Math.abs(gray[j]-sceneState.prevGray[j]) > 28) diff++;
+        motion = diff / (n*0.5);
+      }
+      sceneState.prevGray = gray;
+      if (f.brownLow > 0.08 && motion > 0.02)
+        objects.push({ label:'animale', confidence:Math.min(0.5,0.25+motion*2), zone:'basso' });
+      var light = f.brightness < 0.22 ? 'buio' : f.brightness < 0.45 ? 'penombra'
+        : f.brightness > 0.75 ? 'molto luminosa' : 'luminosa';
+      return { room:room, roomConfidence:confidence, objects:objects,
+        light:light, brightness:f.brightness, features:f };
+    }
+    var sceneCanvas = document.createElement('canvas');
+    sceneCanvas.width = 128; sceneCanvas.height = 96;
+    async function analyzeSceneFrame() {
+      var video = document.getElementById('obstaclesVideo');
+      if (!sceneState.enabled || sceneState.mock || !video ||
+          video.readyState < 2 || document.hidden) return;
+      var ctx = sceneCanvas.getContext('2d', { willReadFrequently:true });
+      ctx.drawImage(video, 0, 0, 128, 96);
+      var result = analyzeSceneImageData(ctx.getImageData(0, 0, 128, 96));
+      // Persona: FaceDetector locale se il browser lo offre.
+      try {
+        if ('FaceDetector' in window) {
+          if (!sceneState.faceDetector)
+            sceneState.faceDetector = new window.FaceDetector({ fastMode:true });
+          var faces = await sceneState.faceDetector.detect(video);
+          if (faces && faces.length) {
+            result.objects = result.objects.filter(function(o){ return o.label !== 'persona'; });
+            result.objects.push({ label:'persona', confidence:0.8, zone:'centro' });
+          }
+        }
+      } catch(e) { /* euristica resta */ }
+      setSceneResult(result);
+    }
+    async function enableScene(mock) {
+      sceneState.mock = !!mock;
+      if (!mock && !obstacleState.stream) {
+        var wasObstacleOn = obstacleState.enabled;
+        var r = await enableObstacles(false);
+        if (!r.ok) { renderSceneDetail(); return r; }
+        sceneState.ownsCamera = !wasObstacleOn;
+        var t = document.getElementById('obstaclesEnabled');
+        if (t) t.checked = true;
+      }
+      sceneState.enabled = true;
+      if (!mock) sceneState.timer = setInterval(analyzeSceneFrame, 900);
+      pushSensorEvent('scena-attiva');
+      renderSceneDetail();
+      return { ok:true };
+    }
+    function disableScene() {
+      if (sceneState.timer) clearInterval(sceneState.timer);
+      sceneState.timer = null; sceneState.enabled = false; sceneState.mock = false;
+      sceneState.factor = 1; sceneState.prevGray = null;
+      if (sceneState.ownsCamera) {
+        disableObstacles();
+        var t = document.getElementById('obstaclesEnabled');
+        if (t) t.checked = false;
+        sceneState.ownsCamera = false;
+      }
+      renderSceneDetail();
+      return { ok:true };
+    }
+    function applyScenePose(base) {
+      if (!sceneState.enabled || !sceneState.adaptEnv) return base;
+      var p = Object.assign({}, base);
+      var person = sceneState.objects.find(function(o){ return o.label==='persona'; });
+      var animal = sceneState.objects.find(function(o){ return o.label==='animale'; });
+      if (person && person.confidence >= 0.45) {
+        p.headYaw += Math.sin(elapsed * 1.4) * 0.08;
+        p.rightArmZ += 0.25 + Math.sin(elapsed * 4) * 0.08;
+        if (rig && rig.lab) { try { rig.lookAt(0, 0.1); } catch(e){} }
+      }
+      if (animal && animal.confidence >= 0.4) {
+        p.torsoPitch += 0.16; p.headPitch += 0.14;
+        p.rightArmX -= 0.45; p.rootY -= 0.04;
+      }
+      if (sceneState.light === 'buio') { p.headPitch += 0.06; }
+      if (sceneState.freeSpace < 0.3) {
+        p.rootX *= 0.5; p.leftArmZ += 0.15; p.rightArmZ -= 0.15;
+      }
+      return clampFreeBodyPose(p);
+    }
+    window.__robottinoScene = {
+      enable:function(){ return enableScene(false); },
+      enableMock:function(){ return enableScene(true); },
+      disable:disableScene,
+      inject:function(result){ if (!sceneState.enabled) enableScene(true);
+        return setSceneResult(result); },
+      analyzeImageData:analyzeSceneImageData,
+      getState:function(){ return sceneState; },
+      abstractForGemini:function(){
+        return sceneState.enabled ? { room:sceneState.room,
+          roomConfidence:+sceneState.roomConfidence.toFixed(2),
+          objects:sceneState.objects.map(function(o){
+            return { label:o.label, confidence:+o.confidence.toFixed(2) }; }),
+          light:sceneState.light,
+          freeSpace:+sceneState.freeSpace.toFixed(2) } : null;
+      }
+    };
+    (function wireSceneUI(){
+      var toggle = document.getElementById('sceneEnabled');
+      var adapt = document.getElementById('sceneAdaptEnv');
+      if (toggle) toggle.addEventListener('change', function(){
+        if (toggle.checked) enableScene(false); else disableScene();
+      });
+      if (adapt) adapt.addEventListener('change', function(){
+        sceneState.adaptEnv = adapt.checked; applySceneAdaptation();
+      });
+      renderSceneDetail();
+    })();
+
     var roundEyes = false;
     var lastColorTarget = 'body';
     var rememberColorsEnabled = false;
@@ -8367,7 +9240,7 @@ scheduleAutoReturn();
         target = blendPoses(previous, target, smoothstep(blendAge / blendTime));
       }
 
-      target = computeChoreographyPose(computeFreeBodyPose(target));
+      target = applyScenePose(applyObstaclePose(applySensorPose(computeChoreographyPose(computeFreeBodyPose(target)), dt)));
       var poseSteps = Math.max(1, Math.ceil(dt / 0.05));
       var poseDt = dt / poseSteps;
       for (var step = 0; step < poseSteps; step++) {
@@ -10154,6 +11027,9 @@ scheduleAutoReturn();
             'Per conversazione libera continua a usare express_emotion e inventare emozioni/movimenti umani fuori catalogo. Se un comando locale è appena stato eseguito, non sostituire il suo movimento con il corpo libero.',
             'ESEMPI COREOGRAFIA: saluto gioioso = tracks wave 0-4s + nod 0.5-4s + bounce 1-4s + keyframe headRoll; corsa espressiva = run + talk + twist leggeri; presa e lancio = grasp 0-2s poi throw 2-4s. Usa startSeconds/durationSeconds, easing, loopCount e pingpong; il validatore limita velocità, accelerazione, equilibrio e collisioni.',
             'COREOGRAFIA: puoi comporre a piacimento sequenze parallele con lo strumento choreography: primitive pattern e keyframe per canale, tempi, easing, loop, ping-pong e transizioni. Se Betty chiede una coreografia, una danza a modo tuo o di ballare componendo tu, chiama choreography con silent true e resta in silenzio assoluto per tutto il turno: nessuna conferma, Robottino esegue e basta. In conversazione libera puoi usare choreography per accompagnare emozione e racconto.',
+            'SENSORI: orientamento, giroscopio, accelerometro, luce, batteria e rete sono letti solo localmente sul telefono di Betty, spenti di default e attivati da lei col tocco. I dati grezzi non ti vengono mai inviati: al massimo ricevi eventi astratti (scuotimento, buio, batteria bassa, camminata) ed energia bassa/media/alta. Le coreografie si adattano localmente a equilibrio, inclinazione e ritmo; non chiedere mai di attivare sensori o permessi.',
+            'OSTACOLI: la camera per evitare ostacoli è locale, spenta di default e attivata solo da Betty col tocco/permesso. Nessuna immagine ti viene inviata o salvata: al massimo eventi astratti ostacolo-frena/sterza/stop. Il telefono non ha LiDAR né ultrasuoni qui: vicinanza approssimata da bordi sinistra/centro/destra, sterzata/frenata/passo laterale/stop avvengono localmente. Non chiedere mai di attivare camera o permessi.',
+            'AMBIENTE: la comprensione scena è locale da camera, spenta di default e attivata solo da Betty col tocco/permesso. Nessuna immagine ti viene inviata o salvata: al massimo etichette astratte stanza/oggetti probabili con confidenza incerta, luce e spazio libero. Non trattarle come certezze e non chiedere mai di attivare camera o permessi.',
             'Se Betty chiede di fermarti, saluta brevemente e lascia che tocchi Ferma.',
             'Non chiedere mai password, codici, chiavi API o dati di pagamento. Non attivare camera, file, pagamenti o permessi.'
           ].join(' ') }]
@@ -10286,7 +11162,9 @@ scheduleAutoReturn();
             choreography: result.choreography ? { name:result.choreography.name,
               tracks:result.choreography.tracks.length,
               duration:result.choreography.duration,
-              loopCount:result.choreography.loopCount } : null });
+              loopCount:result.choreography.loopCount } : null,
+            sensorAbstract: window.__robottinoSensors ? window.__robottinoSensors.abstractForGemini() : null,
+            sceneAbstract: window.__robottinoScene ? window.__robottinoScene.abstractForGemini() : null });
         }
       } else if (call.name === 'express_emotion') {
         result = validateAndApplyTool(call.args || {});
