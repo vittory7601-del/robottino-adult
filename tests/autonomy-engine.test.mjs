@@ -2,66 +2,114 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
+const source = fs.readFileSync(new URL('../app/src/avatar/behavior-engine.js', import.meta.url), 'utf8');
+const frame = fs.readFileSync(new URL('../app/src/avatar/AvatarFrame.tsx', import.meta.url), 'utf8');
 const html = fs.readFileSync(new URL('../app/src/avatar/scheda-gemini-voce-libera.html', import.meta.url), 'utf8');
-const match = html.match(/<script id="robottinoAutonomyEngineV1">([\s\S]*?)<\/script>/);
-assert.ok(match, 'script autonomia presente nella scheda');
+
+assert.match(frame, /behavior-engine\.js\?raw/);
+assert.match(frame, /withBehaviorEngine\(html\)/);
+assert.doesNotMatch(html, /robottinoAutonomyEngineV1/);
+assert.match(html, /geminiVoiceDock/);
+
 const listeners = {};
-function element(id='') {
+const timers = new Map();
+let timerId = 0;
+const calls = [];
+let sensorState = { enabled: false, event: 'nessuno', energy: 0.65 };
+let obstacleState = { enabled: false, action: 'nessuna', zones: { center: 0 } };
+let sceneState = { enabled: false, room: 'incerta', roomConfidence: 0, freeSpace: 0.5, objects: [] };
+let voiceState = { state: 'idle', micActive: false, silentCommandTurn: false };
+let sensorEnableCalls = 0;
+let cameraEnableCalls = 0;
+
+function element(id = '') {
   return {
-    id, textContent:'', attributes:{}, children:[],
-    setAttribute(k,v){this.attributes[k]=v;},
-    addEventListener(k,fn){this['on'+k]=fn;},
-    appendChild(child){this.children.push(child);}
+    id, textContent: '', attributes: {}, children: [], style: {},
+    setAttribute(k, v) { this.attributes[k] = v; },
+    addEventListener(k, fn) { this['on' + k] = fn; },
+    appendChild(child) { this.children.push(child); }
   };
 }
 const dock = element('geminiVoiceDock');
 const document = {
-  hidden:false,
-  body:{dataset:{}},
-  getElementById(id){return id==='geminiVoiceDock'?dock:null;},
-  createElement(){return element();},
-  addEventListener(name,fn){listeners[name]=fn;}
+  hidden: false,
+  body: { dataset: {} },
+  head: element('head'),
+  getElementById(id) { return id === 'geminiVoiceDock' ? dock : null; },
+  createElement(tag) { return element(tag); },
+  addEventListener(name, fn) { listeners[name] = fn; }
 };
-const calls=[];
-let sceneState={enabled:false,room:'incerta',roomConfidence:0,freeSpace:0.5,objects:[]};
-let sensorEnableCalls=0, cameraEnableCalls=0;
 const window = {
-  addEventListener(name,fn){listeners['window:'+name]=fn;},
-  __robottinoSetMotion(name){calls.push(name);return true;},
-  __robottinoClearChoreography(){calls.push('clear-choreo');},
-  __robottinoClearFreeBodyMotion(){calls.push('clear-free');},
-  __robottinoSensors:{enable(){sensorEnableCalls++;},getState(){return {enabled:false};}},
-  __robottinoObstacles:{enable(){cameraEnableCalls++;},getState(){return {enabled:false,zones:{center:0},action:'nessuna'};}},
-  __robottinoScene:{enable(){cameraEnableCalls++;},getState(){return sceneState;}}
+  addEventListener(name, fn) { listeners['window:' + name] = fn; },
+  __robottinoSetMotion(name) { calls.push(name); return true; },
+  __robottinoClearChoreography() { calls.push('clear-choreography'); },
+  __robottinoClearFreeBodyMotion() { calls.push('clear-free-body'); },
+  __robottinoSensors: {
+    enable() { sensorEnableCalls++; },
+    getState() { return sensorState; }
+  },
+  __robottinoObstacles: {
+    enable() { cameraEnableCalls++; },
+    getState() { return obstacleState; }
+  },
+  __robottinoScene: {
+    enable() { cameraEnableCalls++; },
+    getState() { return sceneState; }
+  },
+  __robottinoGeminiVoice: { getState() { return voiceState; } }
 };
-let timerId=0;
 const context = {
-  window,document,Math,Date,
-  setTimeout(){return ++timerId;},
-  clearTimeout(){},
-  setInterval(){return ++timerId;},
-  clearInterval(){},
+  window, document, Math: Object.create(Math), Date,
+  setTimeout(fn, ms) { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
+  clearTimeout(id) { timers.delete(id); },
   console
 };
-vm.runInNewContext(match[1], context, {timeout:1000});
-const api=window.__robottinoAutonomy;
-assert.ok(api, 'API autonomia esposta');
-assert.equal(api.getState().enabled,false,'OFF iniziale');
-assert.equal(dock.children.length,1,'controllo aggiunto al dock voce esistente');
-const control=dock.children[0].children[0];
-assert.equal(control.textContent,'Autonomia: OFF');
-control.onclick();
-assert.equal(api.getState().enabled,true,'il tocco attiva autonomia');
-assert.equal(document.body.dataset.robottinoAutonomy,'on');
-sceneState={enabled:true,room:'soggiorno',roomConfidence:0.7,freeSpace:0.8,objects:[{label:'persona',confidence:0.8}]};
-api._test.act();
-assert.ok(['wave','wave_both','bow'].some(x=>calls.includes(x)),'saluto contestuale a una persona rilevata');
-api.stop();
-assert.equal(api.getState().enabled,false,'stop disattiva autonomia');
-assert.ok(calls.includes('idle'),'stop riporta il personaggio a fermo');
-assert.equal(document.body.dataset.robottinoAutonomy,'off');
-assert.equal(api._test.world().sensorOn,false,'sensori non attivati dal motore');
-assert.equal(api._test.world().obstacleOn,false,'camera ostacoli non attivata dal motore');
-assert.equal(sensorEnableCalls,0,'nessuna attivazione automatica sensori');
-assert.equal(cameraEnableCalls,0,'nessuna attivazione automatica camera');
-console.log('autonomy-engine: OK');
+context.Math.random = () => 0;
+vm.runInNewContext(source, context, { timeout: 1000 });
+
+const engine = window.__robottinoBehaviorEngine;
+assert.ok(engine, 'motore comportamentale esposto');
+assert.equal(engine.getState().enabled, false, 'OFF iniziale');
+assert.equal(dock.children.length, 1, 'controllo aggiunto al dock Gemini');
+assert.equal(dock.children[0].children[0].textContent, 'Autonomia OFF');
+assert.equal(timers.size, 0, 'nessuna attività pianificata prima del tocco');
+
+dock.children[0].children[0].onclick();
+assert.equal(engine.getState().enabled, true, 'avvio solo dopo tocco');
+assert.equal(timers.size, 1, 'ciclo pianificato dopo il tocco');
+
+sceneState = {
+  enabled: true, room: 'soggiorno', roomConfidence: 0.8, freeSpace: 0.8,
+  objects: [{ label: 'persona', confidence: 0.9 }]
+};
+engine._test.tick();
+assert.equal(engine.getState().mood, 'socievole', 'stato sociale in presenza rilevata');
+assert.ok(calls.includes('wave'), 'saluto alla persona rilevata');
+
+calls.length = 0;
+voiceState = { state: 'listening', micActive: true, silentCommandTurn: false };
+engine._test.tick();
+assert.equal(calls.length, 0, 'nessuna iniziativa mentre Gemini ascolta');
+voiceState = { state: 'idle', micActive: false, silentCommandTurn: false };
+
+calls.length = 0;
+obstacleState = { enabled: true, action: 'stop', zones: { center: 0.95 } };
+engine._test.tick();
+assert.ok(calls.includes('clear-choreography'), 'ostacolo critico interrompe coreografia');
+assert.ok(calls.includes('idle'), 'ostacolo critico ferma il personaggio');
+obstacleState = { enabled: false, action: 'nessuna', zones: { center: 0 } };
+
+calls.length = 0;
+sensorState = { enabled: true, event: 'nessuno', energy: 0.2 };
+engine._test.tick();
+assert.equal(engine.getState().mood, 'riposo', 'energia bassa porta a comportamento calmo');
+sensorState = { enabled: false, event: 'nessuno', energy: 0.65 };
+
+engine.stop();
+assert.equal(engine.getState().enabled, false, 'arresto manuale');
+assert.ok(calls.includes('idle'), 'arresto riporta a Fermo');
+assert.equal(document.body.dataset.robottinoBehavior, 'off');
+assert.equal(sensorEnableCalls, 0, 'il motore non abilita sensori');
+assert.equal(cameraEnableCalls, 0, 'il motore non abilita camera');
+assert.equal(window.__robottinoAutonomy, engine, 'alias di compatibilità');
+console.log('behavior-engine: OK');
