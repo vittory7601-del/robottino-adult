@@ -98,6 +98,7 @@
     var sensorState = safeBehaviorState(getApi('__robottinoSensors'));
     var obstacleState = safeBehaviorState(getApi('__robottinoObstacles'));
     var sceneState = safeBehaviorState(getApi('__robottinoScene'));
+    var memoryState = safeBehaviorState(getApi('__robottinoContextualMemory'), 'abstractForBehavior');
 
     var sensorAgeMs = ageOf(sensorState, 'ageMs');
     var sensorEventAgeMs = ageOf(sensorState, 'eventAgeMs');
@@ -143,7 +144,8 @@
       freeSpace: sceneOn ? clamp(sceneState.freeSpace == null ? 0.5 : sceneState.freeSpace, 0, 1) : 0.5,
       sceneFactor: sceneOn ? clamp(sceneState.factor == null ? 1 : sceneState.factor, 0, 1) : 1,
       sceneAdaptEnv: !!(sceneOn && sceneState.adaptEnv),
-      objects: objects
+      objects: objects,
+      memory: memoryState && memoryState.enabled ? memoryState : null
     };
   }
 
@@ -408,7 +410,7 @@
       var person = world.objects.some(function (item) {
         return (item.label === 'persona' || item.label === 'person') && item.confidence >= 0.55;
       });
-      if (person && now - lastPersonAt > 30000 / Math.max(0.35, personality.socievolezza)) {
+      if (person && now - lastPersonAt > 30000 / Math.max(0.35, world.memory ? world.memory.sociability : personality.socievolezza)) {
         lastPersonAt = now;
         mood = 'socievole';
         return proposal('social', 'reacting', choose(BEHAVIORS.socievole),
@@ -453,17 +455,22 @@
       }
       return null;
     },
-    function personalityNode() {
+    function personalityNode(world) {
       if ((cycle + 1) % 4 === 2) {
-        mood = personality.energia < 0.35 ? 'calmo' : 'curioso';
+        mood = world.memory && world.memory.quiet ? 'calmo' :
+          world.memory && world.memory.playful ? 'giocoso' :
+          world.memory && world.memory.projectFocus ? 'attento' :
+          personality.energia < 0.35 ? 'calmo' : 'curioso';
         return proposal('personality', 'acting', choose(BEHAVIORS[mood]),
           'Seguo il mio carattere', 'personality', 4600,
           mood === 'calmo' ? { calma: 10 } : { curiosita: 10 });
       }
       return null;
     },
-    function initiativeNode() {
-      mood = (cycle + 1) % 4 === 0 ? 'giocoso' : 'curioso';
+    function initiativeNode(world) {
+      mood = world.memory && (world.memory.quiet || world.memory.calm) ? 'calmo' :
+        world.memory && world.memory.playful ? 'giocoso' :
+        (cycle + 1) % 4 === 0 ? 'giocoso' : 'curioso';
       return proposal('initiative', 'acting', choose(BEHAVIORS[mood]),
         'Mi invento qualcosa da fare', 'initiative', 5200,
         mood === 'giocoso' ? { allegria: 14 } : { curiosita: 14 });
@@ -636,7 +643,7 @@
     var result = executeIntent(intent, world, now);
     if (result.ok) {
       var cadence = world.energy < 0.3 ? 11000 :
-        (6500 + Math.floor(Math.random() * 3500)) / Math.max(0.45, personality.iniziativa + 0.45);
+        (6500 + Math.floor(Math.random() * 3500)) / Math.max(0.45, (world.memory ? world.memory.initiative : personality.iniziativa) + 0.45);
       nextInitiativeAt = now + (choreographyActive ? choreographyUntil - now : cadence);
     } else {
       nextInitiativeAt = now + 900;
@@ -851,6 +858,7 @@
         activity: activity ? Object.assign({}, activity) : null,
         emotions: Object.assign({}, emotions), dominantEmotion: dominant,
         personality: Object.assign({}, personality),
+        memory: safeBehaviorState(getApi('__robottinoContextualMemory'), 'abstractForBehavior'),
         lastDecision: lastDecision ? {
           owner: lastDecision.owner, priority: lastDecision.priority,
           action: lastDecision.action, reasonCode: lastDecision.reasonCode

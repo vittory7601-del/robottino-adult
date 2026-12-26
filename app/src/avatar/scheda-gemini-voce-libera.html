@@ -10758,6 +10758,16 @@ scheduleAutoReturn();
   }
 
   function executeLocalCommand(rawText, source) {
+    if (window.__robottinoContextualMemory &&
+        window.__robottinoContextualMemory.handleExplicitCommand) {
+      var memoryCommand = window.__robottinoContextualMemory.handleExplicitCommand(rawText);
+      if (memoryCommand && memoryCommand.handled) {
+        notifyBehaviorLease('user', 3500, 'memory-command', 'explicit-user-command');
+        localCommandPriorityUntil = Math.max(localCommandPriorityUntil, Date.now() + 3500);
+        beginSilentCommandTurn();
+        return Object.assign({ executed: true, duplicate: false, source: source || 'locale' }, memoryCommand);
+      }
+    }
     var actions = parseLocalCommand(rawText);
     if (!actions.length) return { ok: false, executed: false, actions: [], silent: true };
     var signature = actions.map(function(a) { return a.signature; }).join('|');
@@ -10871,6 +10881,7 @@ scheduleAutoReturn();
     inputTranscriptBuffer = '';
     interimInputTranscript = '';
     if (!text) return null;
+    window.__robottinoLastFinalTranscript = text;
     return executeLocalCommand(text, 'trascrizione-' + (reason || 'finale'));
   }
   function numProp(min, max, description) {
@@ -10892,6 +10903,19 @@ scheduleAutoReturn();
             enabled: { type: 'BOOLEAN', description: 'Solo accessori: true metti, false togli' }
           },
           required: ['command']
+        }
+      }, {
+        name: 'propose_memory_candidate',
+        description: 'Propone un ricordo locale contestuale utile da preferenza, progetto o abitudine dichiarata esplicitamente da Betty. Non salva: crea solo un candidato che Betty deve confermare nella scheda Memoria. Mai dati sensibili, trascrizioni intere, audio o immagini.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            category: { type: 'STRING', enum: ['preferenze','progetti','abitudini','impostazioni'] },
+            text: { type: 'STRING', description: 'Ricordo breve e astratto, massimo 180 caratteri' },
+            expiresInDays: { type: 'INTEGER', minimum: 1, maximum: 730 },
+            confidence: { type: 'NUMBER', minimum: 0, maximum: 0.75 }
+          },
+          required: ['category','text']
         }
       }, {
         name: 'express_emotion',
@@ -11090,6 +11114,7 @@ scheduleAutoReturn();
             'SENSORI: orientamento, giroscopio, accelerometro, luce, batteria e rete sono letti solo localmente sul telefono di Betty, spenti di default e attivati da lei col tocco. I dati grezzi non ti vengono mai inviati: al massimo ricevi eventi astratti (scuotimento, buio, batteria bassa, camminata) ed energia bassa/media/alta. Le coreografie si adattano localmente a equilibrio, inclinazione e ritmo; non chiedere mai di attivare sensori o permessi.',
             'OSTACOLI: la camera per evitare ostacoli è locale, spenta di default e attivata solo da Betty col tocco/permesso. Nessuna immagine ti viene inviata o salvata: al massimo eventi astratti ostacolo-frena/sterza/stop. Il telefono non ha LiDAR né ultrasuoni qui: vicinanza approssimata da bordi sinistra/centro/destra, sterzata/frenata/passo laterale/stop avvengono localmente. Non chiedere mai di attivare camera o permessi.',
             'AMBIENTE: la comprensione scena è locale da camera, spenta di default e attivata solo da Betty col tocco/permesso. Nessuna immagine ti viene inviata o salvata: al massimo etichette astratte stanza/oggetti probabili con confidenza incerta, luce e spazio libero. Non trattarle come certezze e non chiedere mai di attivare camera o permessi.',
+            'MEMORIA LOCALE: spenta al primo avvio e distinta dalle emozioni. Non salvare mai conversazioni intere o dati sensibili. Se Betty dichiara esplicitamente una preferenza, un progetto o un’abitudine utile, puoi chiamare propose_memory_candidate: crea solo un candidato da confermare nella scheda Memoria, non un salvataggio. Ricevi al massimo pochi ricordi astratti rilevanti nei risultati tool; non inventare ricordi e non chiedere di attivare la memoria.',
             'Se Betty chiede di fermarti, saluta brevemente e lascia che tocchi Ferma.',
             'Non chiedere mai password, codici, chiavi API o dati di pagamento. Non attivare camera, file, pagamenti o permessi.'
           ].join(' ') }]
@@ -11209,6 +11234,11 @@ scheduleAutoReturn();
           result = { ok: false, executed: false, silent: true,
             error: 'Comando non riconosciuto localmente. Resta in silenzio assoluto per tutto il turno.' };
         }
+      } else if (call.name === 'propose_memory_candidate') {
+        result = window.__robottinoContextualMemory
+          ? window.__robottinoContextualMemory.proposeCandidate(call.args || {})
+          : { ok: false, error: 'Memoria locale non disponibile' };
+        result = Object.assign({}, result, { requiresConfirmation: true });
       } else if (call.name === 'choreography') {
         var choreoArgs = call.args || {};
         var choreoInput = choreoArgs.autonomous && window.__robottinoGenerateChoreography
@@ -11233,11 +11263,13 @@ scheduleAutoReturn();
               duration:result.choreography.duration,
               loopCount:result.choreography.loopCount } : null,
             sensorAbstract: window.__robottinoSensors ? window.__robottinoSensors.abstractForGemini() : null,
-            sceneAbstract: window.__robottinoScene ? window.__robottinoScene.abstractForGemini() : null });
+            sceneAbstract: window.__robottinoScene ? window.__robottinoScene.abstractForGemini() : null,
+            memoryAbstract: window.__robottinoContextualMemory ? window.__robottinoContextualMemory.abstractForGemini(window.__robottinoLastFinalTranscript || '') : null });
         }
       } else if (call.name === 'express_emotion') {
         notifyBehaviorLease('gemini', Math.min(30000, Math.max(2500, (Number((call.args || {}).durationSeconds) || 8) * 1000 + 2000)), 'gemini-expression', 'gemini-tool');
         result = validateAndApplyTool(call.args || {});
+        if (result && window.__robottinoContextualMemory) result.memoryAbstract = window.__robottinoContextualMemory.abstractForGemini(window.__robottinoLastFinalTranscript || '');
         if (!result || !result.ok) releaseBehaviorLease('gemini');
       } else {
         result = { ok: false, error: 'Strumento non consentito' };
