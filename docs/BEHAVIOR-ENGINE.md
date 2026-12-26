@@ -44,7 +44,7 @@ Gemini può proporre combinazioni libere tramite i tool esistenti. L'arbitro con
 ## Privacy e limiti
 - Autonomia, sensori, camera e microfono OFF al primo avvio; nessuna attivazione automatica.
 - Solo API astratte `abstractForBehavior()` e `getBehaviorState()`; nessun frame, audio, trascrizione, valore grezzo o invio ambientale a Gemini. Gli astratti per Gemini scadono: sensori/scena oltre 5 secondi non vengono inviati e l'evento sensore oltre 2,5 secondi torna `nessuno`.
-- Nessuna memoria persistente del motore in Fase 1; stato solo in RAM.
+- Memoria locale contestuale separata e OFF al primo avvio: il motore riceve solo fattori astratti da `abstractForBehavior()`, mai testi o archivio. Vedi `docs/MEMORIA-LOCALE-CONTESTUALE.md`.
 - L'autonomia riguarda il personaggio sullo schermo, non movimento fisico del telefono/robot.
 - Stima ambientale/ostacoli euristica, non sistema di sicurezza.
 - Galaxy A15 NON TESTATO per questa fase.
