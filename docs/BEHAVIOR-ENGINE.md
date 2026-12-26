@@ -5,8 +5,8 @@ Motore comportamentale locale, separato dalla scheda 3D, con FSM globale, Behavi
 
 ## Integrazione
 - Sorgente: `app/src/avatar/behavior-engine.js`.
-- `AvatarFrame.tsx` importa memoria e motore come testo e li inietta nella vista Gemini insieme al bridge UI dell'app; l'iframe dichiara permessi `microphone; camera; autoplay; accelerometer; gyroscope; magnetometer; ambient-light-sensor`, ma i permessi reali restano richiesti solo da azioni esplicite nella scheda.
-- `anteprima-behavior-engine.html` è generata dalla scheda Gemini originale più lo stesso identico `behavior-engine.js`, con lo stesso bridge di iniezione dell'app. Non è un modello dimostrativo.
+- `AvatarFrame.tsx` importa audio spaziale, memoria e motore come testo e li inietta nella vista Gemini insieme al bridge UI dell'app; l'iframe dichiara permessi `microphone; camera; autoplay; accelerometer; gyroscope; magnetometer; ambient-light-sensor`, ma i permessi reali restano richiesti solo da azioni esplicite nella scheda.
+- `anteprima-behavior-engine.html` è generata dalla scheda Gemini originale più gli stessi identici `spatial-audio.js`, `contextual-memory.js` e `behavior-engine.js`, con lo stesso bridge di iniezione dell'app. Non è un modello dimostrativo.
 - Animazione, maschera, corpo, banca movimenti e validazione restano nella scheda originale.
 - API: `start/stop/toggle/getState`, `request`, `propose`, `release`, `acquireExternalLease`, `canApplyOverlay`, `safetyBlock`, `setPersonality`; alias `window.__robottinoAutonomy`.
 
@@ -57,3 +57,8 @@ Gemini può proporre combinazioni libere tramite i tool esistenti. L'arbitro con
 - Gli overlay sensori/scena sono ammessi solo senza lease o con lease autonomo e solo entro TTL (sensori/scena 5 secondi); sopra lease utente/Gemini/safety ritornano alla posa base. L'overlay ostacoli è livello safety, ma oltre 2,5 secondi senza frame non mantiene una posa congelata: cancella coreografia/corpo libero, acquisisce safety `obstacle-stale` e imposta `idle`.
 - Uno stop ostacolo cancella coreografia e movimento libero e acquisisce lease safety anche con Auto OFF.
 - `responseInProgress` si chiude a fine playback, `turnComplete` senza playback, interruzione, Ferma/stop, chiusura socket o timeout (20 s turno silenzioso, 30 s risposta audio). Senza ascolto continuo, un flag separato conserva lo stop del microfono dopo la prima risposta.
+
+## Audio spaziale 3D
+- Modulo separato `app/src/avatar/spatial-audio.js`, OFF al primo avvio e solo dopo consenso esplicito.
+- Voce Gemini, UI, emozioni, movimenti/coreografie, ostacoli, sensori e ambiente sono sorgenti Web Audio sintetizzate localmente con `PannerNode` HRTF; nessun file audio protetto.
+- Volume effetti/ambiente e voce separati; mute effetti lascia la voce udibile. Dettagli in `docs/AUDIO-SPAZIALE-3D.md`.
