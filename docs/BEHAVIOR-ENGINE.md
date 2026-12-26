@@ -19,14 +19,14 @@ Motore comportamentale locale, piccolo e separato dal codice della scheda 3D. De
 - Gli ostacoli sono letti dal contratto astratto `{ enabled, action, center }`; se indicano stop, interrompe la coreografia e ferma l'avatar.
 - Gli eventi dei sensori includono un'età: il motore ignora eventi più vecchi di 2,5 secondi.
 - Il lease temporaneo dei comandi locali Gemini prevale sulle iniziative autonome.
-- Le coreografie autonome rispettano la durata prevista di circa 20 secondi; se prende priorità la voce, la coreografia autonoma viene cancellata.
+- Le coreografie autonome rispettano la durata dichiarata dal piano (durata × loop + transizione, con margine); se prende priorità la voce o uno stop ostacolo, la coreografia autonoma viene cancellata.
 - Può richiamare la banca di coreografie locali, escludendo dai pattern autonomi salto, calcio e rotazione.
-- Durante ascolto, collegamento o risposta vocale Gemini sospende le proprie iniziative.
+- Durante il parlato Gemini, un turno silenzioso o il lease temporaneo del comando locale (7 secondi) il motore non avvia nuovi gesti; `micActive` da solo non è una priorità e l'ascolto continuo non blocca l'autonomia.
 - In background sospende il timer; al ritorno riprende solo se l'utente aveva attivato l'autonomia.
 
 ## Privacy e limiti
 - Non chiama mai enable() per sensori, camera, FaceDetector o microfono.
-- Usa esclusivamente `abstractForBehavior()` per sensori, ostacoli e scena e `getBehaviorState()` per la priorità vocale; non legge gli oggetti completi di stato.
+- Usa esclusivamente `abstractForBehavior()` per sensori, ostacoli e scena e `getBehaviorState()` per la priorità vocale; anche la generazione e la valutazione delle coreografie leggono solo i campi astratti (energia, passo derivato, adattamento, ampiezza e ritmo), non gli oggetti completi di stato.
 - Riceve soltanto evento/energia, azione e settore centrale, stanza/spazio libero/etichette-confidenza e stato microfono/comando. Nessun valore grezzo, frame, stream, immagine o trascrizione; non invia dati a Gemini.
 - L'autonomia riguarda il personaggio sullo schermo: non fa muovere fisicamente il telefono o un robot nel mondo reale.
 - La stima ambientale e degli ostacoli resta euristica e non è un sistema di sicurezza.
