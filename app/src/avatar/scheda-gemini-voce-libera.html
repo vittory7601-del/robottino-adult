@@ -6402,6 +6402,7 @@ scheduleAutoReturn();
       enableMock:function(){ return enableSensors(true); },
       disable:disableSensors, calibrate:calibrateSensors, inject:injectSensorSample,
       getState:function(){ return sensorState; },
+      abstractForBehavior:function(){ return sensorState.enabled ? { enabled:true, event:sensorState.event, energy:sensorState.energy } : { enabled:false }; },
       getAbstractEvents:function(){ return sensorAbstractEvents.slice(); },
       abstractForGemini:function(){
         return sensorState.enabled ? { event:sensorState.event,
@@ -6645,7 +6646,8 @@ scheduleAutoReturn();
       injectZones:function(z){ if (!obstacleState.enabled) enableObstacles(true);
         return setObstacleZones(z, false); },
       analyzeImageData:analyzeObstacleImageData,
-      getState:function(){ return obstacleState; }
+      getState:function(){ return obstacleState; },
+      abstractForBehavior:function(){ return obstacleState.enabled ? { enabled:true, action:obstacleState.action, center:obstacleState.zones.center } : { enabled:false }; }
     };
     (function wireObstacleUI(){
       var toggle = document.getElementById('obstaclesEnabled');
@@ -6894,6 +6896,7 @@ scheduleAutoReturn();
         return setSceneResult(result); },
       analyzeImageData:analyzeSceneImageData,
       getState:function(){ return sceneState; },
+      abstractForBehavior:function(){ return sceneState.enabled ? { enabled:true, room:sceneState.room, roomConfidence:sceneState.roomConfidence, freeSpace:sceneState.freeSpace, objects:sceneState.objects.map(function(o){ return { label:o.label, confidence:o.confidence }; }) } : { enabled:false }; },
       abstractForGemini:function(){
         return sceneState.enabled ? { room:sceneState.room,
           roomConfidence:+sceneState.roomConfidence.toFixed(2),
@@ -12059,6 +12062,9 @@ scheduleAutoReturn();
     localCommand: executeLocalCommand,
     parseLocalCommand: parseLocalCommand,
     freeMockCases: FREE_MOCK_CASES,
+    getBehaviorState: function () {
+      return { state:state, micActive:micIsActive(), silentCommandTurn:silentCommandTurn };
+    },
     getState: function () {
       return {
         state: state,
