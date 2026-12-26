@@ -17,6 +17,9 @@ assert.ok(preview.startsWith(html.slice(0, 1000)), 'anteprima parte dalla scheda
 assert.ok(html.includes('propose_memory_candidate'), 'tool candidato Gemini presente');
 assert.ok(html.includes('handleExplicitCommand'), 'comandi memoria espliciti prioritari');
 assert.ok(html.includes('memoryAbstract'), 'tool ricevono contesto memoria selezionato');
+assert.ok(source.includes('hash-wasm 4.13.0'), 'libreria Argon2id WASM incorporata con attribuzione');
+assert.ok(source.includes('Licenza MIT'), 'licenza libreria dichiarata');
+assert.equal(source.includes("kdf: 'PBKDF2"), false, 'nessun nuovo export PBKDF2');
 assert.match(html, /currentMemoryQuery\(\)/, 'query memoria solo turno corrente');
 assert.doesNotMatch(html, /__robottinoLastFinalTranscript/, 'nessuna trascrizione globale stale');
 
@@ -116,6 +119,33 @@ assert.equal(memory.proposeCandidate({ category: 'preferenze', text: 'Preferisco
 const exported = await memory.exportEncrypted('passphrase-test-123');
 memory.rejectCandidate(memory.getState().pending[0].id);
 assert.equal(exported.includes('Robottino Adult'), false, 'export non contiene testo in chiaro');
+const exportedParsed = JSON.parse(exported);
+assert.equal(exportedParsed.format, 'robottino-contextual-memory-encrypted@2',
+  'nuovi export formato @2');
+assert.deepEqual(
+  [exportedParsed.kdf.name, exportedParsed.kdf.version, exportedParsed.kdf.memoryKiB,
+   exportedParsed.kdf.iterations, exportedParsed.kdf.parallelism, exportedParsed.kdf.hashLength],
+  ['Argon2id', 19, 32768, 3, 1, 32], 'parametri Argon2id export');
+assert.equal(Buffer.from(exportedParsed.salt, 'base64').length, 16, 'salt Argon2id 16 byte');
+assert.equal(Buffer.from(exportedParsed.iv, 'base64').length, 12, 'iv AES-GCM 12 byte');
+const tamperedParams = JSON.parse(exported);
+tamperedParams.kdf.memoryKiB = 19456; tamperedParams.kdf.iterations = 2;
+await assert.rejects(
+  () => memory.importEncrypted(JSON.stringify(tamperedParams), 'passphrase-test-123'),
+  'parametri KDF manomessi rifiutati (AAD)');
+const downgrade = JSON.parse(exported);
+downgrade.kdf = 'PBKDF2-SHA256-150000';
+await assert.rejects(
+  () => memory.importEncrypted(JSON.stringify(downgrade), 'passphrase-test-123'),
+  'downgrade PBKDF2 in formato @2 rifiutato');
+const excessive = JSON.parse(exported);
+excessive.kdf.memoryKiB = 262144;
+assert.throws(() => memory._test.parseImportEnvelope(JSON.stringify(excessive)),
+  'parametri Argon2id eccessivi rifiutati prima della derivazione');
+const weak = JSON.parse(exported);
+weak.kdf.memoryKiB = 7168; weak.kdf.iterations = 1;
+assert.throws(() => memory._test.parseImportEnvelope(JSON.stringify(weak)),
+  'parametri Argon2id sotto il pavimento rifiutati');
 await assert.rejects(() => memory.importEncrypted(exported, 'passphrase-sbagliata'));
 memory.clearAll();
 assert.equal(memory.getState().items.length, 0, 'cancellazione totale');
@@ -124,6 +154,91 @@ assert.ok(memory.getState().items.length >= 2, 'import cifrato validato');
 assert.equal(memory.getState().pending.length, 0, 'export/import senza pending non confermati');
 assert.equal(memory.getState().items.some((item) => item.text.includes('musica jazz')), false,
   'candidato non esportato prima del consenso');
+
+// Schema @2 locale precedente (19 MiB, t=2): sola lettura, mai più esportato.
+{
+  const oldParams = { memoryKiB: 19456, iterations: 2, parallelism: 1, hashLength: 32 };
+  const oldSalt = crypto.getRandomValues(new Uint8Array(16));
+  const oldIv = crypto.getRandomValues(new Uint8Array(12));
+  const oldSaltB64 = Buffer.from(oldSalt).toString('base64');
+  const oldIvB64 = Buffer.from(oldIv).toString('base64');
+  const oldKeyBytes = await memory._test.deriveArgon2idBytes(
+    'passphrase-locale-123', oldSalt, oldParams);
+  const oldKey = await crypto.subtle.importKey(
+    'raw', oldKeyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
+  const oldAad = new TextEncoder().encode(JSON.stringify({
+    format: 'robottino-contextual-memory-encrypted@2', kdf: 'Argon2id',
+    kdfParams: oldParams, cipher: 'AES-GCM-256',
+    salt: oldSaltB64, iv: oldIvB64
+  }));
+  const oldPlain = JSON.stringify({
+    version: 1, enabled: true, consentedAt: Date.now(),
+    categories: { preferenze: true, progetti: true, abitudini: true, impostazioni: true },
+    items: [{
+      id: 'mem-locale-19mib', category: 'preferenze',
+      text: 'Preferisco luce calda la sera', origin: 'ui', confidence: 1,
+      enabled: true, createdAt: Date.now(), updatedAt: Date.now(),
+      expiresAt: Date.now() + 90 * 86400000
+    }], pending: []
+  });
+  const oldCipher = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: oldIv, additionalData: oldAad }, oldKey,
+    new TextEncoder().encode(oldPlain));
+  await memory.importEncrypted(JSON.stringify({
+    format: 'robottino-contextual-memory-encrypted@2', kdf: 'Argon2id',
+    kdfParams: oldParams, cipher: 'AES-GCM-256', salt: oldSaltB64,
+    iv: oldIvB64, data: Buffer.from(new Uint8Array(oldCipher)).toString('base64')
+  }), 'passphrase-locale-123');
+  assert.equal(memory.getState().items[0].text, 'Preferisco luce calda la sera',
+    'vecchio schema locale @2 19 MiB ancora leggibile');
+  const migrated = JSON.parse(await memory.exportEncrypted('passphrase-locale-123'));
+  assert.deepEqual(
+    [migrated.kdf.memoryKiB, migrated.kdf.iterations], [32768, 3],
+    'riesportazione migra a 32 MiB, t=3');
+}
+
+// Legacy @1 PBKDF2: solo lettura, poi il nuovo export torna Argon2id @2.
+{
+  const legacyState = {
+    version: 1, enabled: true, consentedAt: Date.now(),
+    categories: { preferenze: true, progetti: true, abitudini: true, impostazioni: true },
+    items: [{
+      id: 'mem-legacy-1', category: 'preferenze', text: 'Preferisco il tè la sera',
+      origin: 'ui', confidence: 1, enabled: true,
+      createdAt: Date.now(), updatedAt: Date.now(),
+      expiresAt: Date.now() + 90 * 86400000
+    }],
+    pending: []
+  };
+  const legacySalt = crypto.getRandomValues(new Uint8Array(16));
+  const legacyIv = crypto.getRandomValues(new Uint8Array(12));
+  const material = await crypto.subtle.importKey('raw',
+    new TextEncoder().encode('passphrase-vecchia-123'), 'PBKDF2', false, ['deriveKey']);
+  const legacyKey = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: legacySalt, iterations: 150000, hash: 'SHA-256' },
+    material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const legacyCipher = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: legacyIv }, legacyKey,
+    new TextEncoder().encode(JSON.stringify(legacyState)));
+  const legacy = JSON.stringify({
+    format: 'robottino-contextual-memory-encrypted@1',
+    kdf: 'PBKDF2-SHA256-150000', cipher: 'AES-GCM-256',
+    salt: Buffer.from(legacySalt).toString('base64'),
+    iv: Buffer.from(legacyIv).toString('base64'),
+    data: Buffer.from(new Uint8Array(legacyCipher)).toString('base64')
+  });
+  await memory.importEncrypted(legacy, 'passphrase-vecchia-123');
+  assert.equal(memory.getState().items[0].text, 'Preferisco il tè la sera',
+    'vecchio export PBKDF2 ancora leggibile');
+  const badLegacy = JSON.parse(legacy);
+  badLegacy.kdf = 'PBKDF2-SHA256-1000';
+  await assert.rejects(
+    () => memory.importEncrypted(JSON.stringify(badLegacy), 'passphrase-vecchia-123'),
+    'legacy con iterazioni diverse rifiutato');
+  const reExported = JSON.parse(await memory.exportEncrypted('passphrase-vecchia-123'));
+  assert.equal(reExported.format, 'robottino-contextual-memory-encrypted@2',
+    'dopo import legacy nuovo export Argon2id');
+}
 
 memory._test.prune(Date.now() + 400 * 86400000);
 assert.equal(memory.getState().items.length, 0, 'ricordi scaduti rimossi');
