@@ -12248,7 +12248,7 @@ scheduleAutoReturn();
       schedule(6500);
       return;
     }
-    var confined=w.freeSpace<0.28||w.room==='bagno'||w.room==='camera';
+    var confined=w.freeSpace<0.28||w.room==='bagno'||w.room==='camera'||(w.obstacleOn&&w.obstacleAction!=='nessuna');
     var lowEnergy=w.sensorOn&&w.energy<0.32;
     var motion;
     if(lowEnergy) motion=choose(MOTIONS.calm);
