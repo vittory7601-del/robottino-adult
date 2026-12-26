@@ -824,8 +824,9 @@
         setEnvironment(scene.room, 'camera');
       }
     } else {
+      var environment3dAudio = document.body && document.body.dataset.environment3dAudio;
       var selected = document.querySelector('#backgroundGalleryChoices button[aria-pressed="true"]');
-      var virtual = selected && selected.dataset.backgroundGallery;
+      var virtual = environment3dAudio || (selected && selected.dataset.backgroundGallery);
       if (virtual && (virtual !== currentEnvironment || environmentSource !== 'virtuale')) {
         setEnvironment(virtual, 'virtuale');
       }
@@ -935,6 +936,17 @@
       }
       if (element.dataset && element.dataset.backgroundGallery) {
         setTimeout(function () { setEnvironment(element.dataset.backgroundGallery, 'virtuale'); }, 30);
+      }
+      if (element.getAttribute && element.getAttribute('data-environment-3d')) {
+        var audioByEnvironment = {
+          salotto: 'salotto-moderno', giardino: 'giardino-parco',
+          spiaggia: 'spiaggia-tropicale', biblioteca: 'biblioteca-elegante',
+          spazio: 'ambiente-spaziale'
+        };
+        var audioEnvironment = audioByEnvironment[element.getAttribute('data-environment-3d')];
+        if (audioEnvironment) {
+          setTimeout(function () { setEnvironment(audioEnvironment, 'virtuale'); }, 30);
+        }
       }
     }, true);
     document.addEventListener('input', function (event) {

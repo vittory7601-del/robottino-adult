@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import behaviorEngine from './behavior-engine.js?raw';
+import environments3d from './environments-3d.js?raw';
 import contextualMemory from './contextual-memory.js?raw';
 import spatialAudio from './spatial-audio.js?raw';
 // Avatar code moved into app/src/ unchanged (brief: do not rewrite it).
@@ -746,7 +747,7 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
 
 function withBehaviorEngine(html: string): string {
   if (html.includes('robottinoBehaviorEngineV1')) return html;
-  const script = `<script id="robottinoSpatialAudioV1">\n${spatialAudio}\n</script><script id="robottinoContextualMemoryV1">\n${contextualMemory}\n</script><script id="robottinoBehaviorEngineV1">\n${behaviorEngine}\n</script>`;
+  const script = `<script id="robottinoEnvironments3DV1">\n${environments3d}\n</script><script id="robottinoSpatialAudioV1">\n${spatialAudio}\n</script><script id="robottinoContextualMemoryV1">\n${contextualMemory}\n</script><script id="robottinoBehaviorEngineV1">\n${behaviorEngine}\n</script>`;
   return html.includes('</body>') ? html.replace('</body>', `${script}</body>`) : html + script;
 }
 

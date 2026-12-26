@@ -77,6 +77,14 @@ input[type=range]{width:100%;height:32px}
 #panel-sfondo .actions{margin-top:8px}
 #panel-sfondo button:disabled{opacity:.45;cursor:default}
 #roomChoice{width:100%;margin:10px 0 4px}
+.environment3dGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.environment3dChoice{min-height:58px}
+.environment3dChoice:last-child{grid-column:1/-1}
+.bg-env-salotto{background:linear-gradient(180deg,#f3dfcf 0 62%,#b9825d 62%)}
+.bg-env-giardino{background:linear-gradient(180deg,#aee7ff 0 58%,#69c46f 58%)}
+.bg-env-spiaggia{background:linear-gradient(180deg,#aee7ff 0 42%,#1597c9 42% 68%,#f2d49b 68%)}
+.bg-env-biblioteca{background:linear-gradient(180deg,#5b4032 0 68%,#8a5a3b 68%)}
+.bg-env-spazio{background:radial-gradient(circle at 22% 28%,#fff 0 2%,transparent 3%),radial-gradient(circle at 78% 20%,#fff 0 2%,transparent 3%),linear-gradient(180deg,#07111f,#16233f)}
 .galleryGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
 .galleryChoice{position:relative;overflow:hidden;padding:0;border:2px solid rgba(255,255,255,.35);border-radius:14px;background:rgba(16,35,63,.85);text-align:center}
 .galleryChoice img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
@@ -605,7 +613,16 @@ body.panel-open #geminiVoiceDock{top:calc(66px + env(safe-area-inset-top));botto
         <button type="button" data-room-variant="rosa">Rosa</button>
       </div>
     </div>
-    <p class="note">Con stanza, galleria o immagine personale Robottino si riduce un po’ e appoggia i piedi al pavimento o al terreno dell’ambiente. Con lo sfondo originale torna alla grandezza normale.</p>
+    <label class="field">Ambienti 3D completi</label>
+    <div class="backgroundGrid environment3dGrid" id="environment3dChoices">
+      <button type="button" class="backgroundChoice environment3dChoice" data-environment-3d="salotto" aria-pressed="false"><span class="backgroundPreview bg-env-salotto"></span><span>Salotto 3D</span></button>
+      <button type="button" class="backgroundChoice environment3dChoice" data-environment-3d="giardino" aria-pressed="false"><span class="backgroundPreview bg-env-giardino"></span><span>Giardino 3D</span></button>
+      <button type="button" class="backgroundChoice environment3dChoice" data-environment-3d="spiaggia" aria-pressed="false"><span class="backgroundPreview bg-env-spiaggia"></span><span>Spiaggia 3D</span></button>
+      <button type="button" class="backgroundChoice environment3dChoice" data-environment-3d="biblioteca" aria-pressed="false"><span class="backgroundPreview bg-env-biblioteca"></span><span>Biblioteca 3D</span></button>
+      <button type="button" class="backgroundChoice environment3dChoice" data-environment-3d="spazio" aria-pressed="false"><span class="backgroundPreview bg-env-spazio"></span><span>Spazio 3D</span></button>
+    </div>
+    <p class="note">Cinque ambienti 3D veri, con mobili e oggetti toccabili: tocca lampada, panchina, ombrellone, libro, pianeta e altri elementi per far reagire Robottino. Puoi anche dire “vai in giardino”, “metti spiaggia 3D” o “vai nello spazio”.</p>
+    <p class="note">Con stanza, ambiente 3D, galleria o immagine personale Robottino resta grande in primo piano e appoggia i piedi al pavimento o al terreno. Con lo sfondo originale torna alla grandezza normale.</p>
     <label class="field">Grandezza in scena</label>
     <div class="actions" id="sceneSizeChoices">
       <button type="button" data-scene-size="automatica">Automatica</button>
@@ -4891,6 +4908,14 @@ scheduleAutoReturn();
     contactShadow.position.set(0, -1.165, 0.03);
     contactShadow.renderOrder = 1;
     scene.add(contactShadow);
+    // Contesto scena per il modulo ambienti 3D separato. Viene iniettato
+    // dopo la scheda: legge questo contratto e costruisce solo l'ambiente
+    // scelto, senza duplicare renderer, camera, luci o modello Robottino.
+    window.__robottinoEnvironmentScene = {
+      THREE: THREE, scene: scene, camera: camera, renderer: renderer,
+      host: host, compact: compact, srgbColor: srgbColor,
+      lights: { hemi: hemi, key: key, fill: fill, rim: rim }
+    };
     var sceneScaleCurrent = 1, sceneScaleTarget = 1;
     var sceneGroundCurrent = 0, sceneGroundTarget = 0;
     var sceneShadowCurrent = 0.16, sceneShadowTarget = 0.16;
@@ -7093,7 +7118,7 @@ scheduleAutoReturn();
       expression: 'felice',
       backgroundPreset: 'azzurro', backgroundMode: 'preset', backgroundFit: 'cover',
       backgroundGallery: 'salotto-moderno', sceneSize: 'automatica',
-      roomLight: 'giorno', roomVariant: 'azzurra',
+      roomLight: 'giorno', roomVariant: 'azzurra', environment3d: 'salotto',
       comicEnabled: false, comicSize: 'media', comicPosition: 'alto',
       comicUserEnabled: false, emotionSymbol: 'nessuno'
     };
@@ -7187,7 +7212,8 @@ scheduleAutoReturn();
       var savedBackground = JSON.parse(localStorage.getItem(BG_SELECTION_KEY) || 'null');
       if (savedBackground) {
         if (backgroundPresets.indexOf(savedBackground.backgroundPreset) >= 0) custom.backgroundPreset = savedBackground.backgroundPreset;
-        if (savedBackground.backgroundMode === 'personale' || savedBackground.backgroundMode === 'preset' || savedBackground.backgroundMode === 'stanza' || savedBackground.backgroundMode === 'galleria') custom.backgroundMode = savedBackground.backgroundMode;
+        if (savedBackground.backgroundMode === 'personale' || savedBackground.backgroundMode === 'preset' || savedBackground.backgroundMode === 'stanza' || savedBackground.backgroundMode === 'galleria' || savedBackground.backgroundMode === 'ambiente3d') custom.backgroundMode = savedBackground.backgroundMode;
+        if (['salotto','giardino','spiaggia','biblioteca','spazio'].indexOf(savedBackground.environment3d) >= 0) custom.environment3d = savedBackground.environment3d;
         if (backgroundGalleryIds.indexOf(savedBackground.backgroundGallery) >= 0) custom.backgroundGallery = savedBackground.backgroundGallery;
         if (savedBackground.backgroundFit === 'cover' || savedBackground.backgroundFit === 'contain') custom.backgroundFit = savedBackground.backgroundFit;
         if (savedBackground.roomLight === 'giorno' || savedBackground.roomLight === 'notte') custom.roomLight = savedBackground.roomLight;
@@ -7205,6 +7231,7 @@ scheduleAutoReturn();
         backgroundGallery: custom.backgroundGallery,
         roomLight: custom.roomLight,
         roomVariant: custom.roomVariant,
+        environment3d: custom.environment3d,
         sceneSize: custom.sceneSize
       };
       try { localStorage.setItem(BG_SELECTION_KEY, JSON.stringify(selection)); } catch (e) {}
@@ -7224,7 +7251,8 @@ scheduleAutoReturn();
     }
     function normalizeBackground(){
       if (backgroundPresets.indexOf(custom.backgroundPreset) < 0) custom.backgroundPreset = 'azzurro';
-      if (custom.backgroundMode !== 'personale' && custom.backgroundMode !== 'stanza' && custom.backgroundMode !== 'galleria') custom.backgroundMode = 'preset';
+      if (custom.backgroundMode !== 'personale' && custom.backgroundMode !== 'stanza' && custom.backgroundMode !== 'galleria' && custom.backgroundMode !== 'ambiente3d') custom.backgroundMode = 'preset';
+      if (['salotto','giardino','spiaggia','biblioteca','spazio'].indexOf(custom.environment3d) < 0) custom.environment3d = 'salotto';
       if (backgroundGalleryIds.indexOf(custom.backgroundGallery) < 0) custom.backgroundGallery = 'salotto-moderno';
       if (custom.backgroundFit !== 'contain') custom.backgroundFit = 'cover';
       if (custom.roomLight !== 'notte') custom.roomLight = 'giorno';
@@ -7247,6 +7275,8 @@ scheduleAutoReturn();
       if (custom.backgroundMode === 'galleria') {
         var g = gallery[custom.backgroundGallery] || [0.82, -0.09];
         place = [g[0], g[1], 0.38];
+      } else if (custom.backgroundMode === 'ambiente3d') {
+        place = [0.90, -0.045, 0.34];
       } else if (custom.backgroundMode === 'stanza') {
         place = [0.84, -0.055, 0.36];
       } else if (custom.backgroundMode === 'personale' && personalBackgroundUrl) {
@@ -7264,12 +7294,27 @@ scheduleAutoReturn();
       var layerEl = document.getElementById('backgroundLayer');
       if (!presetEl || !imageEl) return;
       var showRoom = custom.backgroundMode === 'stanza';
+      var showEnvironment3d = custom.backgroundMode === 'ambiente3d';
       roomGroup.visible = showRoom;
       applyRoomStyle(custom.roomVariant, custom.roomLight, showRoom);
-      if (layerEl) layerEl.style.display = showRoom ? 'none' : '';
+      document.body.dataset.backgroundMode = custom.backgroundMode;
+      document.body.dataset.environment3d = showEnvironment3d ? custom.environment3d : '';
+      if (window.__robottinoEnvironments3D) {
+        window.__robottinoEnvironments3D.setEnvironment(custom.environment3d, showEnvironment3d);
+      }
+      if (layerEl) layerEl.style.display = (showRoom || showEnvironment3d) ? 'none' : '';
       var previewEl = document.getElementById('preview');
       if (previewEl) {
-        previewEl.style.background = showRoom
+        var environmentGradients = {
+          salotto: 'linear-gradient(180deg,#f3dfcf 0 64%,#b9825d 64% 100%)',
+          giardino: 'linear-gradient(180deg,#aee7ff 0 62%,#69c46f 62% 100%)',
+          spiaggia: 'linear-gradient(180deg,#aee7ff 0 42%,#1597c9 42% 68%,#f2d49b 68% 100%)',
+          biblioteca: 'linear-gradient(180deg,#5b4032 0 68%,#8a5a3b 68% 100%)',
+          spazio: 'linear-gradient(180deg,#07111f 0 72%,#16233f 72% 100%)'
+        };
+        previewEl.style.background = showEnvironment3d
+          ? environmentGradients[custom.environment3d]
+          : showRoom
           ? (custom.roomLight === 'notte'
             ? 'linear-gradient(180deg,#24365f 0 64%,#6f5138 64% 100%)'
             : custom.roomVariant === 'rosa'
@@ -7297,7 +7342,19 @@ scheduleAutoReturn();
         : personalBackgroundUrl ? 'url("' + personalBackgroundUrl + '")' : 'none';
       imageEl.style.backgroundSize = showGallery ? 'cover' : custom.backgroundFit;
       imageEl.classList.toggle('visible', showGallery || showPersonal);
-      document.querySelectorAll('#backgroundGalleryChoices button').forEach(function(b){
+      document.querySelectorAll('#environment3dChoices button').forEach(function(b){
+      b.addEventListener('click', function(){
+        custom.environment3d = b.getAttribute('data-environment-3d');
+        custom.backgroundMode = 'ambiente3d';
+        applyBackground(); saveNow(false);
+        var labels = { salotto: 'Salotto', giardino: 'Giardino', spiaggia: 'Spiaggia',
+          biblioteca: 'Biblioteca', spazio: 'Spazio' };
+        backgroundStatus('✓ Ambiente 3D “' + labels[custom.environment3d] +
+          '” applicato. Tocca mobili e oggetti per far reagire Robottino.');
+        setStatus('✓ Ambiente 3D applicato');
+      });
+    });
+    document.querySelectorAll('#backgroundGalleryChoices button').forEach(function(b){
         var selected = showGallery && b.dataset.backgroundGallery === custom.backgroundGallery;
         b.classList.toggle('on', selected);
         b.setAttribute('aria-pressed', selected ? 'true' : 'false');
@@ -7323,6 +7380,11 @@ scheduleAutoReturn();
       }
       var roomControls = document.getElementById('roomControls');
       if (roomControls) roomControls.hidden = !showRoom;
+      document.querySelectorAll('#environment3dChoices button').forEach(function(b){
+        var selected = showEnvironment3d && b.getAttribute('data-environment-3d') === custom.environment3d;
+        b.classList.toggle('on', selected);
+        b.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
       document.querySelectorAll('#roomLightChoices button').forEach(function(b){
         b.classList.toggle('on', b.dataset.roomLight === custom.roomLight);
         b.setAttribute('aria-pressed', b.dataset.roomLight === custom.roomLight ? 'true' : 'false');
@@ -8488,7 +8550,8 @@ scheduleAutoReturn();
           mouthType: ['cuoricino', 'sorrisetto', 'gattino'],
           expression: ['neutro', 'felice', 'calmo', 'sorpreso', 'triste', 'gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza', 'delusione', 'rabbia', 'frustrazione', 'paura', 'preoccupazione', 'sorpresa', 'meraviglia', 'curiosita', 'interesse', 'confusione', 'dubbio', 'concentrazione', 'pensiero', 'noia', 'sonnolenza', 'orgoglio', 'soddisfazione', 'imbarazzo', 'timidezza', 'ascolta', 'parla'],
           backgroundPreset: ['azzurro', 'rosa', 'notte', 'verde', 'tramonto'],
-          backgroundMode: ['preset', 'personale', 'stanza', 'galleria'],
+          backgroundMode: ['preset', 'personale', 'stanza', 'galleria', 'ambiente3d'],
+          environment3d: ['salotto', 'giardino', 'spiaggia', 'biblioteca', 'spazio'],
           backgroundGallery: backgroundGalleryIds,
           backgroundFit: ['cover', 'contain'],
           roomLight: ['giorno', 'notte'],
@@ -8742,7 +8805,7 @@ scheduleAutoReturn();
         'Maschera: ' + (custom.maskType === 'dolce' ? 'dolce (faccina cartone, occhi stellati ' + (custom.irisColor || '#2563eb') + ', capelli ' + (custom.hairColor || '#241a16') + ', bocca ' + (custom.mouthType || 'sorrisetto') + ')' : custom.maskType === 'viso' ? 'con viso (sopracciglia, naso, bocca)' : 'classica'),
         'Espressione: ' + (custom.expression || 'felice'),
         'Fumetto: ' + (custom.comicEnabled ? 'Robottino attivo' : 'Robottino disattivo') + ', dimensione ' + custom.comicSize + ', posizione ' + custom.comicPosition + ', utente ' + (custom.comicUserEnabled ? 'attivo' : 'disattivo') + ', simbolo ' + custom.emotionSymbol + ' (testi esclusi)',
-        'Sfondo: ' + (custom.backgroundMode === 'galleria' ? 'galleria — ' + backgroundGalleryName(custom.backgroundGallery) : custom.backgroundMode === 'stanza' ? 'stanza 3D ' + custom.roomVariant + ', luce ' + custom.roomLight : custom.backgroundMode === 'personale' ? 'immagine personale sul dispositivo (' + (custom.backgroundFit === 'contain' ? 'intera' : 'cover') + ')' : custom.backgroundPreset),
+        'Sfondo: ' + (custom.backgroundMode === 'galleria' ? 'galleria — ' + backgroundGalleryName(custom.backgroundGallery) : custom.backgroundMode === 'ambiente3d' ? 'ambiente 3D ' + custom.environment3d : custom.backgroundMode === 'stanza' ? 'stanza 3D ' + custom.roomVariant + ', luce ' + custom.roomLight : custom.backgroundMode === 'personale' ? 'immagine personale sul dispositivo (' + (custom.backgroundFit === 'contain' ? 'intera' : 'cover') + ')' : custom.backgroundPreset),
         'Grandezza testa: ' + Math.round(custom.headScale * 100) + '%',
         'Grandezza corpo: ' + Math.round(custom.bodyScale * 100) + '%',
         'Lunghezza braccia: ' + Math.round(custom.armLength * 100) + '%',
@@ -8804,6 +8867,11 @@ scheduleAutoReturn();
           return e.id === q.get('contratto-ia');
         })[0];
         if (aiPreset) rig.lab.applyAIContract(aiPreset.value);
+      }
+      if (['salotto','giardino','spiaggia','biblioteca','spazio'].indexOf(q.get('ambiente3d')) >= 0) {
+        custom.environment3d = q.get('ambiente3d');
+        custom.backgroundMode = 'ambiente3d';
+        applyBackground();
       }
       if (q.get('panel')) {
         var tab = document.querySelector('#tabs button[data-panel="' + q.get('panel') + '"]');
@@ -9426,6 +9494,9 @@ scheduleAutoReturn();
         rig.pickObject.rotation.y = elapsed * 1.8;
       }
       rig.coreGlow.emissiveIntensity = 1.25 + Math.sin(elapsed * 2.2) * 0.18;
+      if (window.__robottinoEnvironments3D) {
+        window.__robottinoEnvironments3D.update(elapsed, dt);
+      }
 
       camera.position.y = 0.35 + pitch * 3;
       camera.lookAt(0, 0.14, 0);
@@ -10398,6 +10469,13 @@ scheduleAutoReturn();
     ['headphones','accHeadphones','cuffie',/\bcuffie\b/],
     ['scarf','accScarf','sciarpa',/\bsciarpa\b/]
   ];
+  var COMMAND_ENVIRONMENTS_3D = [
+    ['salotto','Salotto',/\b(?:salotto(?:\s+3d)?|soggiorno\s+3d)\b/],
+    ['giardino','Giardino',/\b(?:giardino(?:\s+3d)?|parco\s+3d)\b/],
+    ['spiaggia','Spiaggia',/\b(?:spiaggia(?:\s+3d)?|mare\s+3d)\b/],
+    ['biblioteca','Biblioteca',/\b(?:biblioteca(?:\s+3d)?)\b/],
+    ['spazio','Spazio',/\b(?:spazio(?:\s+3d)?|ambiente\s+spaziale\s+3d)\b/]
+  ];
   var COMMAND_ENVIRONMENTS = [
     ['studio-moderno','Studio moderno',/\bstudio moderno\b/],
     ['salotto-moderno','Salotto moderno',/\b(?:salotto moderno|salotto)\b/],
@@ -10499,11 +10577,25 @@ scheduleAutoReturn();
       add(commandAction('continuous', continuousMatch.index, { enabled: false }, 'Ascolto continuo spento'));
     }
 
+    // Cinque ambienti 3D completi prima di galleria/stanza: "vai in
+    // giardino" e "metti spiaggia 3D" selezionano geometrie reali.
+    var environment3dFound = false;
+    COMMAND_ENVIRONMENTS_3D.forEach(function(entry) {
+      if (environment3dFound) return;
+      var match3d = text.match(entry[2]);
+      if (match3d && /\b(?:vai|metti|cambia|sfondo|ambiente|portami|andiamo|voglio|usa|applica|entra)\b/.test(text)) {
+        environment3dFound = true;
+        add(commandAction('environment', match3d.index,
+          { mode: 'ambiente3d', environment3d: entry[0] },
+          'Ambiente 3D ' + entry[1] + ' applicato'));
+      }
+    });
+
     // Ambienti prima dei colori: "stanza rosa" non deve colorare il corpo.
     var roomMatch = text.match(/\b(?:stanza|stanza 3d|ambiente domestico)\b/);
     var roomColor = /\brosa\b/.test(text) ? 'rosa' : (/\bazzurr[ao]\b/.test(text) ? 'azzurra' : null);
     var roomLight = /\bnotte\b/.test(text) ? 'notte' : (/\bgiorno\b/.test(text) ? 'giorno' : null);
-    if (roomMatch || (/\b(?:luce|illuminazione)\b/.test(text) && roomLight)) {
+    if (!environment3dFound && (roomMatch || (/\b(?:luce|illuminazione)\b/.test(text) && roomLight))) {
       add(commandAction('environment', roomMatch ? roomMatch.index : 0,
         { mode: 'stanza', roomVariant: roomColor, roomLight: roomLight },
         'Stanza ' + (roomColor === 'rosa' ? 'rosa' : roomColor === 'azzurra' ? 'azzurra' : '3D') +
@@ -10512,7 +10604,7 @@ scheduleAutoReturn();
         var rc = findCommandColor(text);
         if (rc) consumedColorIndexes[rc.index] = true;
       }
-    } else {
+    } else if (!environment3dFound) {
       var environmentFound = false;
       COMMAND_ENVIRONMENTS.forEach(function(entry) {
         if (environmentFound) return;
@@ -10751,6 +10843,10 @@ scheduleAutoReturn();
       return ok;
     }
     if (action.type === 'environment') {
+      if (action.mode === 'ambiente3d') {
+        return clickCommandElement(document.querySelector(
+          '#environment3dChoices button[data-environment-3d="' + action.environment3d + '"]'));
+      }
       if (action.mode === 'stanza') {
         var roomOk = clickCommandElement(document.getElementById('roomChoice'));
         if (action.roomVariant) {
