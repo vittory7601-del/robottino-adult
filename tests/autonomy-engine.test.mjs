@@ -71,7 +71,7 @@ const engine = window.__robottinoBehaviorEngine;
 assert.ok(engine, 'motore comportamentale esposto');
 assert.equal(engine.getState().enabled, false, 'OFF iniziale');
 assert.equal(dock.children.length, 1, 'controllo aggiunto al dock Gemini');
-assert.equal(dock.children[0].children[0].textContent, 'Autonomia OFF');
+assert.equal(dock.children[0].children[0].textContent, 'Auto OFF');
 assert.equal(timers.size, 0, 'nessuna attività pianificata prima del tocco');
 
 dock.children[0].children[0].onclick();
