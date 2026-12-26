@@ -38,17 +38,18 @@
   };
 
   function getApi(name) { return window[name] || null; }
-  function safeState(api) {
-    try { return api && typeof api.getState === 'function' ? api.getState() : null; }
+  function safeBehaviorState(api, method) {
+    var getter = method || 'abstractForBehavior';
+    try { return api && typeof api[getter] === 'function' ? api[getter]() : null; }
     catch (error) { return null; }
   }
   function readWorld() {
     var sensorApi = getApi('__robottinoSensors');
     var obstacleApi = getApi('__robottinoObstacles');
     var sceneApi = getApi('__robottinoScene');
-    var sensorState = safeState(sensorApi);
-    var obstacleState = safeState(obstacleApi);
-    var sceneState = safeState(sceneApi);
+    var sensorState = safeBehaviorState(sensorApi);
+    var obstacleState = safeBehaviorState(obstacleApi);
+    var sceneState = safeBehaviorState(sceneApi);
 
     var sensorOn = !!(sensorState && sensorState.enabled);
     var obstacleOn = !!(obstacleState && obstacleState.enabled);
@@ -77,7 +78,7 @@
     };
   }
   function voiceHasPriority() {
-    var voice = safeState(getApi('__robottinoGeminiVoice'));
+    var voice = safeBehaviorState(getApi('__robottinoGeminiVoice'), 'getBehaviorState');
     if (!voice) return false;
     return !!(voice.micActive || voice.silentCommandTurn ||
       voice.state === 'listening' || voice.state === 'speaking' ||
