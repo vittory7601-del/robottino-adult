@@ -16,7 +16,10 @@ Motore comportamentale locale, piccolo e separato dal codice della scheda 3D. De
 - Se la scena già attivata rileva una persona con confidenza sufficiente, può salutarla con cooldown.
 - Se i sensori già attivati segnalano energia bassa, sceglie azioni tranquille.
 - Se la scena indica spazio ristretto o la camera ostacoli segnala cautela, riduce l'iniziativa.
-- Se gli ostacoli indicano stop, interrompe la coreografia e ferma l'avatar.
+- Gli ostacoli sono letti dal contratto astratto `{ enabled, action, center }`; se indicano stop, interrompe la coreografia e ferma l'avatar.
+- Gli eventi dei sensori includono un'età: il motore ignora eventi più vecchi di 2,5 secondi.
+- Il lease temporaneo dei comandi locali Gemini prevale sulle iniziative autonome.
+- Le coreografie autonome rispettano la durata prevista di circa 20 secondi; se prende priorità la voce, la coreografia autonoma viene cancellata.
 - Può richiamare la banca di coreografie locali, escludendo dai pattern autonomi salto, calcio e rotazione.
 - Durante ascolto, collegamento o risposta vocale Gemini sospende le proprie iniziative.
 - In background sospende il timer; al ritorno riprende solo se l'utente aveva attivato l'autonomia.
