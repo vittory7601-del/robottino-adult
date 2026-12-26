@@ -12163,6 +12163,7 @@ scheduleAutoReturn();
   var status = null;
   var mounted = false;
   var choreographyActive = false;
+  var choreographyUntil = 0;
 
   var BEHAVIORS = {
     calmo: ['idle', 'think', 'look_left', 'look_right', 'head_tilt_left', 'head_tilt_right', 'stretch', 'sitting'],
@@ -12338,6 +12339,7 @@ scheduleAutoReturn();
     if (decision.stop) {
       clearChoreography();
       choreographyActive = false;
+      choreographyUntil = 0;
       setMotion('idle');
       mood = decision.mood;
       setStatus(decision.reason);
@@ -12348,19 +12350,26 @@ scheduleAutoReturn();
       if (choreographyActive) {
         clearChoreography();
         choreographyActive = false;
+        choreographyUntil = 0;
       }
       setStatus('Aspetto la voce');
       schedule(900);
       return;
     }
+    if (choreographyActive && Date.now() < choreographyUntil) {
+      schedule(500); // controlla spesso voce e stop senza interrompere la coreografia
+      return;
+    }
+    choreographyActive = false;
+    choreographyUntil = 0;
     mood = decision.mood;
     cycle++;
-    choreographyActive = false; // il ciclo precedente ha completato la coreografia prevista
     if (tryChoreography(world, decision)) {
       choreographyActive = true;
+      choreographyUntil = Date.now() + 20500;
       remember('coreografia');
       setStatus('Creo una coreografia');
-      schedule(21000);
+      schedule(500);
       return;
     }
     setMotion(decision.action);
@@ -12380,6 +12389,7 @@ scheduleAutoReturn();
     timer = null;
     clearChoreography();
     choreographyActive = false;
+    choreographyUntil = 0;
     setMotion('idle');
     mood = 'calmo';
     setStatus('In pausa');
