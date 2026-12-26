@@ -1,6 +1,6 @@
 # Roadmap — evoluzione del Behavior Engine
 
-Stato: **Fase 0 verificata/corretta e Fase 1 implementata localmente sul branch; Galaxy A15 NON TESTATO.**
+Stato: **Fase 0 verificata/corretta, Fase 1 e memoria contestuale implementate sul branch; correzioni gravità alta audit in verifica locale; Galaxy A15 NON TESTATO.**
 Branch di riferimento: `feat/robottino-behavior-engine`.
 
 ## Obiettivo
@@ -55,8 +55,8 @@ L'ispirazione è concettuale: robot interattivi espressivi come Eilik, macchine 
 
 **Criterio di completamento:** impostazioni visibili, modificabili e reversibili; comportamento stabile e non invadente.
 
-### Fase 4 — Memoria contestuale locale
-- Memorizzare soltanto eventi astratti e preferenze esplicitamente autorizzate.
+### Fase 4 — Memoria contestuale locale ✅ implementata, prova telefono pendente
+- Memorizzare soltanto preferenze/progetti/abitudini/impostazioni esplicitamente autorizzati; candidati solo in sessione prima del consenso. A Gemini al massimo tre testi brevi selezionati per il turno corrente; al Behavior Engine solo fattori astratti.
 - Definire scadenza, dimensione massima, ispezione, disattivazione e cancellazione.
 - Non memorizzare audio, immagini, trascrizioni o dati grezzi dei sensori.
 - Prevedere modalità senza memoria con funzionamento equivalente del resto del motore.
@@ -95,4 +95,4 @@ La Fase 5 dipende dai controlli e dal formato di validazione definiti nelle fasi
 
 ## Stato iniziale
 
-Il Behavior Engine copre Fase 0 e Fase 1: contratti astratti con scadenza, polling safety/voce, FSM, Behavior Tree, lease corpo/viso, emozioni simulate tramite contratto Lab e proposte Gemini validate dai bridge esistenti. Fasi 2–6 restano da completare/verificare; in particolare personalità collegata alle impostazioni, memoria autorizzata e prova Galaxy A15.
+Il Behavior Engine copre Fase 0 e Fase 1: contratti astratti con scadenza, polling safety/voce, FSM, Behavior Tree, lease corpo/viso, emozioni simulate tramite contratto Lab e proposte Gemini validate dai bridge esistenti. Memoria contestuale è implementata; restano da completare/verificare integrazione personalità/impostazioni, creatività Gemini reale, verifica integrata e prova Galaxy A15.

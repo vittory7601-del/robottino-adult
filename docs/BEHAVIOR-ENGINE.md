@@ -5,10 +5,10 @@ Motore comportamentale locale, separato dalla scheda 3D, con FSM globale, Behavi
 
 ## Integrazione
 - Sorgente: `app/src/avatar/behavior-engine.js`.
-- `AvatarFrame.tsx` importa il motore come testo e lo inietta solo nella vista Gemini dell'iframe.
+- `AvatarFrame.tsx` importa memoria e motore come testo e li inietta nella vista Gemini insieme al bridge UI dell'app; l'iframe dichiara permessi `microphone; camera; autoplay; accelerometer; gyroscope; magnetometer; ambient-light-sensor`, ma i permessi reali restano richiesti solo da azioni esplicite nella scheda.
 - `anteprima-behavior-engine.html` è generata dalla scheda Gemini originale più lo stesso identico `behavior-engine.js`, con lo stesso bridge di iniezione dell'app. Non è un modello dimostrativo.
 - Animazione, maschera, corpo, banca movimenti e validazione restano nella scheda originale.
-- API: `start/stop/toggle/getState`, `request`, `propose`, `release`, `acquireExternalLease`, `setPersonality`; alias `window.__robottinoAutonomy`.
+- API: `start/stop/toggle/getState`, `request`, `propose`, `release`, `acquireExternalLease`, `canApplyOverlay`, `safetyBlock`, `setPersonality`; alias `window.__robottinoAutonomy`.
 
 ## Fase 0 verificata e corretta
 - Ostacoli letti dal contratto astratto `{ enabled, action, center, ageMs }`: stop se `action === 'stop'` oppure `center > 0.78` (stessa soglia della scheda); cautela da `center > 0.55` o azione diversa da `nessuna`. Lo stop cancella coreografia/movimento libero e imposta `idle` al polling di 500 ms, anche durante un gesto ordinario.
@@ -29,7 +29,7 @@ Priorità dell'arbitro:
 7. personalità (40)
 8. iniziativa autonoma (30)
 
-Ogni lease ha proprietario, priorità, canali `body`/`face`, attività, motivo codificato e scadenza obbligatoria. Una priorità inferiore o pari non ruba il corpo; safety e utente possono interrompere l'autonomia. Comandi locali e tool Gemini notificano l'arbitro tramite `acquireExternalLease`; le proposte esterne possono usare `propose()`. La coreografia ha proprietario e scadenza propri: stop autonomia, voce e scadenza lease non cancellano una coreografia user/Gemini ancora valida; safety la ferma sempre e il proprietario può rilasciarla. `propose()` deriva la durata da durata × loop + transizione (o durata emozione) e aggiorna lease/proprietà con il risultato normalizzato.
+Ogni lease ha proprietario, priorità, canali `body`/`face`, attività, motivo codificato e scadenza obbligatoria. Una priorità inferiore o pari non ruba il corpo; safety e utente possono interrompere l'autonomia. Comandi locali, tool Gemini e comandi app del bridge **devono ottenere** il lease tramite `acquireExternalLease` prima di eseguire: se negato, l'azione corpo/viso non parte. Gemini è negato durante lease utente; corpo utente/Gemini è negato con stop ostacolo fresco o dati ostacolo stale. Azioni non corporee (colori/accessori/ambienti/maschere/palette e memoria) usano lease effimero `['none']` e non sostituiscono safety/utente/Gemini. Le proposte esterne possono usare `propose()`, anch'esso bloccato da stop/stale. La coreografia ha proprietario e scadenza propri: stop autonomia, voce e scadenza lease non cancellano una coreografia user/Gemini ancora valida; safety la ferma sempre e il proprietario può rilasciarla. `propose()` deriva la durata da durata × loop + transizione (o durata emozione) e aggiorna lease/proprietà con il risultato normalizzato.
 
 La FSM mantiene attività corrente (`off`, `idle`, `acting`, `reacting`, `engaged`, `resting`, `blocked`, `paused-hidden`) evitando cambi casuali a ogni polling. Il Behavior Tree valuta nodi puri in ordine safety → riflessi → sociale → contesto → personalità → iniziativa.
 
@@ -51,3 +51,9 @@ Gemini può proporre combinazioni libere tramite i tool esistenti. L'arbitro con
 
 ## Test
 `node tests/autonomy-engine.test.mjs` copre contratti, soglia `center`, scadenze, background/bfcache, lease/priorità, `turnActive`, proprietà/durata coreografie, percorso libero, cautela sociale, fattori/TTL astratti, stop durante gesto/coreografia, fine coreografia, emozioni simulate, proposte Gemini, anteprima esatta e mancata attivazione permessi.
+
+
+## Overlay e fine turno vocale
+- Gli overlay sensori/scena sono ammessi solo senza lease o con lease autonomo e solo entro TTL (sensori/scena 5 secondi); sopra lease utente/Gemini/safety ritornano alla posa base. L'overlay ostacoli è livello safety, ma oltre 2,5 secondi senza frame non mantiene una posa congelata: cancella coreografia/corpo libero, acquisisce safety `obstacle-stale` e imposta `idle`.
+- Uno stop ostacolo cancella coreografia e movimento libero e acquisisce lease safety anche con Auto OFF.
+- `responseInProgress` si chiude a fine playback, `turnComplete` senza playback, interruzione, Ferma/stop, chiusura socket o timeout (20 s turno silenzioso, 30 s risposta audio). Senza ascolto continuo, un flag separato conserva lo stop del microfono dopo la prima risposta.
