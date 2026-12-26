@@ -11,6 +11,9 @@ assert.match(frame, /withBehaviorEngine\(html\)/);
 assert.doesNotMatch(source, /\.getState\(/, 'il motore non legge gli stati grezzi completi');
 assert.doesNotMatch(html, /robottinoAutonomyEngineV1/);
 assert.match(html, /geminiVoiceDock/);
+assert.match(html, /eventAgeMs/);
+assert.match(html, /localCommandPriority:Date\.now\(\) < localCommandPriorityUntil/);
+assert.match(html, /sensorApi\.abstractForBehavior/);
 
 const listeners = {};
 const timers = new Map();
@@ -104,8 +107,19 @@ assert.ok(calls.includes('clear-choreography'), 'ostacolo critico interrompe cor
 assert.ok(calls.includes('idle'), 'ostacolo critico ferma il personaggio');
 obstacleState = { enabled: false, action: 'nessuna', center: 0 };
 
+obstacleState = { enabled: true, action: 'nessuna', center: 0.93 };
+assert.equal(engine._test.decide(engine._test.readWorld()).stop, true, 'la soglia center usa il contratto reale');
+obstacleState = { enabled: true, action: 'nessuna', center: 0.6 };
+assert.equal(engine._test.readWorld().obstacleCenter, 0.6, 'legge center direttamente');
+obstacleState = { enabled: false, action: 'nessuna', center: 0 };
+
+sensorState = { enabled: true, event: 'caduta', eventAgeMs: 3000, energy: 0.65 };
+assert.equal(engine._test.readWorld().sensorEvent, 'nessuno', 'evento scaduto ignorato');
+sensorState = { enabled: true, event: 'caduta', eventAgeMs: 500, energy: 0.65 };
+assert.equal(engine._test.decide(engine._test.readWorld()).action, 'crouch', 'evento recente produce il riflesso');
+
 calls.length = 0;
-sensorState = { enabled: true, event: 'nessuno', energy: 0.2 };
+sensorState = { enabled: true, event: 'nessuno', eventAgeMs: 999999, energy: 0.2 };
 engine._test.tick();
 assert.equal(engine.getState().mood, 'riposo', 'energia bassa porta a comportamento calmo');
 sensorState = { enabled: false, event: 'nessuno', energy: 0.65 };
