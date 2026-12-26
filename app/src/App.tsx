@@ -151,7 +151,7 @@ type SheetUi = AvatarView | null;
 
 export default function App() {
   const avatarRef = useRef<AvatarHandle>(null);
-  const [view, setView] = useState<AvatarView>('animazioni');
+  const [view, setView] = useState<AvatarView>('gemini');
   const [panel, setPanel] = useState<Panel>(null);
   const [sheetUi, setSheetUi] = useState<SheetUi>(null);
   const [dockVisible, setDockVisible] = useState(true);
@@ -3781,6 +3781,7 @@ export default function App() {
         <button type="button" className={panel === 'chat' ? 'on' : ''} aria-pressed={panel === 'chat'} onClick={() => togglePanel('chat')}>Chat</button>
         <button type="button" className={panel === 'movimenti' ? 'on' : ''} aria-pressed={panel === 'movimenti'} onClick={() => togglePanel('movimenti')}>Movimenti</button>
         <button type="button" className={sheetUi === 'personalizzazione' ? 'on' : ''} aria-pressed={sheetUi === 'personalizzazione'} onClick={() => toggleSheet('personalizzazione')}>Personalizza</button>
+        <button type="button" className={sheetUi === 'gemini' ? 'on' : ''} aria-pressed={sheetUi === 'gemini'} onClick={() => toggleSheet('gemini')}>Gemini voce</button>
         <button type="button" className={panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' || sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={panel === 'altro'} onClick={() => togglePanel('altro')}>Altro</button>
       </footer>
     </main>
