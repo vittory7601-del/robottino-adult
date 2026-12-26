@@ -27,14 +27,28 @@ assert.doesNotMatch(html, /sceneState\.adaptEnv\)\?sceneState\.factor/);
 assert.match(html, /Date\.now\(\) - sensorState\.updatedAt > 5000/);
 assert.match(html, /Date\.now\(\) - sceneState\.lastFrameAt > 5000/);
 assert.match(source, /addEventListener\('pageshow', resumeAfterBackground\)/);
-assert.match(html, /notifyBehaviorLease\('user', commandLeaseMs/);
-assert.match(html, /notifyBehaviorLease\('gemini', 30000/);
+assert.match(html, /behaviorLeaseGranted\('user', commandLeaseMs/);
+assert.match(html, /behaviorLeaseGranted\('gemini', 30000/);
 assert.match(source, /var POLL_MS = 500/);
 assert.match(source, /markChoreography\(intent\.owner, granted\.lease\.id, now \+ prepared\.durationMs\)/);
 assert.match(source, /Number\(plan\.durationSeconds\)[\s\S]*Number\(plan\.loopCount\)/);
 assert.ok(preview.includes(source), 'anteprima incorpora esattamente behavior-engine.js');
 assert.ok(preview.startsWith(html.slice(0, 1000)), 'anteprima parte dalla scheda originale');
 assert.ok(preview.includes('robottinoBehaviorEngineV1'), 'anteprima usa lo stesso bridge di iniezione');
+assert.match(frame, /withBridge\(withBehaviorEngine\(html\)\)/, 'vista Gemini riceve moduli e bridge UI');
+assert.match(frame, /allow="microphone; camera; autoplay; accelerometer; gyroscope; magnetometer; ambient-light-sensor"/,
+  'iframe dichiara permessi camera e sensori');
+assert.match(frame, /function behaviorGate\(activity\)/, 'bridge app usa gate lease');
+assert.match(html, /behaviorLeaseGranted\('gemini'/, 'tool Gemini impongono lease');
+assert.match(html, /if \(!granted\.ok\)[\s\S]*blockedBy/, 'lease negato blocca azione');
+assert.match(html, /canApplyOverlay\(kind\)/, 'overlay passano dall’arbitro');
+assert.match(html, /Date\.now\(\) - obstacleState\.lastFrameAt > 2500/, 'overlay ostacolo con TTL');
+assert.match(html, /function beginResponse\(timeoutMs\)/, 'response con timeout');
+assert.match(html, /content\.turnComplete[\s\S]*if \(!playbackSources\.length\) endResponse\(\)/,
+  'response chiusa a fine turno');
+assert.match(html, /content\.interrupted[\s\S]*endResponse\(\)/, 'response chiusa a interruzione');
+assert.doesNotMatch(html, /__robottinoLastFinalTranscript/, 'nessuna query memoria globale stale');
+assert.match(html, /currentTurnTranscriptAt[\s\S]*15000/, 'query memoria turno con TTL');
 
 const listeners = {};
 const timers = new Map();
@@ -281,6 +295,44 @@ assert.equal(timers.size, timersBeforeHidden, 'pageshow bfcache ripianifica senz
 calls.length = 0;
 engine._test.tick(now += 10000);
 assert.ok(!calls.includes('crouch'), 'evento scaduto in background non reagisce alla ripresa');
+
+// Gravità alta: lease imposto, safety fresco/stale, effimero e overlay arbitrati.
+engine.stop();
+voiceState = { state: 'idle', turnActive: false, responseInProgress: false, continuousListening: false };
+obstacleState = { enabled: false, action: 'nessuna', center: 0, ageMs: 999999 };
+const userLease = engine.acquireExternalLease('user', 7000, 'command', 'explicit-user-command',
+  { channels: ['body', 'face'] });
+assert.equal(userLease.ok, true);
+assert.equal(engine.acquireExternalLease('gemini', 7000, 'tool', 'gemini-tool',
+  { channels: ['body', 'face'] }).ok, false, 'Gemini negato durante lease utente');
+assert.equal(engine.canApplyOverlay('sensor'), false, 'overlay sensori negato sopra utente');
+assert.equal(engine.canApplyOverlay('scene'), false, 'overlay scena negato sopra utente');
+assert.equal(engine.canApplyOverlay('obstacle'), true, 'overlay ostacoli safety ammesso');
+const ephemeral = engine.acquireExternalLease('user', 1000, 'color', 'explicit-user-command',
+  { channels: ['none'] });
+assert.equal(ephemeral.ok, true, 'azione non corporea consentita');
+assert.equal(engine.getState().lease.id, userLease.lease.id,
+  'lease effimero non sostituisce lease corpo');
+engine.release(userLease.lease.id);
+assert.equal(engine.canApplyOverlay('sensor'), true, 'overlay consentito senza lease');
+obstacleState = { enabled: true, action: 'stop', center: 0.95, ageMs: 10 };
+assert.equal(engine.acquireExternalLease('user', 7000, 'command', 'explicit-user-command',
+  { channels: ['body'] }).ok, false, 'utente corpo negato con stop fresco');
+assert.equal(engine.acquireExternalLease('gemini', 7000, 'tool', 'gemini-tool',
+  { channels: ['body'] }).ok, false, 'Gemini corpo negato con stop fresco');
+assert.equal(engine.acquireExternalLease('user', 1000, 'color', 'explicit-user-command',
+  { channels: ['none'] }).ok, true, 'colore non corporeo consentito durante safety');
+obstacleState = { enabled: true, action: 'nessuna', center: 0, ageMs: 3000 };
+assert.equal(engine.acquireExternalLease('gemini', 7000, 'tool', 'gemini-tool',
+  { channels: ['body'] }).ok, false, 'Gemini corpo negato con ostacolo stale');
+assert.equal(engine.propose({ owner: 'gemini', action: 'dance' }).ok, false,
+  'propose negata con ostacolo stale');
+const safetyLease = engine.acquireExternalLease('safety', 2600, 'obstacle-stale', 'safety-stop',
+  { channels: ['body', 'face'] });
+assert.equal(safetyLease.ok, true);
+assert.equal(engine.canApplyOverlay('sensor'), false, 'overlay sensori negato sopra safety');
+engine.release(safetyLease.lease.id);
+obstacleState = { enabled: false, action: 'nessuna', center: 0, ageMs: 999999 };
 
 // Emozioni simulate: impulso, clamp e decadimento deterministico.
 const before = engine.getState().emotions.sorpresa;

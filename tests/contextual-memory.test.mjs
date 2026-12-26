@@ -16,7 +16,9 @@ assert.ok(preview.includes(behavior), 'anteprima incorpora esattamente behavior-
 assert.ok(preview.startsWith(html.slice(0, 1000)), 'anteprima parte dalla scheda originale');
 assert.ok(html.includes('propose_memory_candidate'), 'tool candidato Gemini presente');
 assert.ok(html.includes('handleExplicitCommand'), 'comandi memoria espliciti prioritari');
-assert.ok(html.includes('memoryAbstract'), 'Gemini riceve solo astratto rilevante');
+assert.ok(html.includes('memoryAbstract'), 'tool ricevono contesto memoria selezionato');
+assert.match(html, /currentMemoryQuery\(\)/, 'query memoria solo turno corrente');
+assert.doesNotMatch(html, /__robottinoLastFinalTranscript/, 'nessuna trascrizione globale stale');
 
 const store = new Map();
 const window = {
@@ -56,6 +58,16 @@ let result = memory.handleExplicitCommand('Ricorda che preferisco risposte brevi
 assert.equal(result.action, 'memory-pending-consent');
 assert.equal(memory.getState().items.length, 0, 'candidato non salvato senza consenso');
 assert.equal(memory.getState().pending.length, 1);
+assert.equal(JSON.stringify([...store.values()]).includes('risposte brevi'), false,
+  'candidato non persistente prima del consenso');
+// Nuova sessione sullo stesso storage: pending non deve ricomparire.
+const window2 = { ...window, addEventListener() {} };
+delete window2.__robottinoContextualMemory;
+const context2 = vm.createContext({ ...context, window: window2 });
+window2.window = window2;
+vm.runInContext(source, context2);
+assert.equal(window2.__robottinoContextualMemory.getState().pending.length, 0,
+  'pending perso a reload/nuova sessione');
 memory.setEnabled(true);
 result = memory.confirmCandidate(memory.getState().pending[0].id);
 assert.equal(result.ok, true, 'conferma UI salva candidato');
@@ -74,8 +86,11 @@ memory.rejectCandidate(memory.getState().pending[0].id);
 
 result = memory.handleExplicitCommand('Ricorda che sto lavorando al progetto Robottino Lab');
 assert.equal(result.ok, true, 'ricordo esplicito salvato con consenso');
-assert.equal(memory.relevantFor('come va il progetto Robottino Lab?').length, 1,
-  'solo ricordo rilevante per Gemini');
+const relevant = memory.relevantFor('come va il progetto Robottino Lab?');
+assert.equal(relevant.length, 1, 'solo ricordo rilevante per Gemini');
+assert.equal(relevant[0].kind, 'testo-breve-selezionato', 'testo dichiarato, non astratto');
+assert.match(relevant[0].text, /Robottino Lab/);
+assert.equal('summary' in relevant[0], false);
 assert.equal(memory.abstractForGemini('parliamo del meteo'), null,
   'nessun ricordo irrilevante inviato');
 const behaviorAbstract = memory.abstractForBehavior();
@@ -97,18 +112,34 @@ assert.equal(memory.update(project.id, {
   category: 'progetti', text: 'Sto lavorando a Robottino Adult', expiresInDays: 30
 }).ok, true, 'ricordo correggibile');
 
+assert.equal(memory.proposeCandidate({ category: 'preferenze', text: 'Preferisco musica jazz tranquilla' }).ok, true);
 const exported = await memory.exportEncrypted('passphrase-test-123');
+memory.rejectCandidate(memory.getState().pending[0].id);
 assert.equal(exported.includes('Robottino Adult'), false, 'export non contiene testo in chiaro');
 await assert.rejects(() => memory.importEncrypted(exported, 'passphrase-sbagliata'));
 memory.clearAll();
 assert.equal(memory.getState().items.length, 0, 'cancellazione totale');
 await memory.importEncrypted(exported, 'passphrase-test-123');
 assert.ok(memory.getState().items.length >= 2, 'import cifrato validato');
+assert.equal(memory.getState().pending.length, 0, 'export/import senza pending non confermati');
+assert.equal(memory.getState().items.some((item) => item.text.includes('musica jazz')), false,
+  'candidato non esportato prima del consenso');
 
 memory._test.prune(Date.now() + 400 * 86400000);
 assert.equal(memory.getState().items.length, 0, 'ricordi scaduti rimossi');
 memory.handleExplicitCommand('Ricorda che mi piace ballare');
-assert.equal(memory.handleExplicitCommand('Dimentica che mi piace ballare').removed, 1);
+const beforeForget = memory.getState().items.length;
+assert.equal(memory.handleExplicitCommand('Dimentica!!!').removed, 0,
+  'Dimentica generico non cancella');
+assert.equal(memory.handleExplicitCommand('Dimentica tutto').removed, 0,
+  'needle generico non cancella');
+assert.equal(memory.getState().items.length, beforeForget);
+memory.handleExplicitCommand('Ricorda che mi piace ballare la salsa');
+const multiForget = memory.handleExplicitCommand('Dimentica ballare');
+assert.equal(multiForget.removed, 0, 'match multipli non cancellano subito');
+assert.equal(multiForget.requiresConfirmation, true);
+assert.equal(memory.handleExplicitCommand('Conferma dimentica').removed, 2,
+  'conferma cancella solo match pendenti');
 memory.handleExplicitCommand('Disattiva memoria');
 assert.equal(memory.getState().enabled, false);
 
