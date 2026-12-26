@@ -23,7 +23,7 @@
     socievole: ['wave', 'wave_both', 'bow', 'clap', 'yes', 'come_here'],
     giocoso: ['dance', 'side_step', 'twist', 'celebrate', 'arms_up', 'hop'],
     attento: ['look_left', 'look_right', 'think', 'yes', 'talk_gesture', 'point_left', 'point_right'],
-    riposo: ['idle', 'breathe', 'sitting', 'stretch']
+    riposo: ['idle', 'think', 'sitting', 'stretch']
   };
   var LABELS = {
     idle: 'Fermo', wave: 'Saluta', wave_both: 'Saluta con due mani', bow: 'Inchino',
@@ -34,7 +34,7 @@
     head_tilt_left: 'Inclina la testa a sinistra', head_tilt_right: 'Inclina la testa a destra',
     tiptoe: 'Punta di piedi', stretch: 'Stiracchiati', sitting: 'Seduto',
     talk_gesture: 'Gesticola', point_left: 'Indica a sinistra', point_right: 'Indica a destra',
-    breathe: 'Respira', crouch: 'Accovacciati'
+    crouch: 'Accovacciati'
   };
 
   function getApi(name) { return window[name] || null; }
@@ -143,7 +143,7 @@
       return { mood: 'attento', action: 'crouch', reason: 'Reazione al movimento' };
     }
     if (world.sensorOn && /scuot|shake/.test(world.sensorEvent)) {
-      return { mood: 'sorpreso', action: 'head_tilt_left', reason: 'Ho percepito un movimento' };
+      return { mood: 'attento', action: 'head_tilt_left', reason: 'Ho percepito un movimento' };
     }
     if (world.sensorOn && world.energy < 0.3) {
       return { mood: 'riposo', action: choose(BEHAVIORS.riposo), reason: 'Mi prendo una pausa' };
