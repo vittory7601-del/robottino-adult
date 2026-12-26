@@ -84,8 +84,7 @@
   function voiceHasPriority() {
     var voice = safeBehaviorState(getApi('__robottinoGeminiVoice'), 'getBehaviorState');
     if (!voice) return false;
-    return !!(voice.silentCommandTurn || voice.localCommandPriority ||
-      voice.state === 'listening' || voice.state === 'speaking');
+    return !!(voice.silentCommandTurn || voice.localCommandPriority || voice.state === 'speaking');
   }
   function setStatus(message) {
     if (status) status.textContent = message;
@@ -169,7 +168,7 @@
       reason: 'Mi invento qualcosa da fare' };
   }
   function tryChoreography(world, decision) {
-    if (cycle % 4 !== 0 || decision.mood !== 'giocoso' ||
+    if ((cycle - 1) % 4 !== 0 || decision.mood !== 'giocoso' ||
         world.freeSpace < 0.45 || world.obstacleOn) return false;
     var generate = getApi('__robottinoGenerateChoreography');
     var apply = getApi('__robottinoSetChoreography');
@@ -182,7 +181,11 @@
       });
       if (!plan.tracks.length) return false;
       var result = apply(plan);
-      return !!(result && result.ok);
+      if (!result || !result.ok) return false;
+      var durationMs = (Number(plan.durationSeconds) || 10) *
+        (Number(plan.loopCount) || 1) * 1000 +
+        (Number(plan.transitionSeconds) || 0) * 1000 + 250;
+      return Math.max(1000, durationMs);
     } catch (error) { return false; }
   }
   function tick() {
@@ -218,9 +221,10 @@
     choreographyUntil = 0;
     mood = decision.mood;
     cycle++;
-    if (tryChoreography(world, decision)) {
+    var choreographyDuration = tryChoreography(world, decision);
+    if (choreographyDuration) {
       choreographyActive = true;
-      choreographyUntil = Date.now() + 20500;
+      choreographyUntil = Date.now() + choreographyDuration;
       remember('coreografia');
       setStatus('Creo una coreografia');
       schedule(500);
