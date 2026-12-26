@@ -1,36 +1,53 @@
 # Robottino Behavior Engine
 
 ## Scopo
-Motore comportamentale locale, piccolo e separato dal codice della scheda 3D. Decide iniziative semplici usando regole deterministiche e stati interni: curioso, socievole, giocoso, attento, calmo e riposo. Non sostituisce Gemini e non richiede Internet per le decisioni locali.
+Motore comportamentale locale, separato dalla scheda 3D, con FSM globale, Behavior Tree e arbitro centrale del corpo/viso. Non sostituisce Gemini e non richiede Internet per le decisioni locali. Le emozioni sono stati computazionali simulati, non sentimenti reali.
 
 ## Integrazione
 - Sorgente: `app/src/avatar/behavior-engine.js`.
 - `AvatarFrame.tsx` importa il motore come testo e lo inietta solo nella vista Gemini dell'iframe.
-- La logica di animazione, maschera, corpo e validazione resta nella scheda originale.
-- L'API `window.__robottinoBehaviorEngine` espone start/stop/toggle/getState.
-- `window.__robottinoAutonomy` resta come alias di compatibilità con il controllo introdotto nel ramo precedente.
+- `anteprima-behavior-engine.html` è generata dalla scheda Gemini originale più lo stesso identico `behavior-engine.js`, con lo stesso bridge di iniezione dell'app. Non è un modello dimostrativo.
+- Animazione, maschera, corpo, banca movimenti e validazione restano nella scheda originale.
+- API: `start/stop/toggle/getState`, `request`, `propose`, `release`, `acquireExternalLease`, `setPersonality`; alias `window.__robottinoAutonomy`.
 
-## Comportamento
-- Parte sempre OFF e non pianifica azioni finché l'utente non tocca "Auto OFF".
-- Alterna iniziative brevi evitando di ripetere troppo spesso lo stesso gesto.
-- Se la scena già attivata rileva una persona con confidenza sufficiente, può salutarla con cooldown.
-- Se i sensori già attivati segnalano energia bassa, sceglie azioni tranquille.
-- Se la scena indica spazio ristretto o la camera ostacoli segnala cautela, riduce l'iniziativa.
-- Gli ostacoli sono letti dal contratto astratto `{ enabled, action, center }`; se indicano stop, interrompe la coreografia e ferma l'avatar.
-- Gli eventi dei sensori includono un'età: il motore ignora eventi più vecchi di 2,5 secondi.
-- Il lease temporaneo dei comandi locali Gemini prevale sulle iniziative autonome.
-- Le coreografie autonome rispettano la durata dichiarata dal piano (durata × loop + transizione, con margine); se prende priorità la voce o uno stop ostacolo, la coreografia autonoma viene cancellata.
-- Può richiamare la banca di coreografie locali, escludendo dai pattern autonomi salto, calcio e rotazione.
-- Durante il parlato Gemini, un turno silenzioso o il lease temporaneo del comando locale (7 secondi) il motore non avvia nuovi gesti; `micActive` da solo non è una priorità e l'ascolto continuo non blocca l'autonomia.
-- In background sospende il timer; al ritorno riprende solo se l'utente aveva attivato l'autonomia.
+## Fase 0 verificata e corretta
+- Ostacoli letti dal contratto astratto `{ enabled, action, center, ageMs }`: stop se `action === 'stop'` oppure `center > 0.78` (stessa soglia della scheda); cautela da `center > 0.55` o azione diversa da `nessuna`. Lo stop cancella coreografia/movimento libero e imposta `idle` al polling di 500 ms, anche durante un gesto ordinario.
+- Eventi sensore validi massimo 2,5 secondi. Stato sensori valido 5 secondi, ostacoli 2,5 secondi, scena 5 secondi. Dati scaduti non generano reazioni; un sensore ostacoli dichiarato attivo ma non aggiornato mette l'autonomia in pausa invece di dichiarare libero il percorso.
+- In background/`pagehide` il timer si ferma; `visibilitychange` e `pageshow` (incluso ripristino bfcache) puliscono lease/coreografie scaduti, ripianificano il polling e rivalutano gli eventi con la loro età reale.
+- Priorità voce: comando locale/turno esplicito Parla = utente; `turnActive` (trascrizione/tool/audio modello fino a `turnComplete`/`interrupted`), parlato, risposta in corso e turno silenzioso = Gemini. Il solo microfono attivo in ascolto continuo selezionato non blocca l'autonomia finché non inizia un turno/comando.
+- Coreografia autonoma: lease pari a durata piano × loop + transizione + margine, massimo 25 secondi; polling 500 ms per voce/safety senza interromperla; a scadenza viene pulita. È consentita anche con camera ostacoli attiva se il percorso è libero (`action === 'nessuna'`, `center <= 0.55`, spazio scena sufficiente); cautela/stale la vietano. La presenza di una persona non scavalca cautela ostacolo, spazio stretto o energia bassa.
+- Generatore e valutazione coreografia leggono solo `abstractForBehavior()` (energia, passo derivato, adattamento, ampiezza, ritmo e fattori astratti ostacolo/scena), applicati solo entro i rispettivi TTL; non leggono oggetti grezzi.
+
+## Fase 1 — FSM + Behavior Tree + lease
+Priorità dell'arbitro:
+1. safety/stop (100)
+2. comandi espliciti utente (90)
+3. voce/azioni Gemini (80)
+4. riflessi ambientali (70)
+5. comportamenti sociali (60)
+6. contesto (50)
+7. personalità (40)
+8. iniziativa autonoma (30)
+
+Ogni lease ha proprietario, priorità, canali `body`/`face`, attività, motivo codificato e scadenza obbligatoria. Una priorità inferiore o pari non ruba il corpo; safety e utente possono interrompere l'autonomia. Comandi locali e tool Gemini notificano l'arbitro tramite `acquireExternalLease`; le proposte esterne possono usare `propose()`. La coreografia ha proprietario e scadenza propri: stop autonomia, voce e scadenza lease non cancellano una coreografia user/Gemini ancora valida; safety la ferma sempre e il proprietario può rilasciarla. `propose()` deriva la durata da durata × loop + transizione (o durata emozione) e aggiorna lease/proprietà con il risultato normalizzato.
+
+La FSM mantiene attività corrente (`off`, `idle`, `acting`, `reacting`, `engaged`, `resting`, `blocked`, `paused-hidden`) evitando cambi casuali a ogni polling. Il Behavior Tree valuta nodi puri in ordine safety → riflessi → sociale → contesto → personalità → iniziativa.
+
+## Emozioni simulate
+Sei dimensioni 0–100 con baseline, impulsi e decadimento: curiosità, allegria, calma, attenzione, sorpresa, stanchezza. Vengono applicate solo con lease autonomo del viso tramite il contratto esistente `robottino-lab/emotion@1` (`__robottinoLab.applyAIContract`), con intensità, durata, dissolvenza, velocità, secondaria eventuale e ritorno automatico. Nessun secondo sistema di espressioni.
+
+Mappatura catalogo: curiosità→`curiosita`, allegria→`gioia`, calma→`calmo`, attenzione→`concentrazione`, sorpresa→`sorpresa`, stanchezza→`sonnolenza`.
+
+## Gemini e creatività
+Gemini può proporre combinazioni libere tramite i tool esistenti. L'arbitro controlla proprietario/priorità/scadenza/safety; payload, limiti fisici, espressioni libere e coreografie restano validati dai validatori già presenti nella scheda. Gemini non può attivare sensori/permessi, superare safety o interrompere un lease utente.
 
 ## Privacy e limiti
-- Non chiama mai enable() per sensori, camera, FaceDetector o microfono.
-- Usa esclusivamente `abstractForBehavior()` per sensori, ostacoli e scena e `getBehaviorState()` per la priorità vocale; anche la generazione e la valutazione delle coreografie leggono solo i campi astratti (energia, passo derivato, adattamento, ampiezza e ritmo), non gli oggetti completi di stato.
-- Riceve soltanto evento/energia, azione e settore centrale, stanza/spazio libero/etichette-confidenza e stato microfono/comando. Nessun valore grezzo, frame, stream, immagine o trascrizione; non invia dati a Gemini.
-- L'autonomia riguarda il personaggio sullo schermo: non fa muovere fisicamente il telefono o un robot nel mondo reale.
-- La stima ambientale e degli ostacoli resta euristica e non è un sistema di sicurezza.
-- Test sul Galaxy A15 e giudizio visivo dell'utente restano da eseguire.
+- Autonomia, sensori, camera e microfono OFF al primo avvio; nessuna attivazione automatica.
+- Solo API astratte `abstractForBehavior()` e `getBehaviorState()`; nessun frame, audio, trascrizione, valore grezzo o invio ambientale a Gemini. Gli astratti per Gemini scadono: sensori/scena oltre 5 secondi non vengono inviati e l'evento sensore oltre 2,5 secondi torna `nessuno`.
+- Nessuna memoria persistente del motore in Fase 1; stato solo in RAM.
+- L'autonomia riguarda il personaggio sullo schermo, non movimento fisico del telefono/robot.
+- Stima ambientale/ostacoli euristica, non sistema di sicurezza.
+- Galaxy A15 NON TESTATO per questa fase.
 
 ## Test
-`node tests/autonomy-engine.test.mjs` controlla avvio esplicito, stop, reazione contestuale, priorità voce, stop per ostacolo e mancata attivazione automatica dei permessi.
+`node tests/autonomy-engine.test.mjs` copre contratti, soglia `center`, scadenze, background/bfcache, lease/priorità, `turnActive`, proprietà/durata coreografie, percorso libero, cautela sociale, fattori/TTL astratti, stop durante gesto/coreografia, fine coreografia, emozioni simulate, proposte Gemini, anteprima esatta e mancata attivazione permessi.
