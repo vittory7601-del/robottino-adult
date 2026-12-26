@@ -163,6 +163,25 @@
     return null;
   }
   function voiceHasPriority() { return !!voiceOwner(voiceState()); }
+  function safetyBlock(world) {
+    world = world || readWorld();
+    if (world.obstacleOn &&
+        (world.obstacleAction === 'stop' || world.obstacleCenter > OBSTACLE_STOP_CENTER)) {
+      return { owner: 'safety', priority: PRIORITY.safety, reasonCode: 'obstacle-stop' };
+    }
+    if (world.obstacleStale) {
+      return { owner: 'safety', priority: PRIORITY.safety, reasonCode: 'obstacle-stale' };
+    }
+    return null;
+  }
+  function channelsOf(intent) {
+    return Array.isArray(intent.channels) && intent.channels.length
+      ? intent.channels.slice(0, 2) : ['body', 'face'];
+  }
+  function isEphemeralIntent(intent) {
+    var channels = channelsOf(intent);
+    return channels.length === 1 && channels[0] === 'none';
+  }
 
   function leaseExpired(now) { return !lease || now >= lease.expiresAt; }
   function publicLease(now) {
@@ -214,6 +233,23 @@
     var owner = String(intent.owner || 'initiative');
     var priority = clamp(intent.priority == null ? (PRIORITY[owner] || 0) : intent.priority, 0, 100);
     var ttl = clamp(intent.ttlMs || 3000, 250, owner === 'initiative' ? 25000 : 30000);
+    var channels = channelsOf(intent);
+    if (isEphemeralIntent(intent)) {
+      // Comandi senza corpo/viso (memoria, colori): non sostituiscono
+      // mai un lease safety/utente/Gemini già attivo.
+      return { ok: true, ephemeral: true, lease: {
+        id: 'ephemeral-' + (++leaseSequence), owner: owner, priority: priority,
+        channels: channels, activity: String(intent.activity || intent.action || 'idle'),
+        reasonCode: String(intent.reasonCode || owner), expiresInMs: ttl
+      } };
+    }
+    if (owner !== 'safety' && channels.indexOf('body') >= 0) {
+      var blocked = safetyBlock();
+      if (blocked) {
+        clearChoreography(true);
+        return { ok: false, blockedBy: blocked };
+      }
+    }
     if (isAutonomousOwner(owner) && externalChoreographyBlocking(now)) {
       return { ok: false, blockedBy: {
         owner: choreographyOwner, priority: PRIORITY[choreographyOwner] || 0,
@@ -232,8 +268,7 @@
     }
     lease = {
       id: 'lease-' + (++leaseSequence), owner: owner, priority: priority,
-      channels: Array.isArray(intent.channels) && intent.channels.length
-        ? intent.channels.slice(0, 2) : ['body', 'face'],
+      channels: channels,
       activity: String(intent.activity || intent.action || 'idle'),
       reasonCode: String(intent.reasonCode || owner),
       acquiredAt: now, expiresAt: now + ttl
@@ -681,16 +716,26 @@
   }
   function toggle() { if (enabled) stop(); else start(); }
 
-  function acquireExternalLease(owner, ttlMs, activityName, reasonCode) {
+  function acquireExternalLease(owner, ttlMs, activityName, reasonCode, options) {
     owner = owner === 'user' || owner === 'safety' ? owner : 'gemini';
+    options = options || {};
     var now = Date.now();
-    if (owner === 'safety') clearChoreography(true);
+    if (owner === 'gemini' && voiceOwner(voiceState()) === 'user') {
+      return { ok: false, blockedBy: {
+        owner: 'user', priority: PRIORITY.user, reasonCode: 'explicit-user-command'
+      } };
+    }
+    if (owner === 'safety') {
+      clearChoreography(true);
+      setMotion('idle');
+    }
     var granted = acquireLease({
       owner: owner, priority: PRIORITY[owner], ttlMs: ttlMs || 7000,
       activity: activityName || owner, reasonCode: reasonCode || owner,
-      channels: ['body', 'face']
+      channels: Array.isArray(options.channels) && options.channels.length
+        ? options.channels : ['body', 'face']
     }, now);
-    if (granted.ok) {
+    if (granted.ok && !granted.ephemeral) {
       if (String(activityName || '').indexOf('choreography') >= 0) {
         markChoreography(owner, granted.lease.id,
           now + clamp(ttlMs || 7000, 250, 180000));
@@ -724,9 +769,10 @@
     input = input || {};
     var owner = input.owner === 'user' ? 'user' : 'gemini';
     var now = Date.now();
-    var world = readWorld();
-    if (world.obstacleOn && (world.obstacleAction === 'stop' || world.obstacleCenter > OBSTACLE_STOP_CENTER)) {
-      return { ok: false, blockedBy: { owner: 'safety', priority: PRIORITY.safety, reasonCode: 'obstacle-stop' } };
+    var blocked = safetyBlock(readWorld());
+    if (blocked) {
+      clearChoreography(true);
+      return { ok: false, blockedBy: blocked };
     }
     var derivedDurationMs = proposalDurationMs(input, null);
     var intent = {
@@ -765,6 +811,15 @@
       granted.durationMs = actualDurationMs;
     }
     return granted;
+  }
+
+  function canApplyOverlay(kind) {
+    // Ostacoli: livello safety dichiarato, la scheda applica il TTL.
+    // Sensori/scena: contesto, mai sopra lease utente/Gemini/safety.
+    if (kind === 'obstacle') return true;
+    var now = Date.now();
+    if (!lease || leaseExpired(now)) return true;
+    return isAutonomousOwner(lease.owner);
   }
 
   function mount() {
@@ -837,6 +892,8 @@
     propose: propose,
     release: releaseLease,
     acquireExternalLease: acquireExternalLease,
+    canApplyOverlay: canApplyOverlay,
+    safetyBlock: function () { return safetyBlock(readWorld()); },
     setPersonality: function (input) {
       input = input || {};
       ['iniziativa', 'socievolezza', 'espressivita', 'energia'].forEach(function (name) {

@@ -2,8 +2,9 @@
  * Interazione -> filtro -> validatore -> memoria locale -> comportamento.
  * Distinta dalle emozioni simulate: conserva solo informazioni selezionate
  * e autorizzate. OFF al primo avvio. Nessuna trascrizione integrale, audio,
- * immagine, dato sensibile o sorveglianza. Gemini riceve al massimo pochi
- * ricordi astratti rilevanti; i candidati Gemini richiedono conferma UI.
+ * immagine, dato sensibile o sorveglianza. Gemini riceve al massimo tre
+ * testi brevi selezionati e rilevanti per il turno corrente; i candidati
+ * restano solo in sessione finché Betty non li conferma.
  */
 (function () {
   'use strict';
@@ -67,6 +68,7 @@
   var pendingEl = null;
   var masterToggle = null;
   var categoryToggles = {};
+  var pendingForget = null;
 
   function validCategory(category) {
     return Object.prototype.hasOwnProperty.call(CATEGORIES, category);
@@ -118,7 +120,11 @@
   function save() {
     var store = storage();
     if (!store) return false;
-    try { store.setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
+    try {
+      // Pending solo in sessione: mai persistente prima del consenso.
+      store.setItem(STORAGE_KEY, JSON.stringify(Object.assign({}, state, { pending: [] })));
+      return true;
+    }
     catch (error) { return false; }
   }
   function load() {
@@ -134,8 +140,11 @@
         state.categories[category] = !parsed.categories || parsed.categories[category] !== false;
       });
       state.items = Array.isArray(parsed.items) ? parsed.items.slice(0, MAX_ITEMS) : [];
-      state.pending = Array.isArray(parsed.pending) ? parsed.pending.slice(0, 20) : [];
-      if (prune()) save();
+      // Versioni precedenti potevano persistere pending: scartali e
+      // riscrivi subito lo storage senza candidati non confermati.
+      state.pending = [];
+      prune();
+      save();
     } catch (error) { state = defaultState(); }
   }
   function publicItem(item) {
@@ -200,10 +209,11 @@
       return normalize(item.text) !== normalize(candidate.text);
     }).slice(0, 19);
     state.pending.unshift(candidate);
-    save(); render();
+    render(); // solo sessione: nessun save prima del consenso
     return { ok: true, pending: true, requiresConfirmation: true, candidate: publicItem(candidate) };
   }
   function confirmCandidate(candidateId) {
+    prune();
     var index = state.pending.findIndex(function (item) { return item.id === candidateId; });
     if (index < 0) return { ok: false, error: 'Candidato non trovato.' };
     var candidate = state.pending[index];
@@ -221,7 +231,7 @@
   function rejectCandidate(candidateId) {
     var before = state.pending.length;
     state.pending = state.pending.filter(function (item) { return item.id !== candidateId; });
-    save(); render();
+    render();
     return { ok: state.pending.length !== before };
   }
   function update(itemId, input) {
@@ -292,7 +302,10 @@
       .map(function (entry) {
         return {
           category: entry.item.category,
-          summary: entry.item.text,
+          // Dichiarato onestamente: testo breve esatto selezionato,
+          // non un'astrazione generata.
+          kind: 'testo-breve-selezionato',
+          text: entry.item.text,
           confidence: entry.item.confidence,
           expiresAt: entry.item.expiresAt
         };
@@ -354,14 +367,52 @@
       return { ok: added.ok, handled: true, silent: true,
         action: 'memory-add', result: added };
     }
+    if (/^(conferma dimentica|conferma cancellazione ricordo)$/.test(n)) {
+      if (!pendingForget || pendingForget.expiresAt <= nowMs()) {
+        pendingForget = null;
+        return { ok: false, handled: true, silent: true,
+          action: 'memory-forget-confirm-expired', removed: 0 };
+      }
+      var confirmedIds = pendingForget.ids.slice();
+      pendingForget = null;
+      var removedConfirmed = 0;
+      confirmedIds.forEach(function (itemId) {
+        if (remove(itemId).ok) removedConfirmed++;
+      });
+      return { ok: true, handled: true, silent: true,
+        action: 'memory-forget-confirmed', removed: removedConfirmed };
+    }
+    if (/^(?:robottino[, ]*)?(?:dimentica|cancella il ricordo)[!.? ]*$/i.test(raw)) {
+      return { ok: false, handled: true, silent: true,
+        action: 'memory-forget-too-generic', removed: 0, requiresSpecific: true };
+    }
     var forget = raw.match(/^(?:robottino[, ]*)?(?:dimentica|cancella il ricordo)\s+(?:che\s+)?(.+)$/i);
     if (forget) {
       var needle = normalize(forget[1]);
+      var genericWords = ['tutto','tutta','memoria','ricordo','ricordi','cosa','che','mi','piace','preferisco','voglio','sono','ho'];
+      var needleWords = needle.split(' ').filter(Boolean);
+      var tooGeneric = needle.length < 4 || !needleWords.length ||
+        needleWords.every(function (word) { return genericWords.indexOf(word) >= 0; });
+      if (tooGeneric) {
+        return { ok: false, handled: true, silent: true,
+          action: 'memory-forget-too-generic', removed: 0, requiresSpecific: true };
+      }
       var matches = state.items.filter(function (item) {
-        return normalize(item.text).indexOf(needle) >= 0 || needle.indexOf(normalize(item.text)) >= 0;
+        var itemText = normalize(item.text);
+        return itemText === needle || itemText.indexOf(needle) >= 0;
       });
-      matches.forEach(function (item) { remove(item.id); });
-      return { ok: true, handled: true, silent: true,
+      if (matches.length > 1) {
+        pendingForget = {
+          ids: matches.map(function (item) { return item.id; }),
+          expiresAt: nowMs() + 60000
+        };
+        setStatus('Più ricordi corrispondono: di “conferma dimentica” entro un minuto per cancellarli.');
+        return { ok: false, handled: true, silent: true,
+          action: 'memory-forget-confirmation-required', removed: 0,
+          matches: matches.length, requiresConfirmation: true };
+      }
+      if (matches.length === 1) remove(matches[0].id);
+      return { ok: matches.length === 1, handled: true, silent: true,
         action: 'memory-forget', removed: matches.length };
     }
     if (/^(cosa|che cosa) ricordi/.test(n)) {
@@ -401,7 +452,7 @@
     var iv = crypto.getRandomValues(new Uint8Array(12));
     return deriveKey(passphrase, salt).then(function (key) {
       return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key,
-        new TextEncoder().encode(JSON.stringify(state)));
+        new TextEncoder().encode(JSON.stringify(Object.assign({}, state, { pending: [] }))));
     }).then(function (cipher) {
       return JSON.stringify({
         format: 'robottino-contextual-memory-encrypted@1',
@@ -547,7 +598,8 @@
     panel.appendChild(element('label', 'Memoria locale contestuale', 'field'));
     panel.appendChild(element('p',
       'Spenta al primo avvio. Conserva solo preferenze, progetti, abitudini dichiarate e impostazioni autorizzate. ' +
-      'Niente trascrizioni intere, audio, immagini o dati sensibili. Le emozioni restano separate e temporanee.', 'note'));
+      'Niente trascrizioni intere, audio, immagini o dati sensibili. I candidati restano solo in sessione finché li confermi. ' +
+      'A Gemini vanno al massimo tre testi brevi selezionati per il turno corrente. Le emozioni restano separate e temporanee.', 'note'));
 
     var masterLabel = element('label', null, 'checkRow');
     masterToggle = element('input');

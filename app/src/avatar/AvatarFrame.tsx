@@ -232,6 +232,14 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   var PRESETS = ${JSON.stringify(PRESETS)};
   var EMOTIONS = ${JSON.stringify(EMOTIONS)};
   var pending = [];
+  function behaviorGate(activity) {
+    try {
+      var engine = window.__robottinoBehaviorEngine;
+      if (!engine || typeof engine.acquireExternalLease !== 'function') return true;
+      var granted = engine.acquireExternalLease('user', 7000, activity, 'explicit-app-command');
+      return !!(granted && granted.ok);
+    } catch (e) { return false; }
+  }
   function clickSelector(selector) {
     var btn = document.querySelector(selector);
     if (!btn) return false;
@@ -314,7 +322,8 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
         return;
       }
       if (key === 'expression') {
-        if (EXPRESSIONS.indexOf(value) < 0 ||
+        if (!behaviorGate('app-expression')) ok = false;
+        else if (EXPRESSIONS.indexOf(value) < 0 ||
             !clickSelector('[data-expression="' + value + '"]')) ok = false;
         return;
       }
@@ -565,6 +574,7 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   }
   function runCommand(command) {
     if (command.kind === 'motion') {
+      if (!behaviorGate('app-motion')) return true; // safety/lease: consumato, non riprovare
       // Direct allowlisted setter in Personalizzazione: hidden quick-motion
       // buttons must not be the only path for Salta/Abbraccio. Animazioni
       // sheet has visible buttons and falls back to click below.
@@ -572,7 +582,11 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
           window.__robottinoSetMotion(command.value)) return true;
       return clickSelector('[data-motion="' + command.value + '"]');
     }
-    if (command.kind === 'click') return clickSelector(command.selector);
+    if (command.kind === 'click') {
+      if (command.selector.indexOf('[data-expression=') === 0 &&
+          !behaviorGate('app-expression')) return true;
+      return clickSelector(command.selector);
+    }
     if (command.kind === 'comic-toggle') {
       var box = document.getElementById(command.id);
       if (!box) return false;
@@ -586,7 +600,10 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     }
     if (command.kind === 'personalization-patch') return applyPatch(command.patch);
     if (command.kind === 'personalization-section') return openSection(command.section);
-    if (command.kind === 'micro-interaction') return applyMicro(command);
+    if (command.kind === 'micro-interaction') {
+      if (!behaviorGate('app-micro-interaction')) return true;
+      return applyMicro(command);
+    }
     if (command.kind === 'micro-clear') return clearMicro();
     return true;
   }
@@ -770,7 +787,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     setLoadedView(null);
     loadSheet(view).then((html) => {
       if (!cancelled) {
-        setSrcDoc(view === 'gemini' ? withBehaviorEngine(html) : withBridge(html));
+        setSrcDoc(view === 'gemini' ? withBridge(withBehaviorEngine(html)) : withBridge(html));
         setSrcDocView(view);
       }
     });
@@ -847,7 +864,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       ref={iframeRef}
       className="avatar-frame"
       title={view === 'gemini' ? 'Robottino — Gemini voce libera' : view === 'animazioni' ? 'Robottino — animazioni' : 'Robottino — personalizzazione'}
-      allow="microphone; autoplay"
+      allow="microphone; camera; autoplay; accelerometer; gyroscope; magnetometer; ambient-light-sensor"
       srcDoc={srcDoc}
       onLoad={() => {
         if (srcDoc && srcDocView === view) {

@@ -6261,13 +6261,13 @@ scheduleAutoReturn();
         } catch (e) { /* non disponibile/permesso negato: resta DeviceMotion */ }
       }
       if (sensorState.available.gyroscope) trySensor(window.Gyroscope, { frequency:30 }, function(s){
-        sensorState.gyro = { x:(s.x||0)*57.3, y:(s.y||0)*57.3, z:(s.z||0)*57.3 };
+        sensorState.gyro = { x:(s.x||0)*57.3, y:(s.y||0)*57.3, z:(s.z||0)*57.3 }; sensorState.updatedAt = Date.now();
       });
       if (sensorState.available.accelerometer) trySensor(window.Accelerometer, { frequency:30 }, function(s){
         handleSensorMotion(Math.hypot(s.x||0, s.y||0, s.z||0), null);
       });
       if (sensorState.available.light) trySensor(window.AmbientLightSensor, { frequency:2 }, function(s){
-        sensorState.lightLux = Math.round(s.illuminance || 0);
+        sensorState.lightLux = Math.round(s.illuminance || 0); sensorState.updatedAt = Date.now();
         updateSensorDerived();
       });
     }
@@ -6354,7 +6354,7 @@ scheduleAutoReturn();
       if (sample.orientation) handleSensorOrientation(
         sample.orientation.beta, sample.orientation.gamma, sample.orientation.alpha);
       if (sample.motion) handleSensorMotion(sample.motion.accelMag, sample.motion.gyro);
-      if (sample.lightLux != null) { sensorState.lightLux = sample.lightLux; }
+      if (sample.lightLux != null) { sensorState.lightLux = sample.lightLux; sensorState.updatedAt = Date.now(); }
       if (sample.battery) {
         sensorState.batteryLevel = sample.battery.level;
         sensorState.charging = !!sample.battery.charging;
@@ -6364,8 +6364,16 @@ scheduleAutoReturn();
       updateSensorDerived();
       return sensorState;
     }
+    function overlayAllowed(kind) {
+      try {
+        var engine = window.__robottinoBehaviorEngine;
+        return !engine || typeof engine.canApplyOverlay !== 'function' ||
+          engine.canApplyOverlay(kind);
+      } catch (e) { return false; }
+    }
     function applySensorPose(base, dt) {
-      if (!sensorState.enabled || !sensorState.visible) return base;
+      if (!sensorState.enabled || !sensorState.visible || !sensorState.updatedAt ||
+          Date.now() - sensorState.updatedAt > 5000 || !overlayAllowed('sensor')) return base;
       sensorState.shakeEnergy = Math.max(0, sensorState.shakeEnergy - dt * 1.8);
       if (sensorState.stepHz && performance.now() - sensorState.lastStepAt > 2500)
         sensorState.stepHz = 0;
@@ -6467,7 +6475,7 @@ scheduleAutoReturn();
       enabled:false, mock:false, permission:'off', facing:'environment',
       zones:{ left:0, center:0, right:0 }, nearest:'libero', action:'nessuna',
       factor:1, frames:0, lastFrameAt:0, stream:null, timer:null,
-      fallback:'sensori telefono', stoppedChoreography:false
+      fallback:'sensori telefono', stoppedChoreography:false, safetyStopped:false
     };
     function obstacleBarColor(v){ return v > 0.78 ? '#ef4444' : v > 0.55 ? '#facc15' : '#4ade80'; }
     function renderObstacleDetail() {
@@ -6518,10 +6526,25 @@ scheduleAutoReturn();
         : obstacleState.action === 'frena' ? 0.4
         : obstacleState.action.indexOf('sterza') === 0 ? 0.65
         : obstacleState.action === 'passo-laterale' ? 0.8 : 1;
-      if (obstacleState.action === 'stop' && typeof choreography !== 'undefined' && choreography) {
-        clearChoreography();
-        obstacleState.stoppedChoreography = true;
-      }
+      if (obstacleState.action === 'stop') {
+        // Safety completa anche con Auto OFF: coreografia, corpo libero
+        // e animazione ordinaria si fermano, non solo la coreografia.
+        if (typeof choreography !== 'undefined' && choreography) {
+          clearChoreography();
+          obstacleState.stoppedChoreography = true;
+        }
+        clearFreeBodyMotion();
+        if (!obstacleState.safetyStopped) {
+          obstacleState.safetyStopped = true;
+          try {
+            var engine = window.__robottinoBehaviorEngine;
+            if (engine && engine.acquireExternalLease) {
+              engine.acquireExternalLease('safety', 2600, 'obstacle-stop', 'obstacle-stop');
+            }
+          } catch (e) {}
+          setMotion('idle');
+        }
+      } else obstacleState.safetyStopped = false;
       if (obstacleState.action !== prev && obstacleState.action !== 'nessuna')
         pushSensorEvent('ostacolo-' + obstacleState.action);
       renderObstacleDetail();
@@ -6628,12 +6651,27 @@ scheduleAutoReturn();
       obstacleState.permission = 'off';
       obstacleState.zones = { left:0, center:0, right:0 };
       obstacleState.action = 'nessuna'; obstacleState.factor = 1;
-      obstacleState.nearest = 'libero';
+      obstacleState.nearest = 'libero'; obstacleState.safetyStopped = false;
       renderObstacleDetail();
       return { ok:true };
     }
     function applyObstaclePose(base) {
-      if (!obstacleState.enabled || obstacleState.action === 'nessuna') return base;
+      if (!obstacleState.enabled) return base;
+      if (!obstacleState.lastFrameAt || Date.now() - obstacleState.lastFrameAt > 2500) {
+        if (!obstacleState.safetyStopped) {
+          obstacleState.safetyStopped = true;
+          clearChoreography(); clearFreeBodyMotion();
+          try {
+            var engine = window.__robottinoBehaviorEngine;
+            if (engine && engine.acquireExternalLease) {
+              engine.acquireExternalLease('safety', 2600, 'obstacle-stale', 'obstacle-stale');
+            }
+          } catch (e) {}
+          setMotion('idle');
+        }
+        return base;
+      }
+      if (obstacleState.action === 'nessuna' || !overlayAllowed('obstacle')) return base;
       var p = Object.assign({}, base);
       var z = obstacleState.zones;
       if (obstacleState.action === 'stop') {
@@ -6898,7 +6936,8 @@ scheduleAutoReturn();
       return { ok:true };
     }
     function applyScenePose(base) {
-      if (!sceneState.enabled || !sceneState.adaptEnv) return base;
+      if (!sceneState.enabled || !sceneState.adaptEnv || !sceneState.lastFrameAt ||
+          Date.now() - sceneState.lastFrameAt > 5000 || !overlayAllowed('scene')) return base;
       var p = Object.assign({}, base);
       var person = sceneState.objects.find(function(o){ return o.label==='persona'; });
       var animal = sceneState.objects.find(function(o){ return o.label==='animale'; });
@@ -9939,6 +9978,10 @@ scheduleAutoReturn();
   var sessionResumptionHandle = '';
   var pageHidden = !!document.hidden;
   var responseInProgress = false;
+  var responseTimer = null;
+  var oneShotResponseDone = false;
+  var currentTurnTranscript = '';
+  var currentTurnTranscriptAt = 0;
   var inputTranscriptBuffer = '';
   var interimInputTranscript = '';
   var lastLocalCommand = null;
@@ -9956,10 +9999,43 @@ scheduleAutoReturn();
     document.body.dataset.geminiContinuousListening = continuousListening ? '1' : '0';
   }
 
+  function clearResponseTimer() {
+    if (responseTimer) clearTimeout(responseTimer);
+    responseTimer = null;
+  }
+  function endResponse() {
+    clearResponseTimer();
+    if (responseInProgress && !continuousListening) oneShotResponseDone = true;
+    responseInProgress = false;
+  }
+  function beginResponse(timeoutMs) {
+    responseInProgress = true;
+    turnActive = true;
+    clearResponseTimer();
+    responseTimer = setTimeout(function () {
+      responseTimer = null;
+      if (!playbackSources.length) {
+        responseInProgress = false;
+        turnActive = false;
+        endSilentCommandTurn();
+      }
+    }, timeoutMs || 30000);
+  }
+  function clearCurrentTurnTranscript() {
+    currentTurnTranscript = '';
+    currentTurnTranscriptAt = 0;
+  }
+  function currentMemoryQuery() {
+    if (!currentTurnTranscript || !currentTurnTranscriptAt ||
+        Date.now() - currentTurnTranscriptAt > 15000) {
+      clearCurrentTurnTranscript();
+      return '';
+    }
+    return currentTurnTranscript;
+  }
   function beginSilentCommandTurn() {
     silentCommandTurn = true;
-    turnActive = true;
-    responseInProgress = true;
+    beginResponse(20000);
     document.body.dataset.silentCommandTurn = '1';
     // Se Gemini ha già accodato una conferma, non deve sentirsi.
     stopPlayback();
@@ -10019,6 +10095,9 @@ scheduleAutoReturn();
   }
 
   function closeSocketSilently(reason) {
+    endResponse();
+    turnActive = false;
+    clearCurrentTurnTranscript();
     if (!socket) return;
     var oldSocket = socket;
     socket = null;
@@ -10741,19 +10820,41 @@ scheduleAutoReturn();
     return false;
   }
 
-  function notifyBehaviorLease(owner, ttlMs, activity, reasonCode) {
+  function notifyBehaviorLease(owner, ttlMs, activity, reasonCode, channels) {
     try {
       var engine = window.__robottinoBehaviorEngine;
       if (engine && typeof engine.acquireExternalLease === 'function') {
-        return engine.acquireExternalLease(owner, ttlMs, activity, reasonCode);
+        return engine.acquireExternalLease(owner, ttlMs, activity, reasonCode,
+          channels ? { channels: channels } : undefined);
       }
-    } catch (e) {}
+    } catch (e) {
+      return { ok: false, blockedBy: { owner: 'safety', reasonCode: 'lease-error' } };
+    }
+    // Scheda senza motore iniettato: nessun arbitro, ma il cancello
+    // safety ostacoli interno resta imposto da behaviorLeaseGranted.
     return null;
   }
-  function releaseBehaviorLease(owner) {
+  function obstacleSafetyBlocksBody() {
+    try {
+      var api = window.__robottinoObstacles;
+      var state = api && api.abstractForBehavior ? api.abstractForBehavior() : null;
+      return !!(state && state.enabled &&
+        (state.ageMs > 2500 || state.action === 'stop' || state.center > 0.78));
+    } catch (e) { return true; }
+  }
+  function behaviorLeaseGranted(owner, ttlMs, activity, reasonCode, channels) {
+    var needsBody = !channels || channels.indexOf('body') >= 0;
+    if (needsBody && owner !== 'safety' && obstacleSafetyBlocksBody()) {
+      return { ok: false, blockedBy: { owner: 'safety', reasonCode: 'obstacle-safety' } };
+    }
+    var granted = notifyBehaviorLease(owner, ttlMs, activity, reasonCode, channels);
+    if (!granted) return { ok: true, lease: null, noEngine: true };
+    return granted;
+  }
+  function releaseBehaviorLease(idOrOwner) {
     try {
       var engine = window.__robottinoBehaviorEngine;
-      if (engine && typeof engine.release === 'function') engine.release(owner);
+      if (engine && typeof engine.release === 'function') engine.release(idOrOwner);
     } catch (e) {}
   }
 
@@ -10762,7 +10863,7 @@ scheduleAutoReturn();
         window.__robottinoContextualMemory.handleExplicitCommand) {
       var memoryCommand = window.__robottinoContextualMemory.handleExplicitCommand(rawText);
       if (memoryCommand && memoryCommand.handled) {
-        notifyBehaviorLease('user', 3500, 'memory-command', 'explicit-user-command');
+        behaviorLeaseGranted('user', 3500, 'memory-command', 'explicit-user-command', ['none']);
         localCommandPriorityUntil = Math.max(localCommandPriorityUntil, Date.now() + 3500);
         beginSilentCommandTurn();
         return Object.assign({ executed: true, duplicate: false, source: source || 'locale' }, memoryCommand);
@@ -10785,19 +10886,36 @@ scheduleAutoReturn();
         source: source || 'locale'
       };
     }
-    var commandLeaseMs = Math.max(7000, actions.length * 2600 + 4500);
-    notifyBehaviorLease('user', commandLeaseMs, 'local-command', 'explicit-user-command');
+    var hasChoreography = actions.some(function(a) { return a.type === 'choreography'; });
+    var needsBody = actions.some(function(a) {
+      return a.type === 'motion' || a.type === 'choreography' ||
+        a.type === 'emotion' || a.type === 'mixed-emotion';
+    });
+    var commandLeaseMs = hasChoreography ? 21000 :
+      Math.max(7000, actions.length * 2600 + 4500);
+    var granted = behaviorLeaseGranted('user', commandLeaseMs,
+      hasChoreography ? 'user-choreography' : 'local-command',
+      'explicit-user-command', needsBody ? ['body', 'face'] : ['none']);
+    if (!granted.ok) {
+      beginSilentCommandTurn();
+      return { ok: false, executed: false, duplicate: false, silent: true,
+        blockedBy: granted.blockedBy || null, actions: [], source: source || 'locale' };
+    }
     var motionCount = 0;
     var results = actions.map(function(action) {
       if (action.type === 'motion' && motionCount++ > 0) {
-        setTimeout(function() { applyLocalCommandAction(action); }, motionCount * 2600);
+        var delay = motionCount * 2600;
+        setTimeout(function() {
+          // Safety può iniziare durante l'attesa: ricontrolla prima.
+          if (obstacleSafetyBlocksBody()) return;
+          applyLocalCommandAction(action);
+        }, delay);
         return true;
       }
       return applyLocalCommandAction(action);
     });
     var ok = results.every(Boolean);
-    if (ok && actions.some(function(a) { return a.type === 'choreography'; })) {
-      notifyBehaviorLease('user', 21000, 'user-choreography', 'explicit-user-command');
+    if (ok && hasChoreography) {
       localCommandPriorityUntil = Math.max(localCommandPriorityUntil, now + 21000);
     }
     lastLocalCommand = {
@@ -10881,7 +10999,8 @@ scheduleAutoReturn();
     inputTranscriptBuffer = '';
     interimInputTranscript = '';
     if (!text) return null;
-    window.__robottinoLastFinalTranscript = text;
+    currentTurnTranscript = text;
+    currentTurnTranscriptAt = Date.now();
     return executeLocalCommand(text, 'trascrizione-' + (reason || 'finale'));
   }
   function numProp(min, max, description) {
@@ -10906,12 +11025,12 @@ scheduleAutoReturn();
         }
       }, {
         name: 'propose_memory_candidate',
-        description: 'Propone un ricordo locale contestuale utile da preferenza, progetto o abitudine dichiarata esplicitamente da Betty. Non salva: crea solo un candidato che Betty deve confermare nella scheda Memoria. Mai dati sensibili, trascrizioni intere, audio o immagini.',
+        description: 'Propone un ricordo locale contestuale utile da preferenza, progetto o abitudine dichiarata esplicitamente da Betty. Non salva su disco: crea solo un candidato in sessione che Betty deve confermare nella scheda Memoria. Mai dati sensibili, trascrizioni intere, audio o immagini.',
         parameters: {
           type: 'OBJECT',
           properties: {
             category: { type: 'STRING', enum: ['preferenze','progetti','abitudini','impostazioni'] },
-            text: { type: 'STRING', description: 'Ricordo breve e astratto, massimo 180 caratteri' },
+            text: { type: 'STRING', description: 'Testo breve selezionato, massimo 180 caratteri; sarà mostrato a Betty prima di salvarlo' },
             expiresInDays: { type: 'INTEGER', minimum: 1, maximum: 730 },
             confidence: { type: 'NUMBER', minimum: 0, maximum: 0.75 }
           },
@@ -11243,18 +11362,31 @@ scheduleAutoReturn();
         var choreoArgs = call.args || {};
         var choreoInput = choreoArgs.autonomous && window.__robottinoGenerateChoreography
           ? window.__robottinoGenerateChoreography(Date.now()) : choreoArgs;
-        notifyBehaviorLease('gemini', 30000, 'gemini-choreography', 'gemini-tool');
-        result = window.__robottinoSetChoreography
-          ? window.__robottinoSetChoreography(choreoInput)
-          : { ok:false, error:'Coreografia non disponibile' };
-        if (result && result.ok && result.choreography) {
-          notifyBehaviorLease('gemini',
-            Math.max(2500,
-              (Number(result.choreography.duration) || 10) *
-              (Number(result.choreography.loopCount) || 1) * 1000 +
-              (Number(result.choreography.transition) || 0) * 1000 + 1000),
-            'gemini-choreography', 'gemini-tool');
-        } else if (!result || !result.ok) releaseBehaviorLease('gemini');
+        var choreoGrant = behaviorLeaseGranted('gemini', 30000,
+          'gemini-choreography', 'gemini-tool', ['body', 'face']);
+        if (!choreoGrant.ok) {
+          result = { ok:false, executed:false, blockedBy:choreoGrant.blockedBy || null,
+            error:'Coreografia bloccata da priorità utente o safety.' };
+        } else {
+          result = window.__robottinoSetChoreography
+            ? window.__robottinoSetChoreography(choreoInput)
+            : { ok:false, error:'Coreografia non disponibile' };
+          if (result && result.ok && result.choreography) {
+            var renew = behaviorLeaseGranted('gemini',
+              Math.max(2500,
+                (Number(result.choreography.duration) || 10) *
+                (Number(result.choreography.loopCount) || 1) * 1000 +
+                (Number(result.choreography.transition) || 0) * 1000 + 1000),
+              'gemini-choreography', 'gemini-tool', ['body', 'face']);
+            if (!renew.ok) {
+              if (window.__robottinoClearChoreography) window.__robottinoClearChoreography();
+              result = { ok:false, executed:false, blockedBy:renew.blockedBy || null,
+                error:'Coreografia fermata da priorità utente o safety.' };
+            }
+          } else if (!result || !result.ok) {
+            releaseBehaviorLease(choreoGrant.lease ? choreoGrant.lease.id : 'gemini');
+          }
+        }
         if (choreoArgs.silent !== false) {
           beginSilentCommandTurn();
           result = Object.assign({}, result, { silent:true,
@@ -11264,13 +11396,25 @@ scheduleAutoReturn();
               loopCount:result.choreography.loopCount } : null,
             sensorAbstract: window.__robottinoSensors ? window.__robottinoSensors.abstractForGemini() : null,
             sceneAbstract: window.__robottinoScene ? window.__robottinoScene.abstractForGemini() : null,
-            memoryAbstract: window.__robottinoContextualMemory ? window.__robottinoContextualMemory.abstractForGemini(window.__robottinoLastFinalTranscript || '') : null });
+            memoryAbstract: window.__robottinoContextualMemory ? window.__robottinoContextualMemory.abstractForGemini(currentMemoryQuery()) : null });
         }
       } else if (call.name === 'express_emotion') {
-        notifyBehaviorLease('gemini', Math.min(30000, Math.max(2500, (Number((call.args || {}).durationSeconds) || 8) * 1000 + 2000)), 'gemini-expression', 'gemini-tool');
-        result = validateAndApplyTool(call.args || {});
-        if (result && window.__robottinoContextualMemory) result.memoryAbstract = window.__robottinoContextualMemory.abstractForGemini(window.__robottinoLastFinalTranscript || '');
-        if (!result || !result.ok) releaseBehaviorLease('gemini');
+        var expressionGrant = behaviorLeaseGranted('gemini',
+          Math.min(30000, Math.max(2500, (Number((call.args || {}).durationSeconds) || 8) * 1000 + 2000)),
+          'gemini-expression', 'gemini-tool', ['body', 'face']);
+        if (!expressionGrant.ok) {
+          result = { ok:false, executed:false, blockedBy:expressionGrant.blockedBy || null,
+            error:'Espressione bloccata da priorità utente o safety.' };
+        } else {
+          result = validateAndApplyTool(call.args || {});
+          if (result && window.__robottinoContextualMemory) {
+            result.memoryAbstract = window.__robottinoContextualMemory
+              .abstractForGemini(currentMemoryQuery());
+          }
+          if (!result || !result.ok) {
+            releaseBehaviorLease(expressionGrant.lease ? expressionGrant.lease.id : 'gemini');
+          }
+        }
       } else {
         result = { ok: false, error: 'Strumento non consentito' };
       }
@@ -11312,7 +11456,7 @@ scheduleAutoReturn();
         scheduleResumeMic(500);
         return;
       }
-      if (!continuousListening && responseInProgress) {
+      if (!continuousListening && (responseInProgress || oneShotResponseDone)) {
         // Senza Ascolto continuo: una risposta, poi microfono spento.
         stopSession(true);
         return;
@@ -11382,13 +11526,16 @@ scheduleAutoReturn();
     playbackSources.push(source);
     source.onended = function () {
       playbackSources = playbackSources.filter(function (item) { return item !== source; });
-      if (!playbackSources.length && !stopping && state === 'speaking') {
-        // Breve attesa anti-eco, poi ascolto continuo di nuovo attivo.
-        scheduleResumeMic(320);
+      if (!playbackSources.length) {
+        endResponse();
+        if (!stopping && state === 'speaking') {
+          // Breve attesa anti-eco, poi ascolto continuo di nuovo attivo.
+          scheduleResumeMic(320);
+        }
       }
     };
     receivedAudioChunks++;
-    responseInProgress = true;
+    beginResponse(30000);
     clearResumeMicTimer();
     setMicPaused(true);
     if (state !== 'speaking') {
@@ -11440,6 +11587,9 @@ scheduleAutoReturn();
     }
     if (content.interrupted) {
       turnActive = false;
+      endSilentCommandTurn();
+      endResponse();
+      clearCurrentTurnTranscript();
       stopPlayback();
       if (!stopping) scheduleResumeMic(120);
     }
@@ -11463,6 +11613,17 @@ scheduleAutoReturn();
       finalizeInputTranscript('fine-turno');
       turnActive = false;
       endSilentCommandTurn();
+      clearCurrentTurnTranscript();
+      if (!playbackSources.length) endResponse();
+      else {
+        clearResponseTimer();
+        var playbackWaitMs = audioCtx
+          ? Math.max(250, (speakingUntil - audioCtx.currentTime) * 1000 + 500) : 30000;
+        responseTimer = setTimeout(function () {
+          responseTimer = null;
+          if (!playbackSources.length) responseInProgress = false;
+        }, Math.min(30000, playbackWaitMs));
+      }
     }
     if (content.turnComplete && !playbackSources.length && !stopping && state !== 'idle') {
       scheduleResumeMic(280);
@@ -11611,9 +11772,10 @@ scheduleAutoReturn();
     if (release === true) {
       continuousListening = false;
       listeningDesired = false;
-      responseInProgress = false;
-      turnActive = false;
     }
+    endResponse();
+    turnActive = false;
+    clearCurrentTurnTranscript();
     stopping = true;
     setupDone = false;
     mockMode = false;
@@ -11665,7 +11827,10 @@ scheduleAutoReturn();
     if (socketIsConnecting() && Date.now() - socketStartedAt < 12000 &&
         !options.reconnect) return;
     if (options.automatic && !continuousListening) return;
-    if (options.fromGesture || options.continuousSelect) listeningDesired = true;
+    if (options.fromGesture || options.continuousSelect) {
+      listeningDesired = true;
+      oneShotResponseDone = false;
+    }
     if (!listeningDesired) return;
     startInProgress = true;
     startStartedAt = Date.now();
@@ -11728,6 +11893,9 @@ scheduleAutoReturn();
         socket = null;
         setupDone = false;
         turnActive = false;
+        endSilentCommandTurn();
+        endResponse();
+        clearCurrentTurnTranscript();
         if (!stopping && listeningDesired && continuousListening) {
           var code = event && event.code ? ' codice ' + event.code : '';
           scheduleReconnect('Collegamento chiuso', 'riprendo ascolto automaticamente',
