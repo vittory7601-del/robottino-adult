@@ -15,7 +15,9 @@ assert.match(html, /eventAgeMs/);
 assert.match(html, /localCommandPriority:Date\.now\(\) < localCommandPriorityUntil/);
 assert.match(html, /sensorApi\.abstractForBehavior/);
 assert.match(source, /schedule\(500\); \/\/ controlla spesso voce e stop/);
-assert.match(source, /choreographyUntil = Date\.now\(\) \+ 20500/);
+assert.match(source, /choreographyUntil = Date\.now\(\) \+ choreographyDuration/);
+assert.match(source, /Number\(plan\.durationSeconds\)[\s\S]*Number\(plan\.loopCount\)/);
+assert.doesNotMatch(source, /voice\.state === 'listening'/, 'micActive/ascolto non sono un lease');
 
 const listeners = {};
 const timers = new Map();
@@ -48,6 +50,8 @@ const document = {
 const window = {
   addEventListener(name, fn) { listeners['window:' + name] = fn; },
   __robottinoSetMotion(name) { calls.push(name); return true; },
+  __robottinoGenerateChoreography() { return { durationSeconds: 10, loopCount: 2, transitionSeconds: 0.6, tracks: [{ pattern: 'dance' }] }; },
+  __robottinoSetChoreography() { calls.push('set-choreography'); return { ok: true }; },
   __robottinoClearChoreography() { calls.push('clear-choreography'); },
   __robottinoClearFreeBodyMotion() { calls.push('clear-free-body'); },
   __robottinoSensors: {
@@ -93,9 +97,12 @@ assert.equal(engine.getState().mood, 'socievole', 'stato sociale in presenza ril
 assert.ok(calls.includes('wave'), 'saluto alla persona rilevata');
 
 calls.length = 0;
-voiceState = { state: 'listening', micActive: true, silentCommandTurn: false };
+voiceState = { state: 'idle', micActive: true, silentCommandTurn: false, localCommandPriority: false };
+assert.equal(engine._test.voiceHasPriority(), false, 'micActive da solo non blocca l’autonomia');
+voiceState = { state: 'speaking', micActive: true, silentCommandTurn: false, localCommandPriority: false };
+assert.equal(engine._test.voiceHasPriority(), true, 'il parlato Gemini protegge il corpo');
 engine._test.tick();
-assert.equal(calls.length, 0, 'nessuna iniziativa mentre Gemini ascolta');
+assert.equal(calls.length, 0, 'nessun nuovo gesto durante il parlato');
 voiceState = { state: 'idle', micActive: false, silentCommandTurn: false };
 voiceState = { state: 'idle', micActive: false, silentCommandTurn: false, localCommandPriority: true };
 assert.equal(engine._test.voiceHasPriority(), true, 'il lease del comando locale protegge il gesto');
@@ -125,6 +132,20 @@ sensorState = { enabled: true, event: 'nessuno', eventAgeMs: 999999, energy: 0.2
 engine._test.tick();
 assert.equal(engine.getState().mood, 'riposo', 'energia bassa porta a comportamento calmo');
 sensorState = { enabled: false, event: 'nessuno', energy: 0.65 };
+sceneState = { enabled: false, room: 'incerta', roomConfidence: 0, freeSpace: 0.5, objects: [] };
+voiceState = { state: 'idle', micActive: false, silentCommandTurn: false, localCommandPriority: false };
+engine._test.tick(); // porta il contatore al ciclo giocoso successivo
+calls.length = 0;
+engine._test.tick();
+assert.ok(calls.includes('set-choreography'), 'la coreografia viene avviata nel ciclo giocoso');
+calls.length = 0;
+engine._test.tick();
+assert.equal(calls.length, 0, 'il polling non interrompe la coreografia');
+voiceState = { state: 'speaking', micActive: true, silentCommandTurn: false, localCommandPriority: false };
+engine._test.tick();
+assert.ok(calls.includes('clear-choreography'), 'il parlato interrompe la coreografia autonoma');
+assert.ok(!calls.some(name => name !== 'clear-choreography' && name !== 'clear-free-body'), 'nessun nuovo gesto sopra il parlato');
+voiceState = { state: 'idle', micActive: false, silentCommandTurn: false, localCommandPriority: false };
 
 engine.stop();
 assert.equal(engine.getState().enabled, false, 'arresto manuale');
