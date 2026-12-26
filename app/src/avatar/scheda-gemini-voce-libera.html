@@ -12162,7 +12162,7 @@ scheduleAutoReturn();
     calm:['idle','think','look_left','look_right','head_tilt_left','head_tilt_right','stretch','sitting'],
     curious:['look_left','look_right','look_up','think','head_tilt_left','head_tilt_right','tiptoe'],
     friendly:['wave','wave_both','bow','clap','yes','come_here'],
-    playful:['dance','side_step','bounce','twist','celebrate','arms_up','hop'],
+    playful:['dance','side_step','twist','celebrate','arms_up','hop'],
     attentive:['look_left','look_right','think','nod','talk_gesture','point_left','point_right']
   };
 
@@ -12243,7 +12243,7 @@ scheduleAutoReturn();
       return;
     }
     if(w.sensorOn&&/scuot|shake|cadut|atterr/i.test(w.sensorEvent)){
-      applyMotion(w.sensorEvent.toLowerCase().indexOf('cadut')>=0? 'crouch':'quick-recoil');
+      applyMotion(w.sensorEvent.toLowerCase().indexOf('cadut')>=0? 'crouch':'head_tilt_left');
       setStatus('Reagisco al movimento');
       schedule(6500);
       return;
