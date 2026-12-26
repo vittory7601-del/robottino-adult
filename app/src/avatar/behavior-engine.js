@@ -209,6 +209,7 @@
     }
     mood = decision.mood;
     cycle++;
+    choreographyActive = false; // il ciclo precedente ha completato la coreografia prevista
     if (tryChoreography(world, decision)) {
       choreographyActive = true;
       remember('coreografia');
