@@ -5758,8 +5758,11 @@ scheduleAutoReturn();
       var s = Math.abs(Math.floor(seed || Date.now())) % 2147483647 || 12345;
       function rnd(){ s = (s * 48271) % 2147483647; return s / 2147483647; }
       function pick(list){ return list[Math.floor(rnd()*list.length)]; }
-      var sensorCalm = typeof sensorState!=='undefined' && sensorState.enabled && sensorState.energy < 0.35;
-      var sensorWalking = typeof sensorState!=='undefined' && sensorState.enabled && sensorState.stepHz > 0.8;
+      var sensorApi = window.__robottinoSensors;
+      var sensorAbstract = null;
+      try { sensorAbstract = sensorApi && typeof sensorApi.abstractForBehavior === 'function' ? sensorApi.abstractForBehavior() : null; } catch (e) {}
+      var sensorCalm = !!(sensorAbstract && sensorAbstract.enabled && Number(sensorAbstract.energy) < 0.35);
+      var sensorWalking = false;
       var main = sensorCalm ? pick(['sway','breathe','weight-shift','twist'])
         : sensorWalking ? pick(['dance','march','step','bounce'])
         : pick(['dance','step','march','bounce','side-step','twist']);
@@ -6090,7 +6093,7 @@ scheduleAutoReturn();
       lightLux:null, batteryLevel:null, charging:null,
       online:navigator.onLine !== false, visible:!document.hidden,
       energy:0.7, amplitudeScale:1, rhythmScale:1,
-      event:'nessuno', reaction:'nessuna', reactionUntil:0,
+      event:'nessuno', eventAt:0, reaction:'nessuna', reactionUntil:0,
       freeFallSince:0, falling:false, landingAt:0,
       gazeX:0, gazeY:0, lastGazeAt:0, updatedAt:0
     };
@@ -6106,6 +6109,7 @@ scheduleAutoReturn();
       sensorAbstractEvents.push({ event:name, at:now });
       if (sensorAbstractEvents.length > 20) sensorAbstractEvents.shift();
       sensorState.event = name;
+      sensorState.eventAt = now;
       document.body.dataset.sensorEvent = name;
     }
     function sensorEnergyBand() {
@@ -6402,7 +6406,7 @@ scheduleAutoReturn();
       enableMock:function(){ return enableSensors(true); },
       disable:disableSensors, calibrate:calibrateSensors, inject:injectSensorSample,
       getState:function(){ return sensorState; },
-      abstractForBehavior:function(){ return sensorState.enabled ? { enabled:true, event:sensorState.event, energy:sensorState.energy } : { enabled:false }; },
+      abstractForBehavior:function(){ return sensorState.enabled ? { enabled:true, event:sensorState.event, eventAgeMs:sensorState.eventAt ? Math.max(0, Date.now()-sensorState.eventAt) : 999999, energy:sensorState.energy } : { enabled:false }; },
       getAbstractEvents:function(){ return sensorAbstractEvents.slice(); },
       abstractForGemini:function(){
         return sensorState.enabled ? { event:sensorState.event,
@@ -12063,7 +12067,8 @@ scheduleAutoReturn();
     parseLocalCommand: parseLocalCommand,
     freeMockCases: FREE_MOCK_CASES,
     getBehaviorState: function () {
-      return { state:state, micActive:micIsActive(), silentCommandTurn:silentCommandTurn };
+      return { state:state, micActive:micIsActive(), silentCommandTurn:silentCommandTurn,
+        localCommandPriority:Date.now() < localCommandPriorityUntil };
     },
     getState: function () {
       return {
@@ -12452,6 +12457,5 @@ scheduleAutoReturn();
   window.__robottinoAutonomy = window.__robottinoBehaviorEngine;
 })();
 
-</script>
-</body>
+</script></body>
 </html>
