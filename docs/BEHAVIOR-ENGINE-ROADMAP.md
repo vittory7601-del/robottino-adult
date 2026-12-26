@@ -1,6 +1,6 @@
 # Roadmap — evoluzione del Behavior Engine
 
-Stato: **proposta pianificata**, non ancora implementata.  
+Stato: **Fase 0 verificata/corretta e Fase 1 implementata localmente sul branch; Galaxy A15 NON TESTATO.**
 Branch di riferimento: `feat/robottino-behavior-engine`.
 
 ## Obiettivo
@@ -23,7 +23,7 @@ L'ispirazione è concettuale: robot interattivi espressivi come Eilik, macchine 
 
 ## Fasi
 
-### Fase 0 — Consolidamento del motore attuale
+### Fase 0 — Consolidamento del motore attuale ✅
 - Verificare API pubblica, ciclo start/stop, timer, gestione background e priorità della voce.
 - Eseguire la suite reale del progetto, build e controlli statici.
 - Aggiungere test per ripresa dopo background, errori dei bridge, ripetizioni e stop immediato.
@@ -31,7 +31,7 @@ L'ispirazione è concettuale: robot interattivi espressivi come Eilik, macchine 
 
 **Criterio di completamento:** suite e build reali verdi; nessuna attivazione implicita di permessi; anteprima del modello originale verificata.
 
-### Fase 1 — Architettura decisionale ibrida (FSM + Behavior Tree)
+### Fase 1 — Architettura decisionale ibrida (FSM + Behavior Tree) ✅
 - Mantenere la FSM per gli stati globali del personaggio.
 - Introdurre nodi Behavior Tree per priorità: sicurezza/stop, interazione vocale, contesto, iniziativa, riposo.
 - Separare sensori astratti, valutazione del contesto, selezione dell'azione ed esecuzione del movimento.
@@ -83,7 +83,7 @@ L'ispirazione è concettuale: robot interattivi espressivi come Eilik, macchine 
 
 ## Dipendenze e ordine
 
-Ordine consigliato: Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 → Fase 5 → Fase 6.  
+Ordine consigliato: Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 → Fase 5 → Fase 6.
 La Fase 5 dipende dai controlli e dal formato di validazione definiti nelle fasi precedenti; non deve essere anticipata come autonomia senza limiti.
 
 ## Fuori ambito
@@ -95,4 +95,4 @@ La Fase 5 dipende dai controlli e dal formato di validazione definiti nelle fasi
 
 ## Stato iniziale
 
-Il Behavior Engine esistente copre una parte della Fase 0: stati locali semplici, iniziative limitate, priorità vocale e uso di API ambientali astratte. Le fasi 1–6 sono pianificate e **non vanno considerate implementate**.
+Il Behavior Engine copre Fase 0 e Fase 1: contratti astratti con scadenza, polling safety/voce, FSM, Behavior Tree, lease corpo/viso, emozioni simulate tramite contratto Lab e proposte Gemini validate dai bridge esistenti. Fasi 2–6 restano da completare/verificare; in particolare personalità collegata alle impostazioni, memoria autorizzata e prova Galaxy A15.
