@@ -87,7 +87,8 @@
   function setStatus(message) {
     if (status) status.textContent = message;
     if (button) {
-      button.textContent = enabled ? 'Autonomia ON' : 'Autonomia OFF';
+      button.textContent = enabled ? 'Auto ON' : 'Auto OFF';
+      button.setAttribute('title', message);
       button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
     }
     document.body.dataset.robottinoBehavior = enabled ? 'on' : 'off';
@@ -233,14 +234,14 @@
     if (!dock) return false;
     var style = document.createElement('style');
     style.id = 'robottinoBehaviorStyle';
-    style.textContent = '#robottinoBehaviorControls{display:flex;align-items:center;gap:5px;min-width:0;margin-left:2px}#robottinoBehaviorButton{min-height:38px!important;padding:7px 10px!important;border-radius:999px!important;background:#173c79;color:#fff;border:1px solid rgba(255,255,255,.28);font:700 11px system-ui;white-space:nowrap;touch-action:manipulation}#robottinoBehaviorButton[aria-pressed="true"]{background:#176b57;border-color:#8ce5c8}#robottinoBehaviorStatus{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eaf4ff;font:10px system-ui}@media(max-width:390px){#robottinoBehaviorButton{padding:6px 8px!important;font-size:10px}#robottinoBehaviorStatus{max-width:44px}}';
+    style.textContent = '#robottinoBehaviorControls{display:flex;align-items:center;gap:0;min-width:0;margin-left:1px;flex:0 0 auto}#robottinoBehaviorButton{min-height:36px!important;min-width:54px;padding:5px 7px!important;border-radius:999px!important;background:#173c79;color:#fff;border:1px solid rgba(255,255,255,.28);font:700 10px system-ui;white-space:nowrap;touch-action:manipulation}#robottinoBehaviorButton[aria-pressed="true"]{background:#176b57;border-color:#8ce5c8}#robottinoBehaviorStatus{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}';
     document.head.appendChild(style);
     var wrap = document.createElement('div');
     wrap.id = 'robottinoBehaviorControls';
     button = document.createElement('button');
     button.id = 'robottinoBehaviorButton';
     button.type = 'button';
-    button.textContent = 'Autonomia OFF';
+    button.textContent = 'Auto OFF';
     button.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-label', 'Attiva o ferma il comportamento autonomo di Robottino');
     button.addEventListener('click', toggle);
