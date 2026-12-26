@@ -447,7 +447,12 @@ body.panel-open #geminiVoiceDock{top:calc(66px + env(safe-area-inset-top));botto
     <label class="field">Movimenti corpo + viso</label>
     <label class="checkRow"><input type="checkbox" id="faceSync" checked> Sincronizza emozione e sguardo col movimento</label>
     <div class="lab-grid" id="motionGrid"></div>
-    <p class="note">Le 11 animazioni Adult più Guarda sinistra/destra, Pensa, Vieni qui, Raccogli e Ombrello. La maschera segue la testa in ogni posa.</p>
+    <label class="field">Banca movimenti IA</label>
+    <p class="note">Primitive che Gemini compone in coreografie: tocca per anteprima. Range, velocità, accelerazione, equilibrio, collisioni, transizioni e loop sono vincolati automaticamente.</p>
+    <input type="search" id="movementBankSearch" placeholder="Cerca primitiva o categoria" aria-label="Cerca nella banca movimenti" style="width:100%;padding:10px;border-radius:10px;margin:6px 0">
+    <div class="lab-grid" id="movementBankGrid"></div>
+    <pre id="movementBankDetail" class="ai-contract-pre" aria-live="polite"></pre>
+    <p class="note">Animazioni Adult più canali umanoidi scomposti: testa/collo, spalle, gomiti, polsi, dita unite/pollice, colonna, bacino, anche, ginocchia, caviglie e equilibrio. La maschera segue la testa in ogni posa.</p>
   </section>
   <section class="panel" id="panel-aspetto">
     <div class="sliderRow"><div class="top"><span>Grandezza testa</span><span id="headScaleVal">100%</span></div>
@@ -794,7 +799,9 @@ const NEUTRAL_POSE = Object.freeze({
   eyeL: eye(),
   eyeR: eye(),
   gaze: { x: 0, y: 0 },
-  pupil: { size: 1 },
+  pupil: { size: 1 }, pupilL: { size: 1 }, pupilR: { size: 1 },
+  gazeL: { x: 0, y: 0 }, gazeR: { x: 0, y: 0 },
+  cheekL: { blush: 0, size: 1 }, cheekR: { blush: 0, size: 1 },
   iris: { size: 1, brightness: 1 },
   eyelid: { blink: 0, winkL: 0, winkR: 0, heaviness: 0 },
   // Small eyelashes (Betty, 24 Dec 2026): discreet when open, clearer
@@ -820,11 +827,11 @@ const NEUTRAL_POSE = Object.freeze({
   // True neutral mouth (Betty, 25 Dec 2026): an almost straight soft
   // line at rest. A smile appears only with positive emotions; sadness,
   // anger and worry curve down, surprise/fear open into an O.
-  mouth: { curve: 0, open: 0, width: 0.98, asymmetry: 0, y: 0, oShape: 0 },
+  mouth: { curve: 0, open: 0, width: 0.98, asymmetry: 0, x: 0, y: 0, oShape: 0 },
   cheek: { blush: 0, size: 1 },
   // Small triangular nose (Betty, 24 Dec 2026): point 1 = soft
   // rounded triangle, 0 = rounder; scale stays small by clamp.
-  nose: { scale: 1, tilt: 0, point: 1 },
+  nose: { scale: 1, tilt: 0, point: 1, x: 0, y: 0 },
   head: { tilt: 0, pitch: 0, yaw: 0, bobAmp: 0.004, bobFreq: 0.35, swayAmp: 0.003, swayFreq: 0.22 },
   motionAmp: 1
 });
@@ -840,7 +847,10 @@ const POSE_RANGES = {
   'eyeL.arc': [0, 1], 'eyeR.arc': [0, 1],
   'eyeL.flip': [0, 1], 'eyeR.flip': [0, 1],
   'gaze.x': [-1, 1], 'gaze.y': [-1, 1],
-  'pupil.size': [0.5, 1.6],
+  'pupil.size': [0.5, 1.6], 'pupilL.size': [0.5, 1.6], 'pupilR.size': [0.5, 1.6],
+  'gazeL.x': [-1, 1], 'gazeL.y': [-1, 1], 'gazeR.x': [-1, 1], 'gazeR.y': [-1, 1],
+  'cheekL.blush': [0, 1], 'cheekR.blush': [0, 1],
+  'cheekL.size': [0.5, 1.6], 'cheekR.size': [0.5, 1.6],
   'iris.size': [0.6, 1.4], 'iris.brightness': [0.4, 1.8],
   'eyelid.blink': [0, 1], 'eyelid.winkL': [0, 1],
   'eyelid.winkR': [0, 1], 'eyelid.heaviness': [0, 1],
@@ -862,10 +872,11 @@ const POSE_RANGES = {
   'browL.thickness': [0.06, 0.35], 'browR.thickness': [0.06, 0.35],
   'browL.gap': [0.7, 1.8], 'browR.gap': [0.7, 1.8],
   'mouth.curve': [-1, 1], 'mouth.open': [0, 1],
-  'mouth.width': [0.4, 1.5], 'mouth.asymmetry': [-1, 1],
+  'mouth.width': [0.4, 1.5], 'mouth.asymmetry': [-1, 1], 'mouth.x': [-0.6, 0.6],
   'mouth.y': [-0.6, 0.6], 'mouth.oShape': [0, 1],
   'cheek.blush': [0, 1], 'cheek.size': [0.5, 1.6],
   'nose.scale': [0.45, 1.15], 'nose.tilt': [-0.6, 0.6], 'nose.point': [0, 1],
+  'nose.x': [-0.5, 0.5], 'nose.y': [-0.5, 0.5],
   'head.tilt': [-0.5, 0.5], 'head.pitch': [-0.5, 0.5], 'head.yaw': [-0.6, 0.6],
   'head.bobAmp': [0, 0.05], 'head.bobFreq': [0, 3],
   'head.swayAmp': [0, 0.05], 'head.swayFreq': [0, 3],
@@ -3401,7 +3412,7 @@ const cheekMaterial = new THREE.MeshStandardMaterial({
   color: srgb('#f49ac1'), transparent: true, opacity: 0, roughness: 0.7
 });
 const cheeks = [-1, 1].map(side => mesh(face, new THREE.SphereGeometry(1, 12, 9),
-  cheekMaterial, side < 0 ? 'LeftCheek' : 'RightCheek',
+  cheekMaterial.clone(), side < 0 ? 'LeftCheek' : 'RightCheek',
   [side * 0.44, -0.43, 0.372], [0.105, 0.058, 0.014]));
 // Mouth A+B (Betty, 24 Dec 2026): A = small thin luminous smile arc,
 // subordinate to the eyes; B = soft D with dark interior, thin outline and
@@ -3653,7 +3664,7 @@ dolceFace.add(dolceMouth);
 
 const dolceBlushMaterial = pinkMat.clone();
 dolceBlushMaterial.transparent = true;
-const dolceCheeks = [-1, 1].map(side => mesh(dolceFace, new THREE.SphereGeometry(1, 12, 9), dolceBlushMaterial,
+const dolceCheeks = [-1, 1].map(side => mesh(dolceFace, new THREE.SphereGeometry(1, 12, 9), dolceBlushMaterial.clone(),
   side < 0 ? 'DolceLeftBlush' : 'DolceRightBlush',
   [side * 0.50, -0.42, 0.090], [0.125, 0.068, 0.016]));
 head.add(dolceFace);
@@ -3957,6 +3968,13 @@ function applyPose(pose, time) {
   saccade.tx *= 0.985; saccade.ty *= 0.985;
   const gazeX = clamp(pose.gaze.x + gazeCurrent.x + saccade.x, -1, 1);
   const gazeY = clamp(pose.gaze.y + gazeCurrent.y + saccade.y, -1, 1);
+  // Sguardo indipendente per occhio (canali gazeL/gazeR): di default
+  // seguono lo sguardo comune, Gemini può separarli (occhi incrociati,
+  // un occhio guarda Betty e l'altro di lato, ecc.).
+  const gazePerEye = [pose.gazeL, pose.gazeR].map(g => ({
+    x: clamp(gazeX + (g ? g.x : 0), -1, 1),
+    y: clamp(gazeY + (g ? g.y : 0), -1, 1)
+  }));
   const speaking = heldAction === 'parla';
   const speechDt = clamp((now - lastSpeechFrameAt) / 1000, 0, 0.05);
   lastSpeechFrameAt = now;
@@ -3981,8 +3999,9 @@ function applyPose(pose, time) {
     const side = index === 0 ? -1 : 1;
     const ep = eyePoses[index];
     const openness = clamp(ep.open * (1 - lidClosure[index] * 0.92), 0.04, 1.5);
-    eyeGroup.position.set(side * 0.30 + ep.x * 0.05 + gazeX * 0.018,
-      -0.26 + ep.y * 0.05 + gazeY * 0.02, 0.3749);
+    const eyeGaze = gazePerEye[index];
+    eyeGroup.position.set(side * 0.30 + ep.x * 0.05 + eyeGaze.x * 0.018,
+      -0.26 + ep.y * 0.05 + eyeGaze.y * 0.02, 0.3749);
     const arc = arcEyes[index];
     const dot = dotEyes[index];
     const ring = ringEyes[index];
@@ -4006,23 +4025,25 @@ function applyPose(pose, time) {
       updateRoboEye(robo.geometry, sp, side);
       robo.scale.set(sp.scaleX, sp.scaleY, 1);
       robo.rotation.z = ep.tilt * side * 0.35;
-      robo.position.set(gazeX * 0.020, 0.02 + gazeY * 0.018, 0.004);
+      robo.position.set(eyeGaze.x * 0.020, 0.02 + eyeGaze.y * 0.018, 0.004);
     }
     arc.scale.set(ep.width, ep.height * openness, 1);
     arc.rotation.z = ep.tilt * side + ep.flip * Math.PI;
     dot.scale.set(0.070 * ep.width, 0.090 * ep.height * openness, 0.03);
     dot.rotation.z = ep.tilt * side;
-    dot.position.set(gazeX * 0.022, 0.02 + gazeY * 0.02, 0);
+    dot.position.set(eyeGaze.x * 0.022, 0.02 + eyeGaze.y * 0.02, 0);
     if (ring.visible) {
       const rp = donutEyeRenderParams(ep, lidClosure[index], pose.eyeRing);
       ring.scale.set(rp.scaleX, rp.scaleY, 1);
       ring.rotation.z = ep.tilt * side;
-      ring.position.set(gazeX * 0.010, 0.02 + gazeY * 0.012, 0.002);
+      ring.position.set(eyeGaze.x * 0.010, 0.02 + eyeGaze.y * 0.012, 0.002);
       const u = ring.userData;
       u.ringMesh.scale.set(1, 1, rp.tubeScale);
       u.hole.scale.set(rp.holeScale, rp.holeScale, 1);
-      u.ringPupil.position.set(gazeX * rp.pupilTravel,
-        gazeY * rp.pupilTravel * 0.8, 0.010);
+      u.ringPupil.position.set(eyeGaze.x * rp.pupilTravel,
+        eyeGaze.y * rp.pupilTravel * 0.8, 0.010);
+      const pupilScale = (index === 0 ? pose.pupilL : pose.pupilR).size / pose.pupil.size;
+      u.ringPupil.scale.set(0.020 * pupilScale, 0.020 * pupilScale, 0.012);
       u.pupilMatRing.opacity = rp.pupilOpacity;
       u.ringPupil.visible = rp.pupilOpacity > 0.03;
       u.ringHighlight.visible = rp.closure < 0.6;
@@ -4065,14 +4086,19 @@ function applyPose(pose, time) {
 
   nose.scale.set(pose.nose.scale, pose.nose.scale, 1);
   nose.rotation.z = pose.nose.tilt;
-  cheekMaterial.opacity = pose.cheek.blush * 0.75;
-  cheeks.forEach(cheek => cheek.scale.set(
-    0.105 * pose.cheek.size, 0.058 * pose.cheek.size, 0.014));
+  nose.position.x = (pose.nose.x || 0) * 0.03;
+  nose.position.y = (nose.userData.baseY ??= nose.position.y) + (pose.nose.y || 0) * 0.03;
+  cheeks.forEach((cheek, index) => {
+    const cp = index === 0 ? pose.cheekL : pose.cheekR;
+    cheek.material.opacity = Math.max(pose.cheek.blush, cp.blush) * 0.75;
+    const cs = Math.max(pose.cheek.size, cp.size);
+    cheek.scale.set(0.105 * cs, 0.058 * cs, 0.014);
+  });
 
   const mp = speechBlend > 0.001 ? speech.mouth : pose.mouth;
   const openAmount = clamp(mp.open, 0, 1);
   const mr = mouthRenderParams(mp, openAmount);
-  mouthGroup.position.set(mr.asymmetry * 0.016,
+  mouthGroup.position.set(mr.asymmetry * 0.016 + (pose.mouth.x || 0) * 0.03,
     -0.448 + mr.yOffset, 0.3749);
   mouthGroup.rotation.z = mr.asymmetry * 0.14;
   // A: thin smile arc; depth follows |curve|, sign flips smile/frown
@@ -4184,11 +4210,19 @@ function applyPose(pose, time) {
     });
     dolceIrisParts.forEach(part => part.scale.set(
       0.122 * pose.iris.size, 0.132 * pose.iris.size, 0.030));
-    dolcePupilParts.forEach(part => part.scale.set(
-      0.060 * pose.pupil.size, 0.066 * pose.pupil.size, 0.028));
-    [...dolceIrisParts, ...dolcePupilParts, ...dolceHighlightParts].forEach(part => {
-      part.position.x = (part.userData.baseX ??= part.position.x) + gazeX * 0.03;
-      part.position.y = (part.userData.baseY ??= part.position.y) + gazeY * 0.026;
+    dolcePupilParts.forEach((part, index) => {
+      const ps = (index === 0 ? pose.pupilL : pose.pupilR).size;
+      part.scale.set(0.060 * ps, 0.066 * ps, 0.028);
+    });
+    const dolceGazeParts = [
+      ...dolceIrisParts.map((part, i) => [part, i]),
+      ...dolcePupilParts.map((part, i) => [part, i]),
+      ...dolceHighlightParts.map((part, i) => [part, Math.floor(i / 2)])
+    ];
+    dolceGazeParts.forEach(([part, eyeIndex]) => {
+      const g = gazePerEye[eyeIndex] || { x: gazeX, y: gazeY };
+      part.position.x = (part.userData.baseX ??= part.position.x) + g.x * 0.03;
+      part.position.y = (part.userData.baseY ??= part.position.y) + g.y * 0.026;
     });
     irisMat.emissiveIntensity = 0.35 * pose.iris.brightness;
     dolceBrows.forEach((brow, index) => {
@@ -4204,9 +4238,12 @@ function applyPose(pose, time) {
     });
     dolceNose.scale.set(0.72 * pose.nose.scale, 0.72 * pose.nose.scale, 1);
     dolceNose.rotation.z = pose.nose.tilt;
-    dolceBlushMaterial.opacity = 0.35 + pose.cheek.blush * 0.65;
-    dolceCheeks.forEach(cheek => cheek.scale.set(
-      0.125 * pose.cheek.size, 0.068 * pose.cheek.size, 0.016));
+    dolceCheeks.forEach((cheek, index) => {
+      const cp = index === 0 ? pose.cheekL : pose.cheekR;
+      cheek.material.opacity = 0.35 + Math.max(pose.cheek.blush, cp.blush) * 0.65;
+      const cs = Math.max(pose.cheek.size, cp.size);
+      cheek.scale.set(0.125 * cs, 0.068 * cs, 0.016);
+    });
     // Dolce: selected shape is only a positive accent. Neutral is a
     // soft straight line, sadness a frown, speech a small oval that
     // follows the same envelope as Con viso and closes in pauses/end.
@@ -4429,7 +4466,49 @@ function normalizeFreeExpression(input) {
       headYaw: n(face.headYaw, 0, -0.5, 0.5, 'face.headYaw'),
       headBob: n(face.headBob, 0.25, 0, 1, 'face.headBob'),
       headSway: n(face.headSway, 0.2, 0, 1, 'face.headSway'),
-      motionAmp: n(face.motionAmp, 0.8, 0, 1.4, 'face.motionAmp')
+      motionAmp: n(face.motionAmp, 0.8, 0, 1.4, 'face.motionAmp'),
+      // Canali indipendenti sinistra/destra (null = segue il canale comune)
+      eyeOpenLeft: face.eyeOpenLeft == null ? null : n(face.eyeOpenLeft, 0.72, 0, 1, 'face.eyeOpenLeft'),
+      eyeOpenRight: face.eyeOpenRight == null ? null : n(face.eyeOpenRight, 0.72, 0, 1, 'face.eyeOpenRight'),
+      eyeWidthLeft: face.eyeWidthLeft == null ? null : n(face.eyeWidthLeft, 1, 0.65, 1.35, 'face.eyeWidthLeft'),
+      eyeWidthRight: face.eyeWidthRight == null ? null : n(face.eyeWidthRight, 1, 0.65, 1.35, 'face.eyeWidthRight'),
+      eyeHeightLeft: face.eyeHeightLeft == null ? null : n(face.eyeHeightLeft, 1, 0.55, 1.4, 'face.eyeHeightLeft'),
+      eyeHeightRight: face.eyeHeightRight == null ? null : n(face.eyeHeightRight, 1, 0.55, 1.4, 'face.eyeHeightRight'),
+      eyeArcLeft: face.eyeArcLeft == null ? null : n(face.eyeArcLeft, 0, 0, 1, 'face.eyeArcLeft'),
+      eyeArcRight: face.eyeArcRight == null ? null : n(face.eyeArcRight, 0, 0, 1, 'face.eyeArcRight'),
+      eyeTiltLeft: n(face.eyeTiltLeft, 0, -1, 1, 'face.eyeTiltLeft'),
+      eyeTiltRight: n(face.eyeTiltRight, 0, -1, 1, 'face.eyeTiltRight'),
+      eyeXLeft: n(face.eyeXLeft, 0, -1, 1, 'face.eyeXLeft'),
+      eyeXRight: n(face.eyeXRight, 0, -1, 1, 'face.eyeXRight'),
+      eyeYLeft: n(face.eyeYLeft, 0, -1, 1, 'face.eyeYLeft'),
+      eyeYRight: n(face.eyeYRight, 0, -1, 1, 'face.eyeYRight'),
+      gazeXLeft: n(face.gazeXLeft, 0, -1, 1, 'face.gazeXLeft'),
+      gazeXRight: n(face.gazeXRight, 0, -1, 1, 'face.gazeXRight'),
+      gazeYLeft: n(face.gazeYLeft, 0, -1, 1, 'face.gazeYLeft'),
+      gazeYRight: n(face.gazeYRight, 0, -1, 1, 'face.gazeYRight'),
+      pupilSizeLeft: face.pupilSizeLeft == null ? null : n(face.pupilSizeLeft, 1, 0.55, 1.45, 'face.pupilSizeLeft'),
+      pupilSizeRight: face.pupilSizeRight == null ? null : n(face.pupilSizeRight, 1, 0.55, 1.45, 'face.pupilSizeRight'),
+      browLiftLeft: face.browLiftLeft == null ? null : n(face.browLiftLeft, 0, -1, 1, 'face.browLiftLeft'),
+      browLiftRight: face.browLiftRight == null ? null : n(face.browLiftRight, 0, -1, 1, 'face.browLiftRight'),
+      browInnerLeft: face.browInnerLeft == null ? null : n(face.browInnerLeft, 0, -1, 1, 'face.browInnerLeft'),
+      browInnerRight: face.browInnerRight == null ? null : n(face.browInnerRight, 0, -1, 1, 'face.browInnerRight'),
+      browOuterLeft: face.browOuterLeft == null ? null : n(face.browOuterLeft, 0, -1, 1, 'face.browOuterLeft'),
+      browOuterRight: face.browOuterRight == null ? null : n(face.browOuterRight, 0, -1, 1, 'face.browOuterRight'),
+      browCurveLeft: face.browCurveLeft == null ? null : n(face.browCurveLeft, 0.2, -1, 1, 'face.browCurveLeft'),
+      browCurveRight: face.browCurveRight == null ? null : n(face.browCurveRight, 0.2, -1, 1, 'face.browCurveRight'),
+      cheekBlushLeft: face.cheekBlushLeft == null ? null : n(face.cheekBlushLeft, 0, 0, 1, 'face.cheekBlushLeft'),
+      cheekBlushRight: face.cheekBlushRight == null ? null : n(face.cheekBlushRight, 0, 0, 1, 'face.cheekBlushRight'),
+      cheekSizeLeft: face.cheekSizeLeft == null ? null : n(face.cheekSizeLeft, 1, 0.6, 1.45, 'face.cheekSizeLeft'),
+      cheekSizeRight: face.cheekSizeRight == null ? null : n(face.cheekSizeRight, 1, 0.6, 1.45, 'face.cheekSizeRight'),
+      eyelashAmount: n(face.eyelashAmount, 1, 0, 1.15, 'face.eyelashAmount'),
+      eyelashLength: n(face.eyelashLength, 1, 0.45, 1.25, 'face.eyelashLength'),
+      eyelashCurl: n(face.eyelashCurl, 0, -1, 1, 'face.eyelashCurl'),
+      eyeRingThickness: n(face.eyeRingThickness, 1, 0.55, 1.45, 'face.eyeRingThickness'),
+      eyeRingHole: n(face.eyeRingHole, 1, 0.55, 1.3, 'face.eyeRingHole'),
+      mouthX: n(face.mouthX, 0, -0.6, 0.6, 'face.mouthX'),
+      noseX: n(face.noseX, 0, -0.5, 0.5, 'face.noseX'),
+      noseY: n(face.noseY, 0, -0.5, 0.5, 'face.noseY'),
+      nosePoint: n(face.nosePoint, 1, 0, 1, 'face.nosePoint')
     },
     effects: Array.isArray(data.effects) ? data.effects.slice(0, 2) : null
   };
@@ -4444,14 +4523,20 @@ function resolveFreeExpression(intent) {
   const base = intent.presetPrimary
     ? makePose(EMOTION_CATALOG[intent.presetPrimary].pose) : makePose();
   const open = 0.08 + f.eyeOpen * 1.32;
+  const openL = f.eyeOpenLeft == null ? open : 0.08 + f.eyeOpenLeft * 1.32;
+  const openR = f.eyeOpenRight == null ? open : 0.08 + f.eyeOpenRight * 1.32;
   const asym = f.eyeAsymmetry * 0.28;
   const browAsym = f.browAsymmetry * 0.45;
   const target = clampPose({
     ...base,
-    eyeL: { ...base.eyeL, open: open - asym, width: f.eyeWidth, height: f.eyeHeight,
-      arc: f.eyeArc, flip: f.eyeArc > 0.65 && f.eyeOpen < 0.35 ? 1 : 0 },
-    eyeR: { ...base.eyeR, open: open + asym, width: f.eyeWidth, height: f.eyeHeight,
-      arc: f.eyeArc, flip: f.eyeArc > 0.65 && f.eyeOpen < 0.35 ? 1 : 0 },
+    eyeL: { ...base.eyeL, open: openL - asym,
+      width: f.eyeWidthLeft ?? f.eyeWidth, height: f.eyeHeightLeft ?? f.eyeHeight,
+      arc: f.eyeArcLeft ?? f.eyeArc, tilt: f.eyeTiltLeft, x: f.eyeXLeft * 0.6, y: f.eyeYLeft * 0.6,
+      flip: (f.eyeArcLeft ?? f.eyeArc) > 0.65 && (f.eyeOpenLeft ?? f.eyeOpen) < 0.35 ? 1 : 0 },
+    eyeR: { ...base.eyeR, open: openR + asym,
+      width: f.eyeWidthRight ?? f.eyeWidth, height: f.eyeHeightRight ?? f.eyeHeight,
+      arc: f.eyeArcRight ?? f.eyeArc, tilt: f.eyeTiltRight, x: f.eyeXRight * 0.6, y: f.eyeYRight * 0.6,
+      flip: (f.eyeArcRight ?? f.eyeArc) > 0.65 && (f.eyeOpenRight ?? f.eyeOpen) < 0.35 ? 1 : 0 },
     simpleEyeL: { top: clamp(1 - f.eyeOpen, 0, 0.9),
       bottom: clamp(f.eyeArc * 0.55 + f.eyelidHeaviness * 0.18, 0, 0.85),
       topTilt: clamp(-f.browInner * 0.8 - asym, -1, 1),
@@ -4465,19 +4550,29 @@ function resolveFreeExpression(intent) {
       curve: clamp(f.eyeArc * 0.9 - f.eyelidHeaviness * 0.25, -1, 1),
       radius: clamp(0.38 + f.eyeOpen * 0.55, 0.3, 1) },
     gaze: { x: f.gazeX, y: f.gazeY },
+    gazeL: { x: f.gazeXLeft, y: f.gazeYLeft },
+    gazeR: { x: f.gazeXRight, y: f.gazeYRight },
     pupil: { size: f.pupilSize },
+    pupilL: { size: f.pupilSizeLeft ?? f.pupilSize },
+    pupilR: { size: f.pupilSizeRight ?? f.pupilSize },
+    eyelashes: { amount: f.eyelashAmount, length: f.eyelashLength, curl: f.eyelashCurl },
+    eyeRing: { thickness: f.eyeRingThickness, hole: f.eyeRingHole },
     iris: { size: clamp(f.pupilSize, 0.65, 1.35), brightness: f.irisBrightness },
     eyelid: { blink: 0, winkL: f.winkLeft, winkR: f.winkRight, heaviness: f.eyelidHeaviness },
-    browL: { ...base.browL, lift: f.browLift * 0.95 - browAsym,
-      innerTilt: f.browInner, outerTilt: f.browOuter, curve: f.browCurve,
-      length: 1, thickness: 0.18, gap: clamp(1 + f.browLift * 0.28, 0.78, 1.35) },
-    browR: { ...base.browR, lift: f.browLift * 0.95 + browAsym,
-      innerTilt: f.browInner, outerTilt: f.browOuter, curve: f.browCurve,
-      length: 1, thickness: 0.18, gap: clamp(1 + f.browLift * 0.28, 0.78, 1.35) },
+    browL: { ...base.browL, lift: (f.browLiftLeft ?? f.browLift) * 0.95 - browAsym,
+      innerTilt: f.browInnerLeft ?? f.browInner, outerTilt: f.browOuterLeft ?? f.browOuter,
+      curve: f.browCurveLeft ?? f.browCurve,
+      length: 1, thickness: 0.18, gap: clamp(1 + (f.browLiftLeft ?? f.browLift) * 0.28, 0.78, 1.35) },
+    browR: { ...base.browR, lift: (f.browLiftRight ?? f.browLift) * 0.95 + browAsym,
+      innerTilt: f.browInnerRight ?? f.browInner, outerTilt: f.browOuterRight ?? f.browOuter,
+      curve: f.browCurveRight ?? f.browCurve,
+      length: 1, thickness: 0.18, gap: clamp(1 + (f.browLiftRight ?? f.browLift) * 0.28, 0.78, 1.35) },
     mouth: { curve: f.mouthCurve, open: f.mouthOpen, width: f.mouthWidth,
-      asymmetry: f.mouthAsymmetry, y: f.mouthY, oShape: f.mouthO },
+      asymmetry: f.mouthAsymmetry, x: f.mouthX, y: f.mouthY, oShape: f.mouthO },
     cheek: { blush: f.cheekBlush, size: f.cheekSize },
-    nose: { scale: f.noseScale, tilt: f.noseTilt, point: 1 },
+    cheekL: { blush: f.cheekBlushLeft ?? f.cheekBlush, size: f.cheekSizeLeft ?? f.cheekSize },
+    cheekR: { blush: f.cheekBlushRight ?? f.cheekBlush, size: f.cheekSizeRight ?? f.cheekSize },
+    nose: { scale: f.noseScale, tilt: f.noseTilt, point: f.nosePoint, x: f.noseX, y: f.noseY },
     head: { tilt: f.headTilt, pitch: f.headPitch, yaw: f.headYaw,
       bobAmp: 0.002 + f.headBob * 0.018, bobFreq: 0.3 + f.headBob * 1.1,
       swayAmp: 0.001 + f.headSway * 0.016, swayFreq: 0.2 + f.headSway * 0.8 },
@@ -5083,7 +5178,19 @@ scheduleAutoReturn();
     // partire anche da Personalizza (stanza/sfondi/fumetto attivi)
     // quando Betty usa il pannello Movimenti dell'app. Gli altri
     // pulsanti sono nascosti e servono solo al bridge dell'app.
-    var labels = { idle: 'Fermo', wave: 'Saluta', walking: 'Cammina', dance: 'Balla', jump: 'Salta', yes: 'Sì', no: 'No', bow: 'Inchino', sitting: 'Seduto', bravo: 'Bravo', hug: 'Abbraccio', look_left: 'Guarda sinistra', look_right: 'Guarda destra', think: 'Pensa', come_here: 'Vieni qui', pick_object: 'Raccogli', umbrella: 'Ombrello' };
+    var labels = { idle: 'Fermo', wave: 'Saluta', walking: 'Cammina', dance: 'Balla', jump: 'Salta', yes: 'Sì', no: 'No', bow: 'Inchino', sitting: 'Seduto', bravo: 'Bravo', hug: 'Abbraccio', look_left: 'Guarda sinistra', look_right: 'Guarda destra', think: 'Pensa', come_here: 'Vieni qui', pick_object: 'Raccogli', umbrella: 'Ombrello',
+      clap: 'Applaudi', wave_both: 'Saluta due mani', arms_up: 'Braccia in alto',
+      shrug: 'Alza spalle', point_left: 'Indica sinistra', point_right: 'Indica destra',
+      talk_gesture: 'Gesticola', side_step: 'Passo laterale', march: 'Marcia',
+      kick: 'Calcia', tiptoe: 'In punta di piedi', spin: 'Gira su te stesso',
+      stretch: 'Stirati', balance: 'Equilibrio', hop: 'Saltella un piede',
+      crouch: 'Accovacciati', twist: 'Ruota busto', lean_left: 'Inclinati sinistra',
+      lean_right: 'Inclinati destra', look_up: 'Guarda su', look_down: 'Guarda giù',
+      head_tilt_left: 'Testa sinistra', head_tilt_right: 'Testa destra',
+      legs_apart: 'Gambe aperte', legs_together: 'Piedi uniti',
+      wrist_wave: 'Muovi polsi', ankle_tap: 'Muovi caviglie',
+      celebrate: 'Festeggia', reach_left: 'Raggiungi sinistra',
+      reach_right: 'Raggiungi destra', push: 'Spingi', pull: 'Tira' };
     var quickMotions = { idle: true, wave: true, dance: true };
     var btns = document.getElementById('btns');
     // Bridge app: imposta il movimento direttamente, senza dipendere dal
@@ -5100,11 +5207,28 @@ scheduleAutoReturn();
       hug: ['tenerezza', 0, 0],
       look_left: ['interesse', -1, 0], look_right: ['interesse', 1, 0],
       think: ['pensiero', -0.45, 0.45], come_here: ['felice', 0, 0],
-      pick_object: ['concentrazione', 0, -0.55], umbrella: ['calmo', 0, 0.4]
+      pick_object: ['concentrazione', 0, -0.55], umbrella: ['calmo', 0, 0.4],
+      clap: ['gioia', 0, 0.1], wave_both: ['entusiasmo', 0, 0.2],
+      arms_up: ['entusiasmo', 0, 0.3], shrug: ['confusione', 0, 0],
+      point_left: ['interesse', -1, 0], point_right: ['interesse', 1, 0],
+      talk_gesture: ['interesse', 0, 0], side_step: ['felice', 0, 0],
+      march: ['concentrazione', 0, 0], kick: ['entusiasmo', 0, 0],
+      tiptoe: ['curiosita', 0, 0.4], spin: ['gioia', 0, 0.2],
+      stretch: ['calmo', 0, 0.3], balance: ['concentrazione', 0, 0],
+      hop: ['gioia', 0, 0.2], crouch: ['curiosita', 0, -0.4],
+      twist: ['curiosita', 0, 0], lean_left: ['interesse', -0.6, 0],
+      lean_right: ['interesse', 0.6, 0], look_up: ['meraviglia', 0, 1],
+      look_down: ['pensiero', 0, -1], head_tilt_left: ['tenerezza', -0.4, 0],
+      head_tilt_right: ['tenerezza', 0.4, 0], legs_apart: ['orgoglio', 0, 0],
+      legs_together: ['calmo', 0, 0], wrist_wave: ['felice', 0, 0],
+      ankle_tap: ['felice', 0, -0.3], celebrate: ['gioia', 0, 0.3],
+      reach_left: ['interesse', -0.7, 0.1], reach_right: ['interesse', 0.7, 0.1],
+      push: ['concentrazione', 0, 0], pull: ['concentrazione', 0, 0]
     };
     function setMotion(name){
       if (!Object.prototype.hasOwnProperty.call(labels, name)) return false;
       freeBodyMotion = null;
+      if (typeof choreography !== 'undefined') choreography = null;
       if (name !== motion) {
         previousMotion = motion;
         previousMotionStarted = motionStarted;
@@ -5133,15 +5257,31 @@ scheduleAutoReturn();
     // ritmo; qui ogni canale è limitato a escursioni già usate dalle
     // animazioni Adult, così non può deformare o rompere il personaggio.
     var FREE_BODY_LIMITS = {
-      rootX:[-0.14,0.14], rootY:[-0.36,0.32], rootYaw:[-0.65,0.65],
-      torsoPitch:[-0.28,0.65], torsoRoll:[-0.38,0.38], squash:[0,0.03],
-      headY:[-0.05,0.05], headPitch:[-0.5,0.6], headYaw:[-0.7,0.7], headRoll:[-0.45,0.45],
-      leftArmX:[-2.25,0.85], leftArmY:[-1.65,1.65], leftArmZ:[-2.45,0.45],
-      rightArmX:[-2.25,0.85], rightArmY:[-1.65,1.65], rightArmZ:[-0.45,2.45],
-      leftElbowX:[-2.6,0.95], leftElbowY:[-1.6,1.6], leftElbowZ:[-1.25,1.25],
-      rightElbowX:[-2.6,0.95], rightElbowY:[-1.6,1.6], rightElbowZ:[-1.25,1.25],
-      leftLegX:[-1.3,0.75], rightLegX:[-1.3,0.75],
-      leftKneeX:[0,0.9], rightKneeX:[0,0.9]
+      rootX:[-0.16,0.16], rootY:[-0.36,0.34], rootZ:[-0.16,0.16], rootYaw:[-3.2,3.2],
+      torsoPitch:[-0.30,0.65], torsoRoll:[-0.40,0.40], torsoYaw:[-0.65,0.65],
+      pelvisPitch:[-0.35,0.35], pelvisRoll:[-0.35,0.35], pelvisYaw:[-0.55,0.55],
+      pelvisX:[-0.08,0.08], pelvisZ:[-0.08,0.08], squash:[0,0.03],
+      headX:[-0.07,0.07], headY:[-0.06,0.06], headZ:[-0.07,0.07],
+      headPitch:[-0.55,0.65], headYaw:[-0.75,0.75], headRoll:[-0.50,0.50],
+      neckPitch:[-0.35,0.35], neckYaw:[-0.45,0.45], neckRoll:[-0.30,0.30],
+      leftShoulderLift:[-0.05,0.09], rightShoulderLift:[-0.05,0.09],
+      leftShoulderForward:[-0.07,0.09], rightShoulderForward:[-0.07,0.09],
+      leftArmX:[-2.35,0.90], leftArmY:[-1.70,1.70], leftArmZ:[-2.55,0.55],
+      rightArmX:[-2.35,0.90], rightArmY:[-1.70,1.70], rightArmZ:[-0.55,2.55],
+      leftElbowX:[-2.65,0.95], leftElbowY:[-1.65,1.65], leftElbowZ:[-1.30,1.30],
+      rightElbowX:[-2.65,0.95], rightElbowY:[-1.65,1.65], rightElbowZ:[-1.30,1.30],
+      leftWristX:[-1.25,1.25], leftWristY:[-1.10,1.10], leftWristZ:[-0.80,0.80],
+      rightWristX:[-1.25,1.25], rightWristY:[-1.10,1.10], rightWristZ:[-0.80,0.80],
+      leftFingerCurl:[0,1], rightFingerCurl:[0,1],
+      leftThumbCurl:[0,1], rightThumbCurl:[0,1],
+      leftLegX:[-1.35,0.80], rightLegX:[-1.35,0.80],
+      leftLegY:[-0.70,0.70], rightLegY:[-0.70,0.70],
+      leftLegZ:[-0.65,0.35], rightLegZ:[-0.35,0.65],
+      leftKneeX:[0,0.95], rightKneeX:[0,0.95],
+      leftKneeY:[-0.30,0.30], rightKneeY:[-0.30,0.30],
+      leftAnkleX:[-0.85,0.85], rightAnkleX:[-0.85,0.85],
+      leftAnkleY:[-0.55,0.55], rightAnkleY:[-0.55,0.55],
+      leftAnkleZ:[-0.50,0.50], rightAnkleZ:[-0.50,0.50]
     };
     function freeBodyNum(value, fallback, min, max, field, warnings) {
       if (value === undefined || value === null) return fallback;
@@ -5151,6 +5291,7 @@ scheduleAutoReturn();
       if (out !== number) warnings.push(field + ': limitato a ' + out + '.');
       return out;
     }
+    var FREE_BODY_PATTERNS = ['static','breathe','pulse','sway','bounce','alternate','step','nod','shake','reach','crouch','turn','clap','wave','talk','shrug','side-step','march','run','kick','tiptoe','spin','stretch','balance','hop','twist','point','beckon','push','pull','grasp','throw','bow','sit','jump','dance','look-around','weight-shift'];
     function setFreeBodyMotion(input) {
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
         return { ok:false, error:'body: serve un oggetto.' };
@@ -5160,45 +5301,101 @@ scheduleAutoReturn();
       function d(value, fallback, min, max, field) {
         return freeBodyNum(value, fallback, min, max, field, warnings) * deg;
       }
-      var patterns = ['static','breathe','pulse','sway','bounce','alternate','step','nod','shake','reach','crouch','turn'];
-      var pattern = patterns.indexOf(input.pattern) >= 0 ? input.pattern : 'breathe';
-      if (input.pattern && pattern !== input.pattern) warnings.push('body.pattern: usato breathe.');
+      function normalizePattern(raw, index) {
+        var item = typeof raw === 'string' ? { name: raw } :
+          (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {});
+        var name = FREE_BODY_PATTERNS.indexOf(item.name) >= 0 ? item.name : null;
+        if (!name) { warnings.push('body.patterns[' + index + ']: usato breathe.'); name = 'breathe'; }
+        return {
+          name: name,
+          weight: freeBodyNum(item.weight, 1, 0, 1.5, 'body.patterns[' + index + '].weight', warnings),
+          phaseOffset: freeBodyNum(item.phaseOffset, 0, -6.3, 6.3, 'body.patterns[' + index + '].phaseOffset', warnings),
+          rhythmMultiplier: freeBodyNum(item.rhythmMultiplier, 1, 0.1, 3, 'body.patterns[' + index + '].rhythmMultiplier', warnings)
+        };
+      }
+      var rawPatterns = Array.isArray(input.patterns) && input.patterns.length
+        ? input.patterns.slice(0, 4)
+        : [input.pattern || 'breathe'];
+      if (Array.isArray(input.patterns) && input.patterns.length > 4) {
+        warnings.push('body.patterns: massimo quattro pattern combinati; tenuti i primi quattro.');
+      }
+      var patternItems = rawPatterns.map(normalizePattern);
       var spec = {
         name: String(input.name || 'Movimento libero').replace(/[<>&"'`]/g,'').slice(0,64),
         description: String(input.description || '').replace(/[<>&"'`]/g,'').slice(0,180),
-        pattern: pattern,
+        pattern: patternItems[0].name,
+        patterns: patternItems,
         duration: freeBodyNum(input.durationSeconds, 8, 0.5, 30, 'body.durationSeconds', warnings),
         transition: freeBodyNum(input.transitionSeconds, 0.7, 0.1, 3, 'body.transitionSeconds', warnings),
         rhythmHz: freeBodyNum(input.rhythmHz, 0.7, 0, 3, 'body.rhythmHz', warnings),
         amplitude: freeBodyNum(input.amplitude, 0.65, 0, 1, 'body.amplitude', warnings),
         started: elapsed,
         pose: {
-          rootX: freeBodyNum(input.rootX, 0, -0.14, 0.14, 'body.rootX', warnings),
-          rootY: freeBodyNum(input.rootY, 0, -0.36, 0.32, 'body.rootY', warnings),
-          rootYaw: d(input.rootYawDeg, 0, -37, 37, 'body.rootYawDeg'),
-          torsoPitch: d(input.postureLeanDeg, 0, -16, 37, 'body.postureLeanDeg'),
-          torsoRoll: d(input.postureRollDeg, 0, -22, 22, 'body.postureRollDeg'),
+          rootX: freeBodyNum(input.rootX, 0, -0.16, 0.16, 'body.rootX', warnings),
+          rootY: freeBodyNum(input.rootY, 0, -0.36, 0.34, 'body.rootY', warnings),
+          rootZ: freeBodyNum(input.rootZ, 0, -0.16, 0.16, 'body.rootZ', warnings),
+          rootYaw: d(input.rootYawDeg, 0, -183, 183, 'body.rootYawDeg'),
+          torsoPitch: d(input.postureLeanDeg, 0, -17, 37, 'body.postureLeanDeg'),
+          torsoRoll: d(input.postureRollDeg, 0, -23, 23, 'body.postureRollDeg'),
+          torsoYaw: d(input.torsoYawDeg, 0, -37, 37, 'body.torsoYawDeg'),
+          pelvisPitch: d(input.pelvisPitchDeg, 0, -20, 20, 'body.pelvisPitchDeg'),
+          pelvisRoll: d(input.pelvisRollDeg, 0, -20, 20, 'body.pelvisRollDeg'),
+          pelvisYaw: d(input.pelvisYawDeg, 0, -32, 32, 'body.pelvisYawDeg'),
+          pelvisX: freeBodyNum(input.pelvisX, 0, -0.08, 0.08, 'body.pelvisX', warnings),
+          pelvisZ: freeBodyNum(input.pelvisZ, 0, -0.08, 0.08, 'body.pelvisZ', warnings),
           squash: freeBodyNum(input.squash, 0, 0, 0.03, 'body.squash', warnings),
-          headY: freeBodyNum(input.headY, 0, -0.05, 0.05, 'body.headY', warnings),
-          headPitch: d(input.headPitchDeg, 0, -29, 34, 'body.headPitchDeg'),
-          headYaw: d(input.headYawDeg, 0, -40, 40, 'body.headYawDeg'),
-          headRoll: d(input.headRollDeg, 0, -26, 26, 'body.headRollDeg'),
-          leftArmX: d(input.leftArmForwardDeg, 0, -129, 49, 'body.leftArmForwardDeg'),
-          leftArmY: d(input.leftArmTurnDeg, 0, -95, 95, 'body.leftArmTurnDeg'),
-          leftArmZ: -Math.abs(d(input.leftArmRaiseDeg, 4, -20, 140, 'body.leftArmRaiseDeg')),
-          rightArmX: d(input.rightArmForwardDeg, 0, -129, 49, 'body.rightArmForwardDeg'),
-          rightArmY: d(input.rightArmTurnDeg, 0, -95, 95, 'body.rightArmTurnDeg'),
-          rightArmZ: Math.abs(d(input.rightArmRaiseDeg, 4, -20, 140, 'body.rightArmRaiseDeg')),
-          leftElbowX: -Math.abs(d(input.leftElbowBendDeg, 6, 0, 149, 'body.leftElbowBendDeg')),
-          leftElbowY: d(input.leftElbowTurnDeg, 0, -92, 92, 'body.leftElbowTurnDeg'),
-          leftElbowZ: d(input.leftElbowSideDeg, 0, -72, 72, 'body.leftElbowSideDeg'),
-          rightElbowX: -Math.abs(d(input.rightElbowBendDeg, 6, 0, 149, 'body.rightElbowBendDeg')),
-          rightElbowY: d(input.rightElbowTurnDeg, 0, -92, 92, 'body.rightElbowTurnDeg'),
-          rightElbowZ: d(input.rightElbowSideDeg, 0, -72, 72, 'body.rightElbowSideDeg'),
-          leftLegX: d(input.leftLegForwardDeg, 0, -75, 43, 'body.leftLegForwardDeg'),
-          rightLegX: d(input.rightLegForwardDeg, 0, -75, 43, 'body.rightLegForwardDeg'),
-          leftKneeX: Math.abs(d(input.leftKneeBendDeg, 0, 0, 52, 'body.leftKneeBendDeg')),
-          rightKneeX: Math.abs(d(input.rightKneeBendDeg, 0, 0, 52, 'body.rightKneeBendDeg'))
+          headX: freeBodyNum(input.headX, 0, -0.07, 0.07, 'body.headX', warnings),
+          headY: freeBodyNum(input.headY, 0, -0.06, 0.06, 'body.headY', warnings),
+          headZ: freeBodyNum(input.headZ, 0, -0.07, 0.07, 'body.headZ', warnings),
+          headPitch: d(input.headPitchDeg, 0, -32, 37, 'body.headPitchDeg'),
+          headYaw: d(input.headYawDeg, 0, -43, 43, 'body.headYawDeg'),
+          headRoll: d(input.headRollDeg, 0, -29, 29, 'body.headRollDeg'),
+          neckPitch: d(input.neckPitchDeg, 0, -20, 20, 'body.neckPitchDeg'),
+          neckYaw: d(input.neckYawDeg, 0, -26, 26, 'body.neckYawDeg'),
+          neckRoll: d(input.neckRollDeg, 0, -17, 17, 'body.neckRollDeg'),
+          leftShoulderLift: freeBodyNum(input.leftShoulderLift, 0, -0.05, 0.09, 'body.leftShoulderLift', warnings),
+          rightShoulderLift: freeBodyNum(input.rightShoulderLift, 0, -0.05, 0.09, 'body.rightShoulderLift', warnings),
+          leftShoulderForward: freeBodyNum(input.leftShoulderForward, 0, -0.07, 0.09, 'body.leftShoulderForward', warnings),
+          rightShoulderForward: freeBodyNum(input.rightShoulderForward, 0, -0.07, 0.09, 'body.rightShoulderForward', warnings),
+          leftArmX: d(input.leftArmForwardDeg, 0, -135, 52, 'body.leftArmForwardDeg'),
+          leftArmY: d(input.leftArmTurnDeg, 0, -97, 97, 'body.leftArmTurnDeg'),
+          leftArmZ: -Math.abs(d(input.leftArmRaiseDeg, 4, -25, 146, 'body.leftArmRaiseDeg')),
+          rightArmX: d(input.rightArmForwardDeg, 0, -135, 52, 'body.rightArmForwardDeg'),
+          rightArmY: d(input.rightArmTurnDeg, 0, -97, 97, 'body.rightArmTurnDeg'),
+          rightArmZ: Math.abs(d(input.rightArmRaiseDeg, 4, -25, 146, 'body.rightArmRaiseDeg')),
+          leftElbowX: -Math.abs(d(input.leftElbowBendDeg, 6, 0, 152, 'body.leftElbowBendDeg')),
+          leftElbowY: d(input.leftElbowTurnDeg, 0, -95, 95, 'body.leftElbowTurnDeg'),
+          leftElbowZ: d(input.leftElbowSideDeg, 0, -75, 75, 'body.leftElbowSideDeg'),
+          rightElbowX: -Math.abs(d(input.rightElbowBendDeg, 6, 0, 152, 'body.rightElbowBendDeg')),
+          rightElbowY: d(input.rightElbowTurnDeg, 0, -95, 95, 'body.rightElbowTurnDeg'),
+          rightElbowZ: d(input.rightElbowSideDeg, 0, -75, 75, 'body.rightElbowSideDeg'),
+          leftWristX: d(input.leftWristBendDeg, 0, -72, 72, 'body.leftWristBendDeg'),
+          leftWristY: d(input.leftWristTurnDeg, 0, -63, 63, 'body.leftWristTurnDeg'),
+          leftWristZ: d(input.leftWristSideDeg, 0, -46, 46, 'body.leftWristSideDeg'),
+          rightWristX: d(input.rightWristBendDeg, 0, -72, 72, 'body.rightWristBendDeg'),
+          rightWristY: d(input.rightWristTurnDeg, 0, -63, 63, 'body.rightWristTurnDeg'),
+          rightWristZ: d(input.rightWristSideDeg, 0, -46, 46, 'body.rightWristSideDeg'),
+          // Dita unite in un cuscinetto + pollice esistente: nessuna dita separate.
+          leftFingerCurl: freeBodyNum(input.leftFingerCurl, 0, 0, 1, 'body.leftFingerCurl', warnings),
+          rightFingerCurl: freeBodyNum(input.rightFingerCurl, 0, 0, 1, 'body.rightFingerCurl', warnings),
+          leftThumbCurl: freeBodyNum(input.leftThumbCurl, 0, 0, 1, 'body.leftThumbCurl', warnings),
+          rightThumbCurl: freeBodyNum(input.rightThumbCurl, 0, 0, 1, 'body.rightThumbCurl', warnings),
+          leftLegX: d(input.leftLegForwardDeg, 0, -77, 46, 'body.leftLegForwardDeg'),
+          rightLegX: d(input.rightLegForwardDeg, 0, -77, 46, 'body.rightLegForwardDeg'),
+          leftLegY: d(input.leftLegTurnDeg, 0, -40, 40, 'body.leftLegTurnDeg'),
+          rightLegY: d(input.rightLegTurnDeg, 0, -40, 40, 'body.rightLegTurnDeg'),
+          leftLegZ: -Math.abs(d(input.leftLegSpreadDeg, 0, -12, 37, 'body.leftLegSpreadDeg')),
+          rightLegZ: Math.abs(d(input.rightLegSpreadDeg, 0, -12, 37, 'body.rightLegSpreadDeg')),
+          leftKneeX: Math.abs(d(input.leftKneeBendDeg, 0, 0, 54, 'body.leftKneeBendDeg')),
+          rightKneeX: Math.abs(d(input.rightKneeBendDeg, 0, 0, 54, 'body.rightKneeBendDeg')),
+          leftKneeY: d(input.leftKneeTurnDeg, 0, -17, 17, 'body.leftKneeTurnDeg'),
+          rightKneeY: d(input.rightKneeTurnDeg, 0, -17, 17, 'body.rightKneeTurnDeg'),
+          leftAnkleX: d(input.leftAnkleBendDeg, 0, -49, 49, 'body.leftAnkleBendDeg'),
+          rightAnkleX: d(input.rightAnkleBendDeg, 0, -49, 49, 'body.rightAnkleBendDeg'),
+          leftAnkleY: d(input.leftAnkleTurnDeg, 0, -32, 32, 'body.leftAnkleTurnDeg'),
+          rightAnkleY: d(input.rightAnkleTurnDeg, 0, -32, 32, 'body.rightAnkleTurnDeg'),
+          leftAnkleZ: d(input.leftAnkleSideDeg, 0, -29, 29, 'body.leftAnkleSideDeg'),
+          rightAnkleZ: d(input.rightAnkleSideDeg, 0, -29, 29, 'body.rightAnkleSideDeg')
         }
       };
       previousMotion = motion;
@@ -5224,6 +5421,164 @@ scheduleAutoReturn();
       });
       return p;
     }
+    function applyFreeBodyPattern(p, spec, item, phase) {
+      var a = spec.amplitude * item.weight;
+      var t = phase * item.rhythmMultiplier + item.phaseOffset / Math.max(0.2, spec.rhythmHz * Math.PI * 2);
+      var wave = Math.sin(t * spec.rhythmHz * Math.PI * 2 + item.phaseOffset);
+      var wave2 = Math.sin(t * spec.rhythmHz * Math.PI * 2 + Math.PI / 2 + item.phaseOffset);
+      var cyc = ((t * spec.rhythmHz) % 1 + 1) % 1;
+      var pulse01 = 0.5 + 0.5 * wave;
+      switch (item.name) {
+        case 'static': break;
+        case 'breathe':
+          p.torsoPitch += wave * 0.025 * a; p.headPitch += wave2 * 0.02 * a;
+          p.leftShoulderLift += pulse01 * 0.012 * a; p.rightShoulderLift += pulse01 * 0.012 * a;
+          p.leftArmZ -= Math.abs(wave) * 0.04 * a; p.rightArmZ += Math.abs(wave) * 0.04 * a; break;
+        case 'pulse':
+          p.rootY += Math.abs(wave) * 0.035 * a; p.squash += Math.pow(1-Math.abs(wave),2)*0.014*a;
+          p.leftArmZ -= Math.abs(wave)*0.16*a; p.rightArmZ += Math.abs(wave)*0.16*a; break;
+        case 'sway': case 'weight-shift':
+          p.rootX += wave*0.05*a; p.pelvisX += wave*0.025*a;
+          p.torsoRoll += wave*0.13*a; p.pelvisRoll += wave*0.07*a; p.headRoll += wave2*0.07*a;
+          p.leftAnkleZ += wave*0.08*a; p.rightAnkleZ += wave*0.08*a; break;
+        case 'bounce': case 'jump': {
+          var bounce = Math.abs(wave);
+          p.rootY += bounce*0.09*a; p.squash += Math.pow(1-bounce,2)*0.018*a;
+          p.leftKneeX += (1-bounce)*0.24*a; p.rightKneeX += (1-bounce)*0.24*a;
+          p.leftAnkleX += (bounce-0.5)*0.35*a; p.rightAnkleX += (bounce-0.5)*0.35*a;
+          p.leftArmZ -= bounce*0.30*a; p.rightArmZ += bounce*0.30*a; break; }
+        case 'alternate':
+          p.leftArmX += wave*0.55*a; p.rightArmX -= wave*0.55*a;
+          p.leftLegX -= wave*0.28*a; p.rightLegX += wave*0.28*a;
+          p.torsoYaw += wave*0.08*a; p.pelvisYaw -= wave*0.05*a; break;
+        case 'step': case 'march': case 'run': {
+          var run = item.name === 'run' ? 1.45 : item.name === 'march' ? 1.15 : 1;
+          p.leftLegX += wave*0.46*run*a; p.rightLegX -= wave*0.46*run*a;
+          p.leftKneeX += Math.max(0,-wave2)*0.50*run*a; p.rightKneeX += Math.max(0,wave2)*0.50*run*a;
+          p.leftAnkleX += wave2*0.30*a; p.rightAnkleX -= wave2*0.30*a;
+          p.leftArmX -= wave*0.38*run*a; p.rightArmX += wave*0.38*run*a;
+          p.leftElbowX -= (0.18 + Math.max(0,wave)*0.25)*run*a;
+          p.rightElbowX -= (0.18 + Math.max(0,-wave)*0.25)*run*a;
+          p.rootY += Math.abs(wave2)*(item.name==='run'?0.055:0.028)*a;
+          p.rootZ += (item.name==='run'?0.035:0.012)*a;
+          p.torsoPitch += (item.name==='run'?0.14:0.05)*a;
+          p.torsoYaw += wave*0.07*a; p.pelvisYaw -= wave*0.09*a;
+          p.pelvisRoll += wave*0.05*a; p.headRoll -= wave*0.03*a; break; }
+        case 'side-step':
+          p.rootX += wave*0.075*a; p.leftLegZ -= pulse01*0.22*a; p.rightLegZ += (1-pulse01)*0.22*a;
+          p.leftKneeX += pulse01*0.18*a; p.rightKneeX += (1-pulse01)*0.18*a;
+          p.torsoRoll += wave*0.08*a; p.leftArmZ -= pulse01*0.25*a; p.rightArmZ += (1-pulse01)*0.25*a; break;
+        case 'nod':
+          p.headPitch += (0.08 + wave*0.17)*a; p.neckPitch += wave*0.06*a; p.torsoPitch += wave*0.035*a; break;
+        case 'shake':
+          p.headYaw += wave*0.40*a; p.neckYaw += wave*0.12*a; p.headRoll += wave*0.05*a; break;
+        case 'look-around':
+          p.headYaw += wave*0.55*a; p.neckYaw += wave2*0.18*a;
+          p.headPitch += wave2*0.14*a; p.torsoYaw += wave*0.10*a; break;
+        case 'reach': case 'point': {
+          var reach = (0.55 + 0.45*wave)*a;
+          p.rightArmX -= reach*(item.name==='point'?0.95:0.55);
+          p.rightElbowX += reach*0.55; p.rightWristX -= reach*0.25;
+          p.rightShoulderForward += reach*0.045;
+          p.torsoPitch += reach*0.08; p.torsoYaw -= reach*0.10; p.headYaw += reach*0.12; break; }
+        case 'beckon':
+          p.rightArmX -= 0.85*a; p.rightElbowX += (-0.55 + wave*0.45)*a;
+          p.rightWristX += wave*0.35*a; p.rightFingerCurl += pulse01*0.45*a;
+          p.headRoll -= 0.08*a; break;
+        case 'grasp': {
+          var grasp = pulse01*a;
+          p.rightArmX -= grasp*0.65; p.rightElbowX -= grasp*0.35;
+          p.rightFingerCurl += grasp*0.9; p.rightThumbCurl += grasp*0.75;
+          p.rightWristX -= grasp*0.30; p.torsoPitch += grasp*0.08; break; }
+        case 'throw': {
+          var throwPhase = Math.sin(cyc*Math.PI*2);
+          var wind = Math.max(0,-throwPhase)*a, release = Math.max(0,throwPhase)*a;
+          p.rightArmX += wind*0.45 - release*1.05; p.rightArmZ += wind*0.55;
+          p.rightElbowX -= wind*0.85 + release*0.10;
+          p.rightWristX += wind*0.45 - release*0.55;
+          p.rightFingerCurl += wind*0.85; p.torsoYaw += (wind-release)*0.22;
+          p.pelvisYaw += (wind-release)*0.12; p.leftLegX -= release*0.25; break; }
+        case 'push': case 'pull': {
+          var dir = item.name === 'push' ? -1 : 1;
+          var force = pulse01*a;
+          p.leftArmX += dir*force*0.75; p.rightArmX += dir*force*0.75;
+          p.leftElbowX -= force*0.25; p.rightElbowX -= force*0.25;
+          p.torsoPitch += (item.name==='push'?force*0.16:-force*0.08);
+          p.rootZ += (item.name==='push'?force*0.035:-force*0.035);
+          p.leftLegX -= force*0.18; p.rightLegX += force*0.14; break; }
+        case 'crouch': case 'sit': {
+          var crouch = (item.name==='sit' ? Math.min(1,phase*1.4) : pulse01)*a;
+          p.rootY -= crouch*(item.name==='sit'?0.34:0.13);
+          p.torsoPitch += crouch*0.20; p.pelvisPitch += crouch*0.14;
+          p.leftLegX -= crouch*(item.name==='sit'?1.05:0.35);
+          p.rightLegX -= crouch*(item.name==='sit'?1.05:0.35);
+          p.leftKneeX += crouch*0.42; p.rightKneeX += crouch*0.42;
+          p.leftAnkleX -= crouch*0.25; p.rightAnkleX -= crouch*0.25;
+          p.squash += crouch*0.016; break; }
+        case 'turn': case 'spin': {
+          var spin = item.name === 'spin' ? cyc*Math.PI*2 : wave*0.45;
+          p.rootYaw += spin*a; p.headYaw += wave2*0.18*a;
+          p.leftArmZ -= 0.35*a; p.rightArmZ += 0.35*a; break; }
+        case 'twist':
+          p.torsoYaw += wave*0.38*a; p.pelvisYaw -= wave*0.16*a;
+          p.headYaw -= wave*0.14*a; p.leftArmX += wave*0.25*a; p.rightArmX -= wave*0.25*a; break;
+        case 'clap': {
+          var clap = pulse01*a;
+          p.leftArmX -= 0.72*a; p.rightArmX -= 0.72*a;
+          p.leftArmY += (0.55-clap*0.35)*a; p.rightArmY -= (0.55-clap*0.35)*a;
+          p.leftElbowX -= 0.55*a; p.rightElbowX -= 0.55*a;
+          p.leftWristZ += wave*0.18*a; p.rightWristZ -= wave*0.18*a;
+          p.rootY += clap*0.018*a; break; }
+        case 'wave':
+          p.rightArmZ += 1.85*a; p.rightArmX += 0.35*a;
+          p.rightElbowZ += wave*0.28*a; p.rightWristZ += wave*0.45*a;
+          p.headRoll -= 0.06*a; break;
+        case 'talk':
+          p.leftArmX += wave*0.28*a; p.rightArmX -= wave2*0.28*a;
+          p.leftElbowX -= pulse01*0.35*a; p.rightElbowX -= (1-pulse01)*0.35*a;
+          p.leftWristX += wave2*0.22*a; p.rightWristX += wave*0.22*a;
+          p.headPitch += wave*0.035*a; p.torsoYaw += wave*0.035*a; break;
+        case 'shrug': {
+          var shrug = pulse01*a;
+          p.leftShoulderLift += shrug*0.075; p.rightShoulderLift += shrug*0.075;
+          p.leftArmZ -= shrug*0.30; p.rightArmZ += shrug*0.30;
+          p.leftElbowX -= shrug*0.45; p.rightElbowX -= shrug*0.45;
+          p.headRoll += wave*0.05*a; break; }
+        case 'kick': {
+          var kick = Math.pow(pulse01,2)*a;
+          p.rightLegX -= kick*0.95; p.rightKneeX += (1-kick)*0.35*a;
+          p.rightAnkleX += kick*0.35; p.torsoPitch -= kick*0.10;
+          p.leftArmX -= kick*0.30; p.rightArmX += kick*0.25;
+          p.pelvisYaw += kick*0.14; break; }
+        case 'tiptoe':
+          p.rootY += 0.055*a; p.leftAnkleX -= 0.55*a; p.rightAnkleX -= 0.55*a;
+          p.leftKneeX += 0.08*a; p.rightKneeX += 0.08*a;
+          p.leftArmZ -= 0.35*a; p.rightArmZ += 0.35*a; p.headPitch -= 0.08*a; break;
+        case 'balance': case 'hop': {
+          var hop = item.name === 'hop' ? Math.abs(wave) : 0;
+          p.rootX += 0.045*a; p.pelvisX += 0.025*a; p.rootY += hop*0.07*a;
+          p.rightLegX -= 0.45*a; p.rightKneeX += 0.55*a; p.rightAnkleX -= 0.30*a;
+          p.leftAnkleZ += wave*0.12*a; p.torsoRoll += wave*0.07*a;
+          p.leftArmZ -= 0.75*a; p.rightArmZ += 0.75*a;
+          p.leftWristZ += wave*0.20*a; p.rightWristZ -= wave*0.20*a; break; }
+        case 'stretch': {
+          var stretch = pulse01*a;
+          p.leftArmZ -= stretch*1.85; p.rightArmZ += stretch*1.85;
+          p.rootY += stretch*0.045; p.torsoPitch -= stretch*0.10;
+          p.headPitch -= stretch*0.16; p.leftWristX -= stretch*0.30; p.rightWristX -= stretch*0.30; break; }
+        case 'bow': {
+          var bow = pulse01*a;
+          p.torsoPitch += bow*0.48; p.pelvisPitch += bow*0.14;
+          p.headPitch += bow*0.24; p.leftArmX += bow*0.45; p.rightArmX += bow*0.45; break; }
+        case 'dance':
+          p.rootY += Math.abs(wave)*0.045*a; p.rootYaw += wave2*0.18*a;
+          p.torsoRoll += wave*0.12*a; p.torsoYaw += wave2*0.10*a;
+          p.leftArmZ -= (0.65+wave*0.25)*a; p.rightArmZ += (0.65-wave*0.25)*a;
+          p.leftLegX += wave*0.20*a; p.rightLegX -= wave*0.20*a;
+          p.leftKneeX += Math.max(0,-wave2)*0.30*a; p.rightKneeX += Math.max(0,wave2)*0.30*a; break;
+      }
+      return p;
+    }
     function computeFreeBodyPose(base) {
       if (!freeBodyMotion) return base;
       var spec = freeBodyMotion;
@@ -5238,49 +5593,400 @@ scheduleAutoReturn();
       var env = Math.max(0, Math.min(attack, release));
       var p = Object.assign({}, base, spec.pose);
       p.torsoBreath = base.torsoBreath;
-      var a = spec.amplitude;
-      var wave = Math.sin(phase * spec.rhythmHz * Math.PI * 2);
-      var wave2 = Math.sin(phase * spec.rhythmHz * Math.PI * 2 + Math.PI / 2);
-      if (spec.pattern === 'breathe') {
-        p.torsoPitch += wave * 0.025 * a; p.headPitch += wave2 * 0.02 * a;
-        p.leftArmZ -= Math.abs(wave) * 0.04 * a; p.rightArmZ += Math.abs(wave) * 0.04 * a;
-      } else if (spec.pattern === 'pulse') {
-        p.rootY += Math.abs(wave) * 0.035 * a; p.squash += Math.pow(1-Math.abs(wave),2)*0.014*a;
-        p.leftArmZ -= Math.abs(wave)*0.16*a; p.rightArmZ += Math.abs(wave)*0.16*a;
-      } else if (spec.pattern === 'sway') {
-        p.rootX += wave*0.045*a; p.torsoRoll += wave*0.13*a; p.headRoll += wave2*0.07*a;
-      } else if (spec.pattern === 'bounce') {
-        var bounce = Math.abs(wave);
-        p.rootY += bounce*0.075*a; p.squash += Math.pow(1-bounce,2)*0.018*a;
-        p.leftKneeX += (1-bounce)*0.22*a; p.rightKneeX += (1-bounce)*0.22*a;
-        p.leftArmZ -= bounce*0.28*a; p.rightArmZ += bounce*0.28*a;
-      } else if (spec.pattern === 'alternate') {
-        p.leftArmX += wave*0.55*a; p.rightArmX -= wave*0.55*a;
-        p.leftLegX -= wave*0.28*a; p.rightLegX += wave*0.28*a;
-        p.torsoRoll += wave*0.06*a; p.headRoll -= wave*0.04*a;
-      } else if (spec.pattern === 'step') {
-        p.leftLegX += wave*0.42*a; p.rightLegX -= wave*0.42*a;
-        p.leftKneeX += Math.max(0,-wave2)*0.42*a; p.rightKneeX += Math.max(0,wave2)*0.42*a;
-        p.leftArmX -= wave*0.32*a; p.rightArmX += wave*0.32*a;
-        p.rootY += Math.abs(wave2)*0.025*a; p.torsoPitch += 0.04*a;
-      } else if (spec.pattern === 'nod') {
-        p.headPitch += (0.08 + wave*0.16)*a; p.torsoPitch += wave*0.035*a;
-      } else if (spec.pattern === 'shake') {
-        p.headYaw += wave*0.38*a; p.headRoll += wave*0.05*a; p.torsoRoll -= wave*0.04*a;
-      } else if (spec.pattern === 'reach') {
-        var reach = (0.5 + 0.5*wave)*a;
-        p.rightArmX -= reach*0.45; p.rightElbowX += reach*0.55;
-        p.torsoPitch += reach*0.08; p.headPitch -= reach*0.04;
-      } else if (spec.pattern === 'crouch') {
-        var crouch = (0.5 + 0.5*wave)*a;
-        p.rootY -= crouch*0.11; p.torsoPitch += crouch*0.2;
-        p.leftKneeX += crouch*0.38; p.rightKneeX += crouch*0.38;
-        p.squash += crouch*0.016;
-      } else if (spec.pattern === 'turn') {
-        p.rootYaw += wave*0.42*a; p.headYaw += wave2*0.22*a; p.torsoRoll += wave*0.05*a;
-      }
+      spec.patterns.forEach(function(item){ applyFreeBodyPattern(p, spec, item, phase); });
       return blendPoses(base, clampFreeBodyPose(p), env);
     }
+    // --- Coreografia libera IA ---
+    // Primitive: pattern corporei e keyframe per singolo canale.
+    // Tracce parallele, tempi, easing, loop/ping-pong e transizioni.
+    // Tutti i valori passano dai limiti fisici FREE_BODY_LIMITS.
+    var choreography = null;
+    var CHOREO_EASINGS = {
+      linear: function(t){ return t; },
+      smooth: function(t){ return t*t*(3-2*t); },
+      gentle: function(t){ return 1-Math.pow(1-t,3); },
+      snap: function(t){ return 1-Math.pow(1-t,5); },
+      'ease-in': function(t){ return t*t; },
+      'ease-out': function(t){ return 1-(1-t)*(1-t); },
+      'ease-in-out': function(t){ return t<0.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2; },
+      bounce: function(t){ return Math.abs(Math.sin(t*Math.PI*2.5))*(1-t*0.35); },
+      elastic: function(t){ return t===0||t===1 ? t : Math.pow(2,-8*t)*Math.sin((t*8-0.75)*(Math.PI*2/3))+1; }
+    };
+    var CHOREO_DEG_CHANNELS = {};
+    ['rootYaw','torsoPitch','torsoRoll','torsoYaw','pelvisPitch','pelvisRoll','pelvisYaw',
+     'headPitch','headYaw','headRoll','neckPitch','neckYaw','neckRoll',
+     'leftArmX','leftArmY','leftArmZ','rightArmX','rightArmY','rightArmZ',
+     'leftElbowX','leftElbowY','leftElbowZ','rightElbowX','rightElbowY','rightElbowZ',
+     'leftWristX','leftWristY','leftWristZ','rightWristX','rightWristY','rightWristZ',
+     'leftLegX','leftLegY','leftLegZ','rightLegX','rightLegY','rightLegZ',
+     'leftKneeX','leftKneeY','rightKneeX','rightKneeY',
+     'leftAnkleX','leftAnkleY','leftAnkleZ','rightAnkleX','rightAnkleY','rightAnkleZ']
+      .forEach(function(k){ CHOREO_DEG_CHANNELS[k]=true; });
+    function choreoNum(value, fallback, min, max, field, warnings) {
+      return freeBodyNum(value, fallback, min, max, field, warnings);
+    }
+    function normalizeChoreography(input) {
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        return { ok:false, error:'choreography: serve un oggetto.', warnings:[] };
+      }
+      var warnings = [];
+      var duration = choreoNum(input.durationSeconds, 8, 0.5, 60, 'choreography.durationSeconds', warnings);
+      var loopCount = Math.round(choreoNum(input.loopCount, input.loop ? 4 : 1, 1, 20, 'choreography.loopCount', warnings));
+      var rawTracks = Array.isArray(input.tracks) ? input.tracks.slice(0, 24) : [];
+      if (Array.isArray(input.tracks) && input.tracks.length > 24) {
+        warnings.push('choreography.tracks: massimo 24 tracce parallele; tenute le prime 24.');
+      }
+      if (!rawTracks.length) return { ok:false, error:'choreography.tracks: serve almeno una traccia.', warnings:warnings };
+      var tracks = [];
+      rawTracks.forEach(function(raw, index) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          warnings.push('choreography.tracks['+index+']: ignorata.'); return;
+        }
+        var start = choreoNum(raw.startSeconds, 0, 0, duration, 'tracks['+index+'].startSeconds', warnings);
+        var trackDuration = choreoNum(raw.durationSeconds, duration-start, 0.1, duration, 'tracks['+index+'].durationSeconds', warnings);
+        var easing = CHOREO_EASINGS[raw.easing] ? raw.easing : 'smooth';
+        if (raw.easing && easing !== raw.easing) warnings.push('tracks['+index+'].easing: usato smooth.');
+        var common = {
+          start:start, duration:trackDuration, easing:easing,
+          weight:choreoNum(raw.weight, 1, 0, 1.5, 'tracks['+index+'].weight', warnings),
+          attack:choreoNum(raw.attackSeconds, 0.25, 0, 3, 'tracks['+index+'].attackSeconds', warnings),
+          release:choreoNum(raw.releaseSeconds, 0.35, 0, 3, 'tracks['+index+'].releaseSeconds', warnings),
+          loop: raw.loop === true,
+          pingpong: raw.pingpong === true
+        };
+        if (raw.pattern) {
+          if (FREE_BODY_PATTERNS.indexOf(raw.pattern) < 0) {
+            warnings.push('tracks['+index+'].pattern: non riconosciuto, usato breathe.');
+          }
+          tracks.push(Object.assign({}, common, {
+            type:'pattern',
+            pattern:FREE_BODY_PATTERNS.indexOf(raw.pattern)>=0?raw.pattern:'breathe',
+            rhythmHz:choreoNum(raw.rhythmHz, input.rhythmHz||0.8, 0.05, 3, 'tracks['+index+'].rhythmHz', warnings),
+            phaseOffset:choreoNum(raw.phaseOffset, 0, -6.3, 6.3, 'tracks['+index+'].phaseOffset', warnings),
+            amplitude:choreoNum(raw.amplitude, input.amplitude==null?0.85:input.amplitude, 0, 1, 'tracks['+index+'].amplitude', warnings)
+          }));
+        } else if (raw.channel && FREE_BODY_LIMITS[raw.channel]) {
+          var frames = (Array.isArray(raw.keyframes) ? raw.keyframes.slice(0,32) : [])
+            .filter(function(k){ return k && typeof k==='object'; })
+            .map(function(k, ki) {
+              var rawValue = k.valueDeg != null ? Number(k.valueDeg)*Math.PI/180 : Number(k.value);
+              if (!Number.isFinite(rawValue)) rawValue = 0;
+              var lim = FREE_BODY_LIMITS[raw.channel];
+              var clamped = Math.max(lim[0], Math.min(lim[1], rawValue));
+              if (clamped !== rawValue) warnings.push('tracks['+index+'].keyframes['+ki+']: limitato fisicamente.');
+              return {
+                time:choreoNum(k.timeSeconds, ki===0?0:trackDuration, 0, trackDuration, 'tracks['+index+'].keyframes['+ki+'].timeSeconds', warnings),
+                value:clamped,
+                easing:CHOREO_EASINGS[k.easing]?k.easing:easing
+              };
+            }).sort(function(a,b){ return a.time-b.time; });
+          if (!frames.length) { warnings.push('tracks['+index+']: keyframe mancanti, ignorata.'); return; }
+          tracks.push(Object.assign({}, common, {
+            type:'channel', channel:raw.channel,
+            mode:raw.mode==='add'?'add':'override', keyframes:frames
+          }));
+        } else {
+          warnings.push('tracks['+index+']: serve pattern oppure channel valido; ignorata.');
+        }
+      });
+      if (!tracks.length) return { ok:false, error:'choreography: nessuna traccia valida.', warnings:warnings };
+      var basePose = null;
+      if (input.pose && typeof input.pose === 'object') {
+        var parsed = setFreeBodyMotion(Object.assign({}, input.pose, {
+          name:'base coreografia', patterns:['static'], durationSeconds:1
+        }));
+        if (parsed.ok) { basePose = parsed.body.pose; freeBodyMotion = null; }
+        warnings = warnings.concat(parsed.warnings || []);
+      }
+      var choreoSpec = {
+        name:String(input.name||'Coreografia libera').replace(/[<>&"'`]/g,'').slice(0,64),
+        description:String(input.description||'').replace(/[<>&"'`]/g,'').slice(0,180),
+        duration:duration, loopCount:loopCount,
+        pingpong:input.pingpong===true,
+        transition:choreoNum(input.transitionSeconds, 0.6, 0.05, 3, 'choreography.transitionSeconds', warnings),
+        amplitude:choreoNum(input.amplitude, 0.9, 0, 1, 'choreography.amplitude', warnings),
+        rhythmHz:choreoNum(input.rhythmHz, 0.8, 0.05, 3, 'choreography.rhythmHz', warnings),
+        tracks:tracks, basePose:basePose, started:elapsed
+      };
+      var constraintResult = validateMovementConstraints(choreoSpec, warnings);
+      choreoSpec.constraints = constraintResult;
+      return { ok:true, warnings:warnings, choreography:choreoSpec };
+    }
+    function setChoreography(input) {
+      var result = normalizeChoreography(input);
+      if (!result.ok) return result;
+      choreography = result.choreography;
+      freeBodyMotion = null;
+      previousMotion = motion; previousMotionStarted = motionStarted;
+      motion = 'idle'; motionStarted = elapsed; blendStarted = elapsed;
+      document.body.dataset.currentMotion = 'choreography:' + choreography.name;
+      document.body.dataset.choreographyTracks = String(choreography.tracks.length);
+      document.querySelectorAll('button[data-motion]').forEach(function(x){ x.classList.remove('on'); });
+      return { ok:true, warnings:result.warnings, choreography:choreography };
+    }
+    function clearChoreography() {
+      var had = !!choreography; choreography = null;
+      if (had) document.body.dataset.currentMotion = motion;
+      return had;
+    }
+    function generateAutonomousChoreography(seed) {
+      var s = Math.abs(Math.floor(seed || Date.now())) % 2147483647 || 12345;
+      function rnd(){ s = (s * 48271) % 2147483647; return s / 2147483647; }
+      function pick(list){ return list[Math.floor(rnd()*list.length)]; }
+      var main = pick(['dance','step','march','bounce','side-step','twist']);
+      var arms = pick(['wave','clap','talk','shrug','reach','beckon']);
+      var head = pick(['nod','shake','look-around','sway']);
+      var finale = pick(['spin','jump','balance','stretch','bow']);
+      return {
+        name:'Coreografia autonoma', description:'Composta dalle primitive: '+main+', '+arms+', '+head+', '+finale,
+        durationSeconds:10, loopCount:2, pingpong:false, transitionSeconds:0.6,
+        rhythmHz:0.9, amplitude:0.9,
+        tracks:[
+          { pattern:main, startSeconds:0, durationSeconds:7, weight:0.95, easing:'smooth' },
+          { pattern:arms, startSeconds:0.6, durationSeconds:6, weight:0.75, phaseOffset:0.8, easing:'gentle' },
+          { pattern:head, startSeconds:1.2, durationSeconds:5.5, weight:0.65, phaseOffset:1.6, easing:'smooth' },
+          { pattern:finale, startSeconds:7, durationSeconds:3, weight:1, easing:'snap' },
+          { channel:'headRoll', mode:'add', startSeconds:0, durationSeconds:10, easing:'smooth',
+            keyframes:[{timeSeconds:0,valueDeg:0},{timeSeconds:2.5,valueDeg:10},{timeSeconds:5,valueDeg:-10},{timeSeconds:7.5,valueDeg:6},{timeSeconds:10,valueDeg:0}] },
+          { channel:'leftWristZ', mode:'add', startSeconds:0, durationSeconds:10, easing:'smooth',
+            keyframes:[{timeSeconds:0,valueDeg:0},{timeSeconds:2,valueDeg:28},{timeSeconds:4,valueDeg:-28},{timeSeconds:6,valueDeg:28},{timeSeconds:10,valueDeg:0}] },
+          { channel:'rightWristZ', mode:'add', startSeconds:0, durationSeconds:10, easing:'smooth',
+            keyframes:[{timeSeconds:0,valueDeg:0},{timeSeconds:2,valueDeg:-28},{timeSeconds:4,valueDeg:28},{timeSeconds:6,valueDeg:-28},{timeSeconds:10,valueDeg:0}] }
+        ]
+      };
+    }
+    function sampleChoreographyTrack(track, localTime) {
+      var frames = track.keyframes;
+      if (localTime <= frames[0].time) return frames[0].value;
+      for (var i=1;i<frames.length;i++) {
+        if (localTime <= frames[i].time) {
+          var span = Math.max(0.001, frames[i].time-frames[i-1].time);
+          var t = CHOREO_EASINGS[frames[i].easing]((localTime-frames[i-1].time)/span);
+          return frames[i-1].value + (frames[i].value-frames[i-1].value)*t;
+        }
+      }
+      return frames[frames.length-1].value;
+    }
+    function computeChoreographyPose(base) {
+      if (!choreography) return base;
+      var spec = choreography;
+      var phase = elapsed - spec.started;
+      var total = spec.duration * spec.loopCount;
+      if (phase > total + spec.transition) {
+        choreography = null;
+        document.body.dataset.currentMotion = motion;
+        return base;
+      }
+      var cycle = Math.min(spec.loopCount-1, Math.floor(Math.max(0,phase)/spec.duration));
+      var local = Math.max(0, phase - cycle*spec.duration);
+      if (spec.pingpong && cycle % 2 === 1) local = spec.duration - local;
+      var attack = smoothstep(phase/spec.transition);
+      var release = 1 - smoothstep((phase-total)/spec.transition);
+      var env = Math.max(0, Math.min(attack, release));
+      var p = Object.assign({}, base, spec.basePose || {});
+      p.torsoBreath = base.torsoBreath;
+      spec.tracks.forEach(function(track) {
+        var trackLocal = local - track.start;
+        if (trackLocal < 0) return;
+        if (trackLocal > track.duration) {
+          if (!track.loop) return;
+          trackLocal = trackLocal % track.duration;
+        }
+        var tLocal = track.pingpong && Math.floor((local-track.start)/track.duration)%2===1
+          ? track.duration-trackLocal : trackLocal;
+        var aEnv = track.attack>0 ? smoothstep(tLocal/track.attack) : 1;
+        var rEnv = track.release>0 ? 1-smoothstep((tLocal-(track.duration-track.release))/track.release) : 1;
+        var trackEnv = Math.max(0, Math.min(aEnv, rEnv)) * track.weight;
+        if (track.type === 'pattern') {
+          var before = Object.assign({}, p);
+          applyFreeBodyPattern(p, { amplitude:spec.amplitude*track.amplitude, rhythmHz:track.rhythmHz },
+            { name:track.pattern, weight:1, phaseOffset:track.phaseOffset, rhythmMultiplier:1 }, tLocal);
+          Object.keys(p).forEach(function(k){
+            if (typeof p[k]==='number' && typeof before[k]==='number') {
+              p[k] = before[k] + (p[k]-before[k])*trackEnv;
+            }
+          });
+        } else {
+          var value = sampleChoreographyTrack(track, tLocal);
+          if (track.mode === 'add') p[track.channel] += value*trackEnv;
+          else p[track.channel] = p[track.channel] + (value-p[track.channel])*trackEnv;
+        }
+      });
+      return blendPoses(base, clampFreeBodyPose(p), env);
+    }
+    window.__robottinoSetChoreography = setChoreography;
+    window.__robottinoClearChoreography = clearChoreography;
+    window.__robottinoGetChoreography = function(){ return choreography; };
+    window.__robottinoGenerateChoreography = generateAutonomousChoreography;
+    window.__robottinoChoreographyPrimitives = {
+      patterns:FREE_BODY_PATTERNS.slice(),
+      channels:Object.keys(FREE_BODY_LIMITS),
+      easings:Object.keys(CHOREO_EASINGS)
+    };
+    // --- Banca movimenti IA ---
+    // Catalogo primitive con parametri, range, velocità/accelerazione,
+    // equilibrio, collisioni, transizioni e loop: sistema che Gemini
+    // usa per comporre coreografie umanoidi entro vincoli umani.
+    var MOVEMENT_BANK_META = {
+      static:['Postura','fermo',['rootX','rootY','torsoPitch'],0,0.4],
+      breathe:['Postura','respiro',['torsoPitch','leftShoulderLift','rightShoulderLift'],0.25,0.5],
+      pulse:['Corpo','impulso',['rootY','squash','leftArmZ','rightArmZ'],0.9,0.7],
+      sway:['Equilibrio','dondolio',['rootX','pelvisX','torsoRoll','headRoll'],0.45,0.7],
+      bounce:['Corpo','rimbalzo',['rootY','leftKneeX','rightKneeX','leftAnkleX'],1.1,0.8],
+      alternate:['Coordinazione','arti alternati',['leftArmX','rightArmX','leftLegX','rightLegX'],0.9,0.8],
+      step:['Locomozione','passo',['leftLegX','rightLegX','leftKneeX','rightKneeX','pelvisYaw'],0.9,0.85],
+      nod:['Testa','annuisci',['headPitch','neckPitch'],0.9,0.8],
+      shake:['Testa','scuoti testa',['headYaw','neckYaw','headRoll'],0.9,0.8],
+      reach:['Braccia','raggiungi',['rightArmX','rightElbowX','rightShoulderForward','torsoYaw'],0.55,0.85],
+      crouch:['Postura','accovacciati',['rootY','pelvisPitch','leftLegX','leftKneeX','leftAnkleX'],0.6,0.85],
+      turn:['Corpo','ruota',['rootYaw','headYaw','torsoRoll'],0.5,0.8],
+      clap:['Braccia','applaudi',['leftArmX','rightArmX','leftArmY','rightArmY','leftWristZ'],1.4,0.9],
+      wave:['Braccia','saluta',['rightArmZ','rightElbowZ','rightWristZ','headRoll'],1.1,0.9],
+      talk:['Braccia','gesticola parlando',['leftArmX','rightArmX','leftWristX','rightWristX','torsoYaw'],1.0,0.75],
+      shrug:['Spalle','alza spalle',['leftShoulderLift','rightShoulderLift','leftElbowX','rightElbowX'],0.8,0.85],
+      'side-step':['Locomozione','passo laterale',['rootX','leftLegZ','rightLegZ','torsoRoll'],0.8,0.85],
+      march:['Locomozione','marcia',['leftLegX','rightLegX','leftKneeX','rightKneeX','pelvisYaw'],1.15,0.9],
+      run:['Locomozione','corsa sul posto',['leftLegX','rightLegX','leftKneeX','rightKneeX','rootY','torsoPitch'],1.7,0.95],
+      kick:['Gambe','calcio',['rightLegX','rightKneeX','rightAnkleX','pelvisYaw'],0.8,0.9],
+      tiptoe:['Equilibrio','punta di piedi',['rootY','leftAnkleX','rightAnkleX','leftArmZ','rightArmZ'],0.5,0.85],
+      spin:['Corpo','giro completo',['rootYaw','headYaw','leftArmZ','rightArmZ'],0.35,0.9],
+      stretch:['Postura','stirati',['leftArmZ','rightArmZ','rootY','headPitch','leftWristX'],0.4,0.9],
+      balance:['Equilibrio','equilibrio un piede',['rootX','pelvisX','rightLegX','rightKneeX','leftAnkleZ'],0.6,0.9],
+      hop:['Equilibrio','saltella un piede',['rootY','rightLegX','rightKneeX','leftAnkleZ'],1.1,0.9],
+      twist:['Colonna','torsione busto',['torsoYaw','pelvisYaw','headYaw','leftArmX','rightArmX'],0.7,0.85],
+      point:['Braccia','indica',['rightArmX','rightElbowX','rightWristX','headYaw'],0.55,0.9],
+      beckon:['Braccia','vieni qui',['rightArmX','rightElbowX','rightWristX','rightFingerCurl'],1.0,0.85],
+      push:['Braccia','spingi',['leftArmX','rightArmX','torsoPitch','rootZ','leftLegX'],0.7,0.9],
+      pull:['Braccia','tira',['leftArmX','rightArmX','torsoPitch','rootZ','rightLegX'],0.7,0.9],
+      grasp:['Mani','presa simulata',['rightArmX','rightFingerCurl','rightThumbCurl','rightWristX'],0.7,0.9],
+      throw:['Mani','lancio simulato',['rightArmX','rightArmZ','rightElbowX','rightWristX','torsoYaw','pelvisYaw'],0.65,0.95],
+      bow:['Postura','inchino',['torsoPitch','pelvisPitch','headPitch','leftArmX','rightArmX'],0.4,0.9],
+      sit:['Postura','seduto',['rootY','leftLegX','rightLegX','leftKneeX','rightKneeX'],0.35,0.9],
+      jump:['Corpo','salto',['rootY','leftKneeX','rightKneeX','leftAnkleX','leftArmZ'],0.9,0.95],
+      dance:['Coreografia','ballo',['rootY','rootYaw','torsoRoll','torsoYaw','leftArmZ','rightArmZ','leftLegX'],1.1,0.9],
+      'look-around':['Testa','guardati intorno',['headYaw','neckYaw','headPitch','torsoYaw'],0.45,0.8],
+      'weight-shift':['Equilibrio','sposta peso',['rootX','pelvisX','pelvisRoll','leftAnkleZ','rightAnkleZ'],0.5,0.8]
+    };
+    var CHANNEL_DYNAMICS = {};
+    Object.keys(FREE_BODY_LIMITS).forEach(function(channel) {
+      var isRoot = /^root|pelvisX|pelvisZ|head[XYZ]|Shoulder/.test(channel);
+      var isCurl = /Curl|squash/.test(channel);
+      var isHead = /head|neck/.test(channel);
+      var isWrist = /Wrist/.test(channel);
+      CHANNEL_DYNAMICS[channel] = {
+        range: FREE_BODY_LIMITS[channel].slice(),
+        unit: CHOREO_DEG_CHANNELS[channel] ? 'deg' : 'unit',
+        maxVelocity: isRoot ? 0.45 : isCurl ? 2.5 : isHead ? 2.4 : isWrist ? 5.5 : 4.2,
+        maxAcceleration: isRoot ? 1.4 : isCurl ? 8 : isHead ? 9 : isWrist ? 22 : 16
+      };
+    });
+    var MOVEMENT_BANK = FREE_BODY_PATTERNS.map(function(id) {
+      var meta = MOVEMENT_BANK_META[id] || ['Coreografia', id, [], 0.8, 0.8];
+      return {
+        id:id, label:meta[1], category:meta[0], channels:meta[2],
+        parameters:{
+          rhythmHz:{ min:0.05, max:3, default:meta[3] },
+          amplitude:{ min:0, max:1, default:meta[4] },
+          weight:{ min:0, max:1.5, default:1 },
+          phaseOffset:{ min:-6.3, max:6.3, default:0 },
+          startSeconds:{ min:0, max:60 }, durationSeconds:{ min:0.1, max:60 }
+        },
+        channelRanges:Object.fromEntries(meta[2].map(function(c){ return [c, CHANNEL_DYNAMICS[c]]; })),
+        balance:{ support:/Equilibrio|Locomozione/.test(meta[0]) ? 'dinamico' : 'due piedi',
+          maxRootShift:/balance|hop|tiptoe/.test(id) ? 0.16 : 0.11 },
+        collisions:{ zones:/Braccia|Mani|Spalle/.test(meta[0]) ? ['testa','torso'] :
+          /Gambe|Locomozione|Equilibrio/.test(meta[0]) ? ['gambe incrociate','pavimento'] : ['testa','torso'],
+          rule:'clamp automatico canali e combinazioni' },
+        transitions:{ attackSeconds:0.25, releaseSeconds:0.35,
+          compatibleWith:FREE_BODY_PATTERNS.filter(function(other){
+            return !((id==='sit'&&/run|march|step|jump|hop/.test(other)) ||
+              (id==='spin'&&other==='balance') || (id==='throw'&&other==='clap'));
+          }) },
+        loop:{ loopable:!['throw','grasp','bow','sit','stretch'].includes(id),
+          pingpong:!['spin','throw','run'].includes(id) }
+      };
+    });
+    var MOVEMENT_BANK_BY_ID = {};
+    MOVEMENT_BANK.forEach(function(item){ MOVEMENT_BANK_BY_ID[item.id]=item; });
+    function validateMovementConstraints(spec, warnings) {
+      warnings = warnings || [];
+      var patternNames = spec.tracks.filter(function(t){ return t.type==='pattern'; })
+        .map(function(t){ return t.pattern; });
+      var dynamicBalance = patternNames.some(function(n){
+        return ['balance','hop','step','march','run','side-step','weight-shift','dance'].includes(n);
+      });
+      // Transizioni incompatibili simultanee: ritarda e attenua la seconda.
+      var incompatible = [['sit','run'],['sit','march'],['spin','balance'],['throw','clap'],['crouch','jump']];
+      spec.tracks.forEach(function(track, index) {
+        if (track.type !== 'pattern') return;
+        incompatible.forEach(function(pair) {
+          if (track.pattern === pair[1] && patternNames.includes(pair[0])) {
+            track.start = Math.min(spec.duration-0.1, track.start + 0.4);
+            track.weight *= 0.55;
+            warnings.push('transizione '+pair[0]+'→'+pair[1]+': ritardata e attenuata per vincolo umano.');
+          }
+        });
+        var bank = MOVEMENT_BANK_BY_ID[track.pattern];
+        if (bank && track.rhythmHz > bank.parameters.rhythmHz.default*2.2) {
+          warnings.push(track.pattern+': ritmo alto, ampiezza ridotta per velocità/accelerazione.');
+          track.amplitude *= 0.72;
+        }
+      });
+      spec.tracks.forEach(function(track, index) {
+        if (track.type !== 'channel') return;
+        var dyn = CHANNEL_DYNAMICS[track.channel];
+        var prev = null, prevVelocity = 0;
+        track.keyframes.forEach(function(frame, ki) {
+          // Equilibrio: centro massa dentro supporto salvo pattern dinamici.
+          if ((track.channel==='rootX' || track.channel==='pelvisX') && !dynamicBalance &&
+              Math.abs(frame.value) > 0.11) {
+            frame.value = Math.sign(frame.value)*0.11;
+            warnings.push('equilibrio: '+track.channel+' limitato al supporto dei piedi.');
+          }
+          if ((track.channel==='rootZ' || track.channel==='pelvisZ') && !dynamicBalance &&
+              Math.abs(frame.value) > 0.10) {
+            frame.value = Math.sign(frame.value)*0.10;
+            warnings.push('equilibrio: '+track.channel+' limitato al supporto dei piedi.');
+          }
+          // Collisioni gambe/braccia con torso.
+          if (track.channel==='leftLegZ' && frame.value > 0.12) {
+            frame.value = 0.12; warnings.push('collisione: gamba sinistra non incrocia oltre limite.');
+          }
+          if (track.channel==='rightLegZ' && frame.value < -0.12) {
+            frame.value = -0.12; warnings.push('collisione: gamba destra non incrocia oltre limite.');
+          }
+          if (track.channel==='leftArmZ' && frame.value > 0.28) {
+            frame.value = 0.28; warnings.push('collisione: braccio sinistro limitato dal torso.');
+          }
+          if (track.channel==='rightArmZ' && frame.value < -0.28) {
+            frame.value = -0.28; warnings.push('collisione: braccio destro limitato dal torso.');
+          }
+          if (prev) {
+            var dt = Math.max(0.05, frame.time-prev.time);
+            var velocity = (frame.value-prev.value)/dt;
+            if (Math.abs(velocity) > dyn.maxVelocity) {
+              frame.value = prev.value + Math.sign(velocity)*dyn.maxVelocity*dt;
+              velocity = Math.sign(velocity)*dyn.maxVelocity;
+              warnings.push('velocità: '+track.channel+' limitata a '+dyn.maxVelocity+' '+dyn.unit+'/s.');
+            }
+            var acceleration = (velocity-prevVelocity)/dt;
+            if (Math.abs(acceleration) > dyn.maxAcceleration) {
+              var targetVelocity = prevVelocity + Math.sign(acceleration)*dyn.maxAcceleration*dt;
+              frame.value = prev.value + targetVelocity*dt;
+              velocity = targetVelocity;
+              warnings.push('accelerazione: '+track.channel+' limitata a '+dyn.maxAcceleration+' '+dyn.unit+'/s².');
+            }
+            prevVelocity = velocity;
+          }
+          prev = frame;
+        });
+      });
+      return { ok:true, warnings:warnings, balance:dynamicBalance?'dinamico':'due piedi',
+        patterns:patternNames };
+    }
+    window.__robottinoMovementBank = MOVEMENT_BANK;
+    window.__robottinoChannelDynamics = CHANNEL_DYNAMICS;
+    window.__robottinoValidateMovementConstraints = validateMovementConstraints;
     window.__robottinoSetFreeBodyMotion = setFreeBodyMotion;
     window.__robottinoClearFreeBodyMotion = clearFreeBodyMotion;
     window.__robottinoGetFreeBodyMotion = function(){ return freeBodyMotion; };
@@ -5307,6 +6013,35 @@ scheduleAutoReturn();
       }
     });
 
+    var movementBankGrid = document.getElementById('movementBankGrid');
+    var movementBankDetail = document.getElementById('movementBankDetail');
+    var movementBankSearch = document.getElementById('movementBankSearch');
+    function renderMovementBank(filter) {
+      if (!movementBankGrid) return;
+      movementBankGrid.innerHTML = '';
+      MOVEMENT_BANK.filter(function(item){
+        var q = String(filter||'').toLowerCase();
+        return !q || (item.id+' '+item.label+' '+item.category).toLowerCase().includes(q);
+      }).forEach(function(item){
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = item.label;
+        b.dataset.primitive = item.id;
+        b.title = item.category+' · '+item.id;
+        b.onclick = function(){
+          setFreeBodyMotion({ name:item.label, patterns:[item.id],
+            durationSeconds:6, rhythmHz:item.parameters.rhythmHz.default,
+            amplitude:item.parameters.amplitude.default });
+          if (movementBankDetail) movementBankDetail.textContent =
+            JSON.stringify(item, null, 2);
+        };
+        movementBankGrid.appendChild(b);
+      });
+    }
+    renderMovementBank('');
+    if (movementBankSearch) movementBankSearch.addEventListener('input', function(){
+      renderMovementBank(movementBankSearch.value);
+    });
     var roundEyes = false;
     var lastColorTarget = 'body';
     var rememberColorsEnabled = false;
@@ -6426,7 +7161,7 @@ scheduleAutoReturn();
         leg.scale.set(custom.legWidth, 0.72 * custom.legLength,
           custom.legWidth);
       });
-      [rig.leftFoot, rig.rightFoot].forEach(function(foot){
+      [rig.leftFootMesh, rig.rightFootMesh].forEach(function(foot){
         foot.scale.set(0.22 * custom.footSize,
           0.15 * custom.footSize, 0.29 * custom.footSize);
       });
@@ -7162,15 +7897,27 @@ scheduleAutoReturn();
     fitToScreen();
 
     function zeroPose(){
-      return { rootX:0, rootY:0, rootYaw:0, torsoPitch:0, torsoRoll:0,
-        torsoBreath:0, squash:0, headY:0,
+      return { rootX:0, rootY:0, rootZ:0, rootYaw:0,
+        torsoPitch:0, torsoRoll:0, torsoYaw:0, torsoBreath:0,
+        pelvisPitch:0, pelvisRoll:0, pelvisYaw:0, pelvisX:0, pelvisZ:0,
+        squash:0, headX:0, headY:0, headZ:0,
         headPitch:0, headYaw:0, headRoll:0,
+        neckPitch:0, neckYaw:0, neckRoll:0,
+        leftShoulderLift:0, rightShoulderLift:0,
+        leftShoulderForward:0, rightShoulderForward:0,
         leftArmX:0, leftArmY:0, leftArmZ:0,
         rightArmX:0, rightArmY:0, rightArmZ:0,
-        leftLegX:0, rightLegX:0,
         leftElbowX:0, leftElbowY:0, leftElbowZ:0,
         rightElbowX:0, rightElbowY:0, rightElbowZ:0,
-        leftKneeX:0, rightKneeX:0 };
+        leftWristX:0, leftWristY:0, leftWristZ:0,
+        rightWristX:0, rightWristY:0, rightWristZ:0,
+        leftFingerCurl:0, rightFingerCurl:0,
+        leftThumbCurl:0, rightThumbCurl:0,
+        leftLegX:0, rightLegX:0, leftLegY:0, rightLegY:0,
+        leftLegZ:0, rightLegZ:0,
+        leftKneeX:0, rightKneeX:0, leftKneeY:0, rightKneeY:0,
+        leftAnkleX:0, rightAnkleX:0, leftAnkleY:0, rightAnkleY:0,
+        leftAnkleZ:0, rightAnkleZ:0 };
     }
     var pose = zeroPose();
     var poseVelocity = zeroPose();
@@ -7511,6 +8258,75 @@ scheduleAutoReturn();
         p.headPitch += -0.10 * umbEnv;
         p.headRoll += sway * 0.6;
         p.torsoRoll += sway * 0.5;
+      } else if (name === 'legs_apart' || name === 'legs_together' ||
+          name === 'look_up' || name === 'look_down' ||
+          name === 'head_tilt_left' || name === 'head_tilt_right' ||
+          name === 'arms_up') {
+        var env = segment(phase, 0.05, 0.60);
+        if (name === 'legs_apart') {
+          p.leftLegZ = -0.30 * env; p.rightLegZ = 0.30 * env;
+          p.leftAnkleZ = 0.16 * env; p.rightAnkleZ = -0.16 * env;
+          p.rootY -= 0.025 * env; p.leftArmZ = mix(p.leftArmZ, -0.42, env);
+          p.rightArmZ = mix(p.rightArmZ, 0.42, env);
+        } else if (name === 'legs_together') {
+          p.leftLegZ = 0.10 * env; p.rightLegZ = -0.10 * env;
+          p.leftArmZ = mix(p.leftArmZ, -0.10, env); p.rightArmZ = mix(p.rightArmZ, 0.10, env);
+        } else if (name === 'look_up') {
+          p.headPitch -= 0.34 * env; p.neckPitch -= 0.14 * env; p.headY += 0.018 * env;
+        } else if (name === 'look_down') {
+          p.headPitch += 0.38 * env; p.neckPitch += 0.16 * env; p.headY -= 0.018 * env;
+        } else if (name === 'head_tilt_left' || name === 'head_tilt_right') {
+          var tiltDir = name === 'head_tilt_left' ? 1 : -1;
+          p.headRoll += tiltDir * 0.34 * env; p.neckRoll += tiltDir * 0.14 * env;
+          p.headX += -tiltDir * 0.025 * env;
+        } else if (name === 'arms_up') {
+          p.leftArmZ = mix(p.leftArmZ, -2.25, env); p.rightArmZ = mix(p.rightArmZ, 2.25, env);
+          p.leftWristX = -0.25 * env; p.rightWristX = -0.25 * env;
+          p.headPitch -= 0.10 * env; p.rootY += 0.025 * env;
+        }
+      } else {
+        var catalogPatterns = {
+          clap:'clap', wave_both:'wave', shrug:'shrug',
+          point_left:'point', point_right:'point', talk_gesture:'talk',
+          side_step:'side-step', march:'march', kick:'kick', tiptoe:'tiptoe',
+          spin:'spin', stretch:'stretch', balance:'balance', hop:'hop',
+          crouch:'crouch', twist:'twist', lean_left:'sway', lean_right:'sway',
+          wrist_wave:'wave', ankle_tap:'tiptoe', celebrate:'bounce',
+          reach_left:'reach', reach_right:'reach', push:'push', pull:'pull'
+        };
+        if (catalogPatterns[name]) {
+          var catalogSpec = { amplitude: 0.9, rhythmHz: name === 'spin' ? 0.28 : 0.85 };
+          var catalogItem = { name: catalogPatterns[name], weight: 1,
+            phaseOffset: name === 'lean_right' ? Math.PI : 0, rhythmMultiplier: 1 };
+          applyFreeBodyPattern(p, catalogSpec, catalogItem, phase);
+          if (name === 'wave_both') {
+            p.leftArmZ -= 1.80; p.leftElbowZ -= Math.sin(phase * 5.3) * 0.25;
+            p.leftWristZ -= Math.sin(phase * 5.3) * 0.40;
+          } else if (name === 'point_left') {
+            p.rightArmX += 0.75; p.leftArmX -= 0.85; p.leftElbowX += 0.45;
+            p.headYaw -= 0.25; p.torsoYaw -= 0.12;
+          } else if (name === 'reach_left') {
+            p.rightArmX += 0.55; p.leftArmX -= 0.55; p.headYaw -= 0.20;
+          } else if (name === 'lean_left' || name === 'lean_right') {
+            var leanDir = name === 'lean_left' ? -1 : 1;
+            p.rootX += leanDir * 0.055; p.torsoRoll += leanDir * 0.20;
+            p.pelvisRoll += leanDir * 0.08; p.headRoll -= leanDir * 0.08;
+          } else if (name === 'wrist_wave') {
+            p.leftArmX -= 0.65; p.rightArmX -= 0.65;
+            p.leftWristZ += Math.sin(phase * 6.0) * 0.55;
+            p.rightWristZ -= Math.sin(phase * 6.0) * 0.55;
+          } else if (name === 'ankle_tap') {
+            p.leftAnkleX += Math.sin(phase * 6.0) * 0.45;
+            p.rightAnkleX -= Math.sin(phase * 6.0) * 0.45;
+            p.rootY -= 0.035;
+          } else if (name === 'celebrate') {
+            // Combinazione: saluta + annuisce + saltella insieme.
+            applyFreeBodyPattern(p, catalogSpec,
+              { name:'wave', weight:0.9, phaseOffset:0, rhythmMultiplier:1.4 }, phase);
+            applyFreeBodyPattern(p, catalogSpec,
+              { name:'nod', weight:0.8, phaseOffset:0.6, rhythmMultiplier:1.2 }, phase);
+          }
+        }
       }
       return p;
     }
@@ -7551,7 +8367,7 @@ scheduleAutoReturn();
         target = blendPoses(previous, target, smoothstep(blendAge / blendTime));
       }
 
-      target = computeFreeBodyPose(target);
+      target = computeChoreographyPose(computeFreeBodyPose(target));
       var poseSteps = Math.max(1, Math.ceil(dt / 0.05));
       var poseDt = dt / poseSteps;
       for (var step = 0; step < poseSteps; step++) {
@@ -7587,15 +8403,15 @@ scheduleAutoReturn();
       var sitFactor = motion === 'sitting'
         ? (previousMotion === 'sitting' ? 1 : sitBlend)
         : (previousMotion === 'sitting' ? 1 - sitBlend : 0);
-      rig.root.position.set(pose.rootX,
+      rig.root.position.set(pose.rootX + pose.pelvisX,
         pose.rootY - squash * 1.16 + legGroundOffset * (1 - sitFactor) +
           (sceneScaleCurrent - 1) * (1.1608 + legGroundOffset) +
-          sceneGroundCurrent, 0);
+          sceneGroundCurrent, pose.rootZ + pose.pelvisZ);
       // L'ombra resta sul terreno durante salti e movimenti: si allarga
       // e si attenua solo in base all'altezza dei piedi dal suolo.
       var footHeight = Math.max(0, pose.rootY);
-      contactShadow.position.set(pose.rootX,
-        -1.165 + sceneGroundCurrent, 0.03);
+      contactShadow.position.set(pose.rootX + pose.pelvisX,
+        -1.165 + sceneGroundCurrent, 0.03 + pose.rootZ + pose.pelvisZ);
       contactShadow.scale.set(
         0.72 * sceneScaleCurrent * (1 + footHeight * 0.35),
         0.22 * sceneScaleCurrent * (1 + footHeight * 0.20), 1);
@@ -7605,18 +8421,40 @@ scheduleAutoReturn();
       rig.torso.scale.set(custom.bodyScale * (1 + pose.torsoBreath),
         0.72 * custom.bodyScale * (1 + pose.torsoBreath * 0.35),
         0.95 * custom.bodyScale * (1 + pose.torsoBreath));
-      rig.torso.rotation.x = pose.torsoPitch;
-      rig.torso.rotation.z = pose.torsoRoll;
-      rig.head.position.y = 0.70 + pose.headY;
-      rig.head.rotation.set(pose.headPitch, pose.headYaw, pose.headRoll);
+      rig.torso.rotation.set(pose.torsoPitch + pose.pelvisPitch * 0.35,
+        pose.torsoYaw + pose.pelvisYaw * 0.35,
+        pose.torsoRoll + pose.pelvisRoll * 0.35);
+      rig.head.position.set(pose.headX, 0.70 + pose.headY, pose.headZ);
+      rig.head.rotation.set(pose.headPitch + pose.neckPitch,
+        pose.headYaw + pose.neckYaw, pose.headRoll + pose.neckRoll);
+      if (rig.neck) {
+        rig.neck.rotation.set(pose.neckPitch * 0.7, pose.neckYaw * 0.7, pose.neckRoll * 0.7);
+        rig.neck.position.x = pose.headX * 0.45;
+        rig.neck.position.z = pose.headZ * 0.45;
+      }
+      rig.leftArm.position.set(-0.44, -0.12 + pose.leftShoulderLift, pose.leftShoulderForward);
+      rig.rightArm.position.set(0.44, -0.12 + pose.rightShoulderLift, pose.rightShoulderForward);
       rig.leftArm.rotation.set(pose.leftArmX, pose.leftArmY, pose.leftArmZ);
       rig.rightArm.rotation.set(pose.rightArmX, pose.rightArmY, pose.rightArmZ);
-      rig.leftLeg.rotation.x = pose.leftLegX;
-      rig.rightLeg.rotation.x = pose.rightLegX;
       rig.leftElbow.rotation.set(pose.leftElbowX, pose.leftElbowY, pose.leftElbowZ);
       rig.rightElbow.rotation.set(pose.rightElbowX, pose.rightElbowY, pose.rightElbowZ);
-      rig.leftKnee.rotation.x = pose.leftKneeX;
-      rig.rightKnee.rotation.x = pose.rightKneeX;
+      if (rig.leftWrist) rig.leftWrist.rotation.set(pose.leftWristX, pose.leftWristY, pose.leftWristZ);
+      if (rig.rightWrist) rig.rightWrist.rotation.set(pose.rightWristX, pose.rightWristY, pose.rightWristZ);
+      if (rig.leftFingerPad) rig.leftFingerPad.rotation.x = -pose.leftFingerCurl * 0.85;
+      if (rig.rightFingerPad) rig.rightFingerPad.rotation.x = -pose.rightFingerCurl * 0.85;
+      if (rig.leftThumb) rig.leftThumb.rotation.x = 0.25 - pose.leftThumbCurl * 0.70;
+      if (rig.rightThumb) rig.rightThumb.rotation.x = 0.25 - pose.rightThumbCurl * 0.70;
+      rig.leftLeg.position.set(-0.22 + pose.pelvisX * 0.4, -0.70, pose.pelvisZ * 0.4);
+      rig.rightLeg.position.set(0.22 + pose.pelvisX * 0.4, -0.70, pose.pelvisZ * 0.4);
+      rig.leftLeg.rotation.set(pose.leftLegX + pose.pelvisPitch,
+        pose.leftLegY + pose.pelvisYaw, pose.leftLegZ + pose.pelvisRoll);
+      rig.rightLeg.rotation.set(pose.rightLegX + pose.pelvisPitch,
+        pose.rightLegY + pose.pelvisYaw, pose.rightLegZ + pose.pelvisRoll);
+      rig.leftKnee.rotation.set(pose.leftKneeX, pose.leftKneeY, 0);
+      rig.rightKnee.rotation.set(pose.rightKneeX, pose.rightKneeY, 0);
+      if (rig.leftFoot) rig.leftFoot.rotation.set(pose.leftAnkleX, pose.leftAnkleY, pose.leftAnkleZ);
+      if (rig.rightFoot) rig.rightFoot.rotation.set(pose.rightAnkleX, pose.rightAnkleY, pose.rightAnkleZ);
+      document.body.dataset.poseChannels = JSON.stringify(pose);
 
       // Viso Lab: blink calibrato, sguardo, bocca Parla, palpebre.
       rig.updateFace(dt, elapsed);
@@ -7763,7 +8601,7 @@ scheduleAutoReturn();
     addMesh(torso, new THREE.TubeGeometry(dashCurve, 4, 0.020, 8, false),
       coreGlow, 'ChestDash', [0, 0, 0], [1, 1, 1]);
 
-    addMesh(root, cylinder, joint, 'Neck', [0, 0.10, 0], [0.16, 0.16, 0.16]);
+    var neckMesh = addMesh(root, cylinder, joint, 'Neck', [0, 0.10, 0], [0.16, 0.16, 0.16]);
     var head = new THREE.Group();
     head.position.y = 0.70;
     root.add(head);
@@ -8014,18 +8852,24 @@ scheduleAutoReturn();
       shoulder.add(elbow);
       addMesh(elbow, sphere, shellLight, 'SoftElbow', [0, 0, 0], [0.15, 0.14, 0.15]);
       addMesh(elbow, capsule, shellLight, 'ShortForearm', [side * 0.01, -0.08, 0], [0.16, 0.14, 0.15]);
-      addMesh(elbow, sphere, wrist, 'WristBand', [side * 0.01, -0.17, 0.005], [0.175, 0.07, 0.165]);
-      // Mano come nella scheda: pollice separato sul lato interno/frontale,
-      // le altre dita unite in un unico cuscinetto arrotondato.
-      addMesh(elbow, sphere, shellLight, 'FingerPad', [side * 0.05, -0.30, 0.03], [0.16, 0.185, 0.15]);
-      // Pollice semplice: UNA sola capsula morbida sul lato interno/frontale
-      // del cuscinetto, base immersa nella mano, punta ben visibile rivolta
-      // in alto, verso l'interno e leggermente in avanti.
-      var thumb = addMesh(elbow, capsule, shellLight, 'Thumb',
-        [side * -0.10, -0.30, 0.10], [0.065, 0.085, 0.065]);
+      var wristPivot = new THREE.Group();
+      wristPivot.name = side < 0 ? 'LeftWristPivot' : 'RightWristPivot';
+      wristPivot.position.set(side * 0.01, -0.17, 0.005);
+      elbow.add(wristPivot);
+      addMesh(wristPivot, sphere, wrist, 'WristBand', [0, 0, 0], [0.175, 0.07, 0.165]);
+      // Mano come nella scheda: dita unite in un unico cuscinetto
+      // arrotondato (Betty: niente dita separate) + pollice esistente.
+      var fingerPad = new THREE.Group();
+      fingerPad.name = side < 0 ? 'LeftFingerPadPivot' : 'RightFingerPadPivot';
+      fingerPad.position.set(side * 0.04, -0.06, 0.025);
+      wristPivot.add(fingerPad);
+      addMesh(fingerPad, sphere, shellLight, 'FingerPad', [0, -0.07, 0], [0.16, 0.185, 0.15]);
+      var thumb = addMesh(wristPivot, capsule, shellLight, 'Thumb',
+        [side * -0.11, -0.13, 0.095], [0.065, 0.085, 0.065]);
       thumb.rotation.z = side * 0.55;
       thumb.rotation.x = 0.25;
-      return { shoulder: shoulder, elbow: elbow };
+      return { shoulder: shoulder, elbow: elbow, wrist: wristPivot,
+        fingerPad: fingerPad, thumb: thumb };
     }
     var leftArmParts = createArm(-1);
     var rightArmParts = createArm(1);
@@ -8044,8 +8888,12 @@ scheduleAutoReturn();
       hip.add(knee);
       addMesh(knee, sphere, shellLight, 'SoftAnkle', [0, 0, 0], [0.16, 0.13, 0.16]);
       addMesh(knee, capsule, shellLight, 'LowerLeg', [0, -0.08, 0], [0.17, 0.13, 0.17]);
-      var foot = addMesh(knee, sphere, shellLight, 'RoundedFoot', [0, -0.22, 0.13], [0.22, 0.15, 0.29]);
-      return { hip: hip, knee: knee, foot: foot };
+      var footPivot = new THREE.Group();
+      footPivot.name = side < 0 ? 'LeftAnklePivot' : 'RightAnklePivot';
+      footPivot.position.set(0, -0.20, 0.02);
+      knee.add(footPivot);
+      var foot = addMesh(footPivot, sphere, shellLight, 'RoundedFoot', [0, -0.02, 0.11], [0.22, 0.15, 0.29]);
+      return { hip: hip, knee: knee, foot: footPivot, footMesh: foot };
     }
     var leftLegParts = createLeg(-1);
     var rightLegParts = createLeg(1);
@@ -8092,6 +8940,11 @@ scheduleAutoReturn();
       leftLeg: leftLegParts.hip, rightLeg: rightLegParts.hip,
       leftKnee: leftLegParts.knee, rightKnee: rightLegParts.knee,
       leftFoot: leftLegParts.foot, rightFoot: rightLegParts.foot,
+      leftFootMesh: leftLegParts.footMesh, rightFootMesh: rightLegParts.footMesh,
+      leftWrist: leftArmParts.wrist, rightWrist: rightArmParts.wrist,
+      leftFingerPad: leftArmParts.fingerPad, rightFingerPad: rightArmParts.fingerPad,
+      leftThumb: leftArmParts.thumb, rightThumb: rightArmParts.thumb,
+      neck: neckMesh,
       eyes: eyes, setRoundEyes: setRoundEyes, setFaceMask: setFaceMask, setMaskType: setMaskType, setIrisColor: setIrisColor, setHairColor: setHairColor, setMouthType: setMouthType, setExpression: setExpression, updateFace: updateFace, setPlushColor: setPlushColor, setMaskColor: setMaskColor, setBorderColor: setBorderColor,
       eyeGlow: eyeGlow, coreGlow: coreGlow
     };
@@ -8113,7 +8966,7 @@ scheduleAutoReturn();
   var DB_STORE = 'device-key';
   var EMOTIONS = ['neutro','felice','calmo','sorpreso','triste','gioia','entusiasmo','tenerezza','affetto','tristezza','delusione','rabbia','frustrazione','paura','preoccupazione','sorpresa','meraviglia','curiosita','interesse','confusione','dubbio','concentrazione','pensiero','noia','sonnolenza','orgoglio','soddisfazione','imbarazzo','timidezza'];
   var EFFECTS = ['heart','flower','music-note','sparkles','star','exclamation','question','spiral','sweat','tear','cloud','anger-mark','lightning','sleep-z','ellipsis','thought-bubble','attention-lines','speech-bubble'];
-  var BODY_MOTIONS = ['idle','wave','walking','dance','jump','yes','no','bow','sitting','bravo','hug','look_left','look_right','think','come_here','pick_object','umbrella'];
+  var BODY_MOTIONS = ['idle','wave','walking','dance','jump','yes','no','bow','sitting','bravo','hug','look_left','look_right','think','come_here','pick_object','umbrella','clap','wave_both','arms_up','shrug','point_left','point_right','talk_gesture','side_step','march','kick','tiptoe','spin','stretch','balance','hop','crouch','twist','lean_left','lean_right','look_up','look_down','head_tilt_left','head_tilt_right','legs_apart','legs_together','wrist_wave','ankle_tap','celebrate','reach_left','reach_right','push','pull'];
   var FACE_MOVEMENTS = ['breathing','gentle-bounce','lean-in','quick-recoil','slow-sway','talk'];
 
   var dock = document.createElement('div');
@@ -8505,7 +9358,39 @@ scheduleAutoReturn();
     ['sitting',/\b(?:siediti|seduto|mettiti seduto)\b/,'Mi siedo'],
     ['bow',/\b(?:inchinati|inchino|fai un inchino)\b/,'Mi inchino'],
     ['hug',/\b(?:abbracciami|abbraccio|dammi un abbraccio)\b/,'Abbraccio!'],
-    ['bravo',/\b(?:bravo|applaudi|fai un applauso|batti le mani)\b/,'Bravo!'],
+    ['clap',/\b(?:applaudi|fai un applauso|batti le mani)\b/,'Applaudo'],
+    ['bravo',/\b(?:bravo|pollice in su)\b/,'Bravo!'],
+    ['wave_both',/\b(?:saluta con (?:le )?due mani|saluta con entrambe)\b/,'Saluto con due mani'],
+    ['arms_up',/\b(?:alza (?:le )?braccia|braccia in alto|mani in alto)\b/,'Braccia in alto'],
+    ['shrug',/\b(?:alza (?:le )?spalle|stringi (?:le )?spalle|fai spallucce)\b/,'Alzo le spalle'],
+    ['point_left',/\b(?:indica|punta)(?: a)? sinistra\b/,'Indico a sinistra'],
+    ['point_right',/\b(?:indica|punta)(?: a)? destra\b/,'Indico a destra'],
+    ['talk_gesture',/\b(?:gesticola|gesticolare)\b/,'Gesticolo'],
+    ['side_step',/\b(?:passo laterale|vai di lato|spostati di lato)\b/,'Passo laterale'],
+    ['march',/\b(?:marcia|marciare)\b/,'Marcio'],
+    ['kick',/\b(?:calcia|dai un calcio|calcio)\b/,'Calcio'],
+    ['tiptoe',/\b(?:in punta di piedi|sulle punte|punte dei piedi)\b/,'In punta di piedi'],
+    ['spin',/\b(?:gira su te stesso|girarti|fai un giro|ruota su te stesso)\b/,'Giro'],
+    ['stretch',/\b(?:stirati|allungati|fai stretching)\b/,'Mi stiro'],
+    ['balance',/\b(?:equilibrio|stai in equilibrio|su un piede)\b/,'Equilibrio'],
+    ['hop',/\b(?:saltella su un piede|saltella)\b/,'Saltello'],
+    ['crouch',/\b(?:accovacciati|accovacciato|abbassati)\b/,'Mi accovaccio'],
+    ['twist',/\b(?:ruota (?:il )?busto|torsione|gira il busto)\b/,'Ruoto il busto'],
+    ['lean_left',/\b(?:inclinati|piegati)(?: a)? sinistra\b/,'Mi inclino a sinistra'],
+    ['lean_right',/\b(?:inclinati|piegati)(?: a)? destra\b/,'Mi inclino a destra'],
+    ['look_up',/\b(?:guarda|guardare) (?:in )?su\b/,'Guardo su'],
+    ['look_down',/\b(?:guarda|guardare) (?:in )?giu\b/,'Guardo giù'],
+    ['head_tilt_left',/\b(?:inclina|piega) (?:la )?testa(?: a)? sinistra\b/,'Testa a sinistra'],
+    ['head_tilt_right',/\b(?:inclina|piega) (?:la )?testa(?: a)? destra\b/,'Testa a destra'],
+    ['legs_apart',/\b(?:apri (?:le )?gambe|gambe aperte|piedi aperti)\b/,'Gambe aperte'],
+    ['legs_together',/\b(?:chiudi (?:le )?gambe|piedi uniti|gambe unite)\b/,'Piedi uniti'],
+    ['wrist_wave',/\b(?:muovi (?:i )?polsi|ruota (?:i )?polsi)\b/,'Muovo i polsi'],
+    ['ankle_tap',/\b(?:muovi (?:le )?caviglie|ruota (?:le )?caviglie)\b/,'Muovo le caviglie'],
+    ['celebrate',/\b(?:festeggia|saluta e salta insieme|salta e saluta insieme)\b/,'Festeggio'],
+    ['reach_left',/\b(?:raggiungi|allunga (?:il )?braccio)(?: a)? sinistra\b/,'Raggiungo a sinistra'],
+    ['reach_right',/\b(?:raggiungi|allunga (?:il )?braccio)(?: a)? destra\b/,'Raggiungo a destra'],
+    ['push',/\b(?:spingi|spingere)\b/,'Spingo'],
+    ['pull',/\b(?:tira|tirare)\b/,'Tiro'],
     ['think',/\b(?:pensa|pensaci|rifletti)\b/,'Ci penso'],
     ['yes',/\b(?:di si|annuisci|fai si con la testa)\b/,'Sì'],
     ['no',/\b(?:di no|scuoti la testa|fai no con la testa)\b/,'No'],
@@ -8798,6 +9683,10 @@ scheduleAutoReturn();
     }
 
     // Movimenti Adult: imperativi e richieste, non racconti al passato.
+    if (/\b(?:coreografia|danza a modo tuo|balla a modo tuo|inventati una danza|componi una danza|coreografia autonoma)\b/.test(text)) {
+      add(commandAction('choreography', text.search(/\b(?:coreografia|danza|balla|inventati|componi)\b/),
+        { autonomous: true }, 'Coreografia autonoma'));
+    }
     if (!/\bnon\s+(?:saluta|balla|salta|cammina|siediti|inchinati|abbracciami)\b/.test(text)) {
       COMMAND_MOVEMENTS.forEach(function(entry) {
         var match = text.match(entry[1]);
@@ -8933,6 +9822,10 @@ scheduleAutoReturn();
     }
     if (action.type === 'motion') {
       return !!(window.__robottinoSetMotion && window.__robottinoSetMotion(action.motion));
+    }
+    if (action.type === 'choreography') {
+      return !!(window.__robottinoSetChoreography && window.__robottinoGenerateChoreography &&
+        window.__robottinoSetChoreography(window.__robottinoGenerateChoreography(Date.now())).ok);
     }
     return false;
   }
@@ -9101,7 +9994,27 @@ scheduleAutoReturn();
                 cheekBlush: numProp(0,1), cheekSize: numProp(0.6,1.45),
                 noseScale: numProp(0.55,1.1), noseTilt: numProp(-0.45,0.45),
                 headTilt: numProp(-0.42,0.42), headPitch: numProp(-0.42,0.42), headYaw: numProp(-0.5,0.5),
-                headBob: numProp(0,1), headSway: numProp(0,1), motionAmp: numProp(0,1.4)
+                headBob: numProp(0,1), headSway: numProp(0,1), motionAmp: numProp(0,1.4),
+                eyeOpenLeft: numProp(0,1), eyeOpenRight: numProp(0,1),
+                eyeWidthLeft: numProp(0.65,1.35), eyeWidthRight: numProp(0.65,1.35),
+                eyeHeightLeft: numProp(0.55,1.4), eyeHeightRight: numProp(0.55,1.4),
+                eyeArcLeft: numProp(0,1), eyeArcRight: numProp(0,1),
+                eyeTiltLeft: numProp(-1,1), eyeTiltRight: numProp(-1,1),
+                eyeXLeft: numProp(-1,1), eyeXRight: numProp(-1,1),
+                eyeYLeft: numProp(-1,1), eyeYRight: numProp(-1,1),
+                gazeXLeft: numProp(-1,1), gazeXRight: numProp(-1,1),
+                gazeYLeft: numProp(-1,1), gazeYRight: numProp(-1,1),
+                pupilSizeLeft: numProp(0.55,1.45), pupilSizeRight: numProp(0.55,1.45),
+                browLiftLeft: numProp(-1,1), browLiftRight: numProp(-1,1),
+                browInnerLeft: numProp(-1,1), browInnerRight: numProp(-1,1),
+                browOuterLeft: numProp(-1,1), browOuterRight: numProp(-1,1),
+                browCurveLeft: numProp(-1,1), browCurveRight: numProp(-1,1),
+                cheekBlushLeft: numProp(0,1), cheekBlushRight: numProp(0,1),
+                cheekSizeLeft: numProp(0.6,1.45), cheekSizeRight: numProp(0.6,1.45),
+                eyelashAmount: numProp(0,1.15), eyelashLength: numProp(0.45,1.25),
+                eyelashCurl: numProp(-1,1), eyeRingThickness: numProp(0.55,1.45),
+                eyeRingHole: numProp(0.55,1.3), mouthX: numProp(-0.6,0.6),
+                noseX: numProp(-0.5,0.5), noseY: numProp(-0.5,0.5), nosePoint: numProp(0,1)
               }
             },
             body: {
@@ -9109,23 +10022,41 @@ scheduleAutoReturn();
               description: 'Movimento corpo libero umano in gradi, ritmo e ampiezza. Limiti fisici applicati automaticamente.',
               properties: {
                 name: { type: 'STRING' }, description: { type: 'STRING' },
-                pattern: { type: 'STRING', enum: ['static','breathe','pulse','sway','bounce','alternate','step','nod','shake','reach','crouch','turn'] },
+                pattern: { type: 'STRING', enum: ['static','breathe','pulse','sway','bounce','alternate','step','nod','shake','reach','crouch','turn','clap','wave','talk','shrug','side-step','march','run','kick','tiptoe','spin','stretch','balance','hop','twist','point','beckon','push','pull','grasp','throw','bow','sit','jump','dance','look-around','weight-shift'] },
+                patterns: { type: 'ARRAY', maxItems: 4, description: 'Fino a quattro pattern combinati insieme, es. wave+nod+bounce. Ogni voce stringa oppure oggetto con name, weight, phaseOffset, rhythmMultiplier.', items: { type: 'OBJECT', properties: { name: { type: 'STRING', enum: ['static','breathe','pulse','sway','bounce','alternate','step','nod','shake','reach','crouch','turn','clap','wave','talk','shrug','side-step','march','run','kick','tiptoe','spin','stretch','balance','hop','twist','point','beckon','push','pull','grasp','throw','bow','sit','jump','dance','look-around','weight-shift'] }, weight: numProp(0,1.5), phaseOffset: numProp(-6.3,6.3), rhythmMultiplier: numProp(0.1,3) }, required: ['name'] } },
                 durationSeconds: numProp(0.5,30), transitionSeconds: numProp(0.1,3),
                 rhythmHz: numProp(0,3), amplitude: numProp(0,1),
-                rootX: numProp(-0.14,0.14), rootY: numProp(-0.36,0.32), rootYawDeg: numProp(-37,37),
-                postureLeanDeg: numProp(-16,37,'positivo piegato avanti'),
-                postureRollDeg: numProp(-22,22), squash: numProp(0,0.03),
-                headY: numProp(-0.05,0.05), headPitchDeg: numProp(-29,34),
-                headYawDeg: numProp(-40,40), headRollDeg: numProp(-26,26),
+                rootX: numProp(-0.16,0.16), rootY: numProp(-0.36,0.34), rootZ: numProp(-0.16,0.16),
+                rootYawDeg: numProp(-183,183),
+                postureLeanDeg: numProp(-17,37,'positivo piegato avanti'),
+                postureRollDeg: numProp(-23,23), torsoYawDeg: numProp(-37,37),
+                pelvisPitchDeg: numProp(-20,20), pelvisRollDeg: numProp(-20,20),
+                pelvisYawDeg: numProp(-32,32), pelvisX: numProp(-0.08,0.08), pelvisZ: numProp(-0.08,0.08),
+                squash: numProp(0,0.03),
+                headX: numProp(-0.07,0.07), headY: numProp(-0.06,0.06), headZ: numProp(-0.07,0.07),
+                headPitchDeg: numProp(-32,37), headYawDeg: numProp(-43,43), headRollDeg: numProp(-29,29),
+                neckPitchDeg: numProp(-20,20), neckYawDeg: numProp(-26,26), neckRollDeg: numProp(-17,17),
+                leftShoulderLift: numProp(-0.05,0.09), rightShoulderLift: numProp(-0.05,0.09),
+                leftShoulderForward: numProp(-0.07,0.09), rightShoulderForward: numProp(-0.07,0.09),
                 leftArmForwardDeg: numProp(-129,49,'negativo braccio avanti/alto'),
                 leftArmTurnDeg: numProp(-95,95), leftArmRaiseDeg: numProp(-20,140),
                 rightArmForwardDeg: numProp(-129,49), rightArmTurnDeg: numProp(-95,95),
                 rightArmRaiseDeg: numProp(-20,140),
                 leftElbowBendDeg: numProp(0,149), leftElbowTurnDeg: numProp(-92,92), leftElbowSideDeg: numProp(-72,72),
                 rightElbowBendDeg: numProp(0,149), rightElbowTurnDeg: numProp(-92,92), rightElbowSideDeg: numProp(-72,72),
-                leftLegForwardDeg: numProp(-75,43,'negativo gamba avanti'),
-                rightLegForwardDeg: numProp(-75,43),
-                leftKneeBendDeg: numProp(0,52), rightKneeBendDeg: numProp(0,52)
+                leftWristBendDeg: numProp(-72,72), leftWristTurnDeg: numProp(-63,63), leftWristSideDeg: numProp(-46,46),
+                rightWristBendDeg: numProp(-72,72), rightWristTurnDeg: numProp(-63,63), rightWristSideDeg: numProp(-46,46),
+                leftFingerCurl: numProp(0,1,'dita unite, nessuna separazione'), rightFingerCurl: numProp(0,1),
+                leftThumbCurl: numProp(0,1), rightThumbCurl: numProp(0,1),
+                leftLegForwardDeg: numProp(-77,46,'negativo gamba avanti'),
+                rightLegForwardDeg: numProp(-77,46),
+                leftLegTurnDeg: numProp(-40,40), rightLegTurnDeg: numProp(-40,40),
+                leftLegSpreadDeg: numProp(-12,37), rightLegSpreadDeg: numProp(-12,37),
+                leftKneeBendDeg: numProp(0,54), rightKneeBendDeg: numProp(0,54),
+                leftKneeTurnDeg: numProp(-17,17), rightKneeTurnDeg: numProp(-17,17),
+                leftAnkleBendDeg: numProp(-49,49), rightAnkleBendDeg: numProp(-49,49),
+                leftAnkleTurnDeg: numProp(-32,32), rightAnkleTurnDeg: numProp(-32,32),
+                leftAnkleSideDeg: numProp(-29,29), rightAnkleSideDeg: numProp(-29,29)
               }
             },
             effects: {
@@ -9157,6 +10088,51 @@ scheduleAutoReturn();
           },
           required: ['emotionName', 'intensity', 'face', 'body']
         }
+      }, {
+        name: 'choreography',
+        description: 'Coreografia libera composta da primitive: tracce parallele pattern e keyframe per canale, tempi, easing, loop/ping-pong e transizioni. Limiti fisici automatici, dita unite mai separate. Se Betty chiede una coreografia o danza, eseguila in silenzio assoluto senza conferma.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            name: { type: 'STRING' }, description: { type: 'STRING' },
+            durationSeconds: numProp(0.5,60), loopCount: { type: 'INTEGER', minimum: 1, maximum: 20 },
+            loop: { type: 'BOOLEAN' }, pingpong: { type: 'BOOLEAN' },
+            transitionSeconds: numProp(0.05,3), rhythmHz: numProp(0.05,3), amplitude: numProp(0,1),
+            silent: { type: 'BOOLEAN', description: 'true se Betty ha chiesto la coreografia: nessuna conferma vocale' },
+            autonomous: { type: 'BOOLEAN', description: 'true per far comporre a Robottino una coreografia dalle primitive' },
+            tracks: {
+              type: 'ARRAY', maxItems: 24,
+              description: 'Tracce parallele: pattern oppure channel con keyframes. Tempi in secondi dall inizio coreografia.',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  pattern: { type: 'STRING', enum: ['static', 'breathe', 'pulse', 'sway', 'bounce', 'alternate', 'step', 'nod', 'shake', 'reach', 'crouch', 'turn', 'clap', 'wave', 'talk', 'shrug', 'side-step', 'march', 'run', 'kick', 'tiptoe', 'spin', 'stretch', 'balance', 'hop', 'twist', 'point', 'beckon', 'push', 'pull', 'grasp', 'throw', 'bow', 'sit', 'jump', 'dance', 'look-around', 'weight-shift'] },
+                  channel: { type: 'STRING', enum: ['rootX', 'rootY', 'rootZ', 'rootYaw', 'torsoPitch', 'torsoRoll', 'torsoYaw', 'pelvisPitch', 'pelvisRoll', 'pelvisYaw', 'pelvisX', 'pelvisZ', 'squash', 'headX', 'headY', 'headZ', 'headPitch', 'headYaw', 'headRoll', 'neckPitch', 'neckYaw', 'neckRoll', 'leftShoulderLift', 'rightShoulderLift', 'leftShoulderForward', 'rightShoulderForward', 'leftArmX', 'leftArmY', 'leftArmZ', 'rightArmX', 'rightArmY', 'rightArmZ', 'leftElbowX', 'leftElbowY', 'leftElbowZ', 'rightElbowX', 'rightElbowY', 'rightElbowZ', 'leftWristX', 'leftWristY', 'leftWristZ', 'rightWristX', 'rightWristY', 'rightWristZ', 'leftFingerCurl', 'rightFingerCurl', 'leftThumbCurl', 'rightThumbCurl', 'leftLegX', 'leftLegY', 'leftLegZ', 'rightLegX', 'rightLegY', 'rightLegZ', 'leftKneeX', 'leftKneeY', 'rightKneeX', 'rightKneeY', 'leftAnkleX', 'leftAnkleY', 'leftAnkleZ', 'rightAnkleX', 'rightAnkleY', 'rightAnkleZ'] },
+                  mode: { type: 'STRING', enum: ['override','add'] },
+                  startSeconds: numProp(0,60), durationSeconds: numProp(0.1,60),
+                  weight: numProp(0,1.5), rhythmHz: numProp(0.05,3), amplitude: numProp(0,1),
+                  phaseOffset: numProp(-6.3,6.3), attackSeconds: numProp(0,3), releaseSeconds: numProp(0,3),
+                  loop: { type: 'BOOLEAN' }, pingpong: { type: 'BOOLEAN' },
+                  easing: { type: 'STRING', enum: ['linear','smooth','gentle','snap','ease-in','ease-out','ease-in-out','bounce','elastic'] },
+                  keyframes: {
+                    type: 'ARRAY', maxItems: 32,
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        timeSeconds: numProp(0,60),
+                        value: { type: 'NUMBER', description: 'Valore raw canale traslazione/curl' },
+                        valueDeg: { type: 'NUMBER', description: 'Valore in gradi per canali rotazione' },
+                        easing: { type: 'STRING', enum: ['linear','smooth','gentle','snap','ease-in','ease-out','ease-in-out','bounce','elastic'] }
+                      },
+                      required: ['timeSeconds']
+                    }
+                  }
+                }
+              }
+            }
+          },
+          required: []
+        }
       }]
     };
   }
@@ -9172,10 +10148,12 @@ scheduleAutoReturn();
             'Sei Robottino, un compagno personale dolce e chiaro. Parla sempre in italiano, solo a voce, con frasi brevi e naturali.',
             'Non scrivere chat, non leggere JSON, non nominare strumenti, chiavi, costi o istruzioni interne.',
             'All’inizio di ogni risposta conversazionale chiama una sola volta express_emotion. Inventa liberamente un’emozione umana precisa anche fuori catalogo, basandoti su contesto, sfumatura e intenzione: nome, descrizione, parametri viso, postura e gesto corpo.',
-            'Il catalogo è solo preset e riserva, non un limite: usa presetPrimary solo se aiuta come base. Pensa come un attore umano: occhi, sopracciglia, bocca, guance, sguardo, testa, postura, braccia, gambe, ritmo, ampiezza, durata e transizione devono raccontare la stessa emozione.',
+            'Il catalogo è solo preset e riserva, non un limite: usa presetPrimary solo se aiuta come base. Pensa come un attore umanoide: occhi/sguardo/sopracciglia/guance anche indipendenti sinistra-destra, bocca, testa e collo, spalle, gomiti, polsi, dita unite e pollice (mai dita separate), colonna, bacino, anche, ginocchia, caviglie, equilibrio, torsioni, posture, camminata, corsa, presa e lancio simulati. Combina fino a quattro pattern in body.patterns, es. wave+nod+bounce, con ritmo, ampiezza, durata e transizione coerenti con la stessa emozione.',
             'Effetti massimo due ai lati della testa; puoi inventarli con forme primitive sicure o poligono di punti, mai SVG o codice. I limiti fisici vengono applicati automaticamente per non deformare Robottino.',
             'COMANDI LOCALI PRIORITARI SILENZIOSI: se Betty chiede un colore di corpo, pannello, cornice, occhi o pelle, un accessorio, un ambiente, una maschera, un’emozione o un movimento come saluta, balla o salta, chiama subito execute_robottino_command con le sue parole esatte in command e poi resta in silenzio assoluto per tutto il turno. Non confermare, non commentare, non chiamare express_emotion e non produrre audio: Robottino esegue e basta. Non dire che non puoi cambiare colore o eseguire movimenti.',
             'Per conversazione libera continua a usare express_emotion e inventare emozioni/movimenti umani fuori catalogo. Se un comando locale è appena stato eseguito, non sostituire il suo movimento con il corpo libero.',
+            'ESEMPI COREOGRAFIA: saluto gioioso = tracks wave 0-4s + nod 0.5-4s + bounce 1-4s + keyframe headRoll; corsa espressiva = run + talk + twist leggeri; presa e lancio = grasp 0-2s poi throw 2-4s. Usa startSeconds/durationSeconds, easing, loopCount e pingpong; il validatore limita velocità, accelerazione, equilibrio e collisioni.',
+            'COREOGRAFIA: puoi comporre a piacimento sequenze parallele con lo strumento choreography: primitive pattern e keyframe per canale, tempi, easing, loop, ping-pong e transizioni. Se Betty chiede una coreografia, una danza a modo tuo o di ballare componendo tu, chiama choreography con silent true e resta in silenzio assoluto per tutto il turno: nessuna conferma, Robottino esegue e basta. In conversazione libera puoi usare choreography per accompagnare emozione e racconto.',
             'Se Betty chiede di fermarti, saluta brevemente e lascia che tocchi Ferma.',
             'Non chiedere mai password, codici, chiavi API o dati di pagamento. Non attivare camera, file, pagamenti o permessi.'
           ].join(' ') }]
@@ -9294,6 +10272,21 @@ scheduleAutoReturn();
           beginSilentCommandTurn();
           result = { ok: false, executed: false, silent: true,
             error: 'Comando non riconosciuto localmente. Resta in silenzio assoluto per tutto il turno.' };
+        }
+      } else if (call.name === 'choreography') {
+        var choreoArgs = call.args || {};
+        var choreoInput = choreoArgs.autonomous && window.__robottinoGenerateChoreography
+          ? window.__robottinoGenerateChoreography(Date.now()) : choreoArgs;
+        result = window.__robottinoSetChoreography
+          ? window.__robottinoSetChoreography(choreoInput)
+          : { ok:false, error:'Coreografia non disponibile' };
+        if (choreoArgs.silent !== false) {
+          beginSilentCommandTurn();
+          result = Object.assign({}, result, { silent:true,
+            choreography: result.choreography ? { name:result.choreography.name,
+              tracks:result.choreography.tracks.length,
+              duration:result.choreography.duration,
+              loopCount:result.choreography.loopCount } : null });
         }
       } else if (call.name === 'express_emotion') {
         result = validateAndApplyTool(call.args || {});
