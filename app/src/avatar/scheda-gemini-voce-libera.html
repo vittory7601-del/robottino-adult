@@ -224,7 +224,7 @@ body.panel-open #geminiVoiceDock{top:calc(66px + env(safe-area-inset-top));botto
   <div id="userBubble" class="comicBubble size-media" role="status" aria-live="polite"></div>
   <div id="emotionSymbols" aria-hidden="true"></div>
   <div id="previewName">Robottino</div>
-  <div id="hint">Ascolto attivo di default · Ferma per spegnerlo · gira il personaggio con il dito</div>
+  <div id="hint">Ascolto spento: premi Parla, oppure seleziona Ascolto continuo · Ferma per spegnerlo · gira il personaggio con il dito</div>
   <div id="btns"></div>
 </div>
 <div id="err"></div>
@@ -5429,6 +5429,7 @@ scheduleAutoReturn();
       motionStarted = elapsed;
       blendStarted = elapsed;
       freeBodyMotion = spec;
+      document.body.dataset.currentBodyPatterns = spec.patterns.map(function(item){ return item.name; }).join(',');
       document.body.dataset.currentMotion = 'free:' + spec.name;
       document.querySelectorAll('button[data-motion]').forEach(function(x){ x.classList.remove('on'); });
       return { ok:true, warnings:warnings, body:spec };
@@ -5744,6 +5745,7 @@ scheduleAutoReturn();
       freeBodyMotion = null;
       previousMotion = motion; previousMotionStarted = motionStarted;
       motion = 'idle'; motionStarted = elapsed; blendStarted = elapsed;
+      document.body.dataset.currentBodyPatterns = choreography.tracks.filter(function(track){ return track.type === 'pattern'; }).map(function(track){ return track.pattern; }).join(',');
       document.body.dataset.currentMotion = 'choreography:' + choreography.name;
       document.body.dataset.choreographyTracks = String(choreography.tracks.length);
       document.querySelectorAll('button[data-motion]').forEach(function(x){ x.classList.remove('on'); });
@@ -7514,6 +7516,7 @@ scheduleAutoReturn();
     document.querySelectorAll('#backgroundGalleryChoices button').forEach(function(b){
       b.addEventListener('click', function(){
         custom.backgroundGallery = b.dataset.backgroundGallery;
+        document.body.dataset.backgroundGallery = custom.backgroundGallery;
         custom.backgroundMode = 'galleria';
         applyBackground(); saveNow(false);
         backgroundStatus('✓ Ambiente “' + backgroundGalleryName(custom.backgroundGallery) + '” applicato.');
@@ -11473,9 +11476,14 @@ scheduleAutoReturn();
 
   function ensureAudioContext() {
     if (!audioCtx) {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) throw new Error('Audio non supportato da questo browser');
-      audioCtx = new Ctx();
+      var spatial = window.__robottinoSpatialAudio;
+      audioCtx = spatial && spatial.ensureContext ? spatial.ensureContext() : null;
+      if (!audioCtx) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) throw new Error('Audio non supportato da questo browser');
+        audioCtx = new Ctx();
+        if (spatial && spatial.ensureContext) spatial.ensureContext(audioCtx);
+      }
       audioCtx.onstatechange = function () {
         document.body.dataset.geminiAudioContextState = audioCtx.state;
         if (listeningDesired && !stopping && !mockMode &&
@@ -11518,7 +11526,10 @@ scheduleAutoReturn();
     for (var i = 0; i < samples; i++) channel[i] = view.getInt16(i * 2, true) / 32768;
     var source = audioCtx.createBufferSource();
     source.buffer = buffer;
-    source.connect(audioCtx.destination);
+    var spatial = window.__robottinoSpatialAudio;
+    var spatialVoice = spatial && spatial.connectVoice ?
+      spatial.connectVoice(audioCtx, source) : null;
+    if (!spatialVoice) source.connect(audioCtx.destination);
     var startAt = Math.max(audioCtx.currentTime + 0.03, playbackCursor || 0);
     source.start(startAt);
     playbackCursor = startAt + buffer.duration;

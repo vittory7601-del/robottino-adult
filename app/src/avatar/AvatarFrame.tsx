@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import behaviorEngine from './behavior-engine.js?raw';
 import contextualMemory from './contextual-memory.js?raw';
+import spatialAudio from './spatial-audio.js?raw';
 // Avatar code moved into app/src/ unchanged (brief: do not rewrite it).
 // The standalone sheets are imported as raw HTML modules and shown via srcDoc,
 // so their embedded 3D library keeps working offline with no CDN. Each sheet
@@ -745,7 +746,7 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
 
 function withBehaviorEngine(html: string): string {
   if (html.includes('robottinoBehaviorEngineV1')) return html;
-  const script = `<script id="robottinoContextualMemoryV1">\n${contextualMemory}\n</script><script id="robottinoBehaviorEngineV1">\n${behaviorEngine}\n</script>`;
+  const script = `<script id="robottinoSpatialAudioV1">\n${spatialAudio}\n</script><script id="robottinoContextualMemoryV1">\n${contextualMemory}\n</script><script id="robottinoBehaviorEngineV1">\n${behaviorEngine}\n</script>`;
   return html.includes('</body>') ? html.replace('</body>', `${script}</body>`) : html + script;
 }
 
