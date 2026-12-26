@@ -23,7 +23,8 @@ Motore comportamentale locale, piccolo e separato dal codice della scheda 3D. De
 
 ## Privacy e limiti
 - Non chiama mai enable() per sensori, camera, FaceDetector o microfono.
-- Legge solo stato astratto, eventi, energia, etichette e confidenze quando le funzioni corrispondenti risultano già attive.
+- Usa esclusivamente `abstractForBehavior()` per sensori, ostacoli e scena e `getBehaviorState()` per la priorità vocale; non legge gli oggetti completi di stato.
+- Riceve soltanto evento/energia, azione e settore centrale, stanza/spazio libero/etichette-confidenza e stato microfono/comando. Nessun valore grezzo, frame, stream o trascrizione.
 - Non riceve frame, immagini o valori grezzi dei sensori e non invia dati a Gemini.
 - L'autonomia riguarda il personaggio sullo schermo: non fa muovere fisicamente il telefono o un robot nel mondo reale.
 - La stima ambientale e degli ostacoli resta euristica e non è un sistema di sicurezza.
