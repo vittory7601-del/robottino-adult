@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const html = fs.readFileSync(new URL('../app/src/avatar/scheda-gemini-voce-libera.html', import.meta.url), 'utf8');
-const match = html.match(/<script id="robottinoAutonomyEngineV1">([\\s\\S]*?)<\\/script>/);
+const match = html.match(/<script id="robottinoAutonomyEngineV1">([\s\S]*?)<\/script>/);
 assert.ok(match, 'script autonomia presente nella scheda');
 const listeners = {};
 const children = [];
