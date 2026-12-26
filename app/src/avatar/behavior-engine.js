@@ -34,7 +34,7 @@
     head_tilt_left: 'Inclina la testa a sinistra', head_tilt_right: 'Inclina la testa a destra',
     tiptoe: 'Punta di piedi', stretch: 'Stiracchiati', sitting: 'Seduto',
     talk_gesture: 'Gesticola', point_left: 'Indica a sinistra', point_right: 'Indica a destra',
-    breathe: 'Respira'
+    breathe: 'Respira', crouch: 'Accovacciati'
   };
 
   function getApi(name) { return window[name] || null; }
