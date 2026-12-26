@@ -5761,8 +5761,9 @@ scheduleAutoReturn();
       var sensorApi = window.__robottinoSensors;
       var sensorAbstract = null;
       try { sensorAbstract = sensorApi && typeof sensorApi.abstractForBehavior === 'function' ? sensorApi.abstractForBehavior() : null; } catch (e) {}
-      var sensorCalm = !!(sensorAbstract && sensorAbstract.enabled && Number(sensorAbstract.energy) < 0.35);
-      var sensorWalking = !!(sensorAbstract && sensorAbstract.enabled && Number(sensorAbstract.stepHz) > 0.8);
+      var sensorFresh = !!(sensorAbstract && sensorAbstract.enabled && Number(sensorAbstract.ageMs) <= 5000);
+      var sensorCalm = !!(sensorFresh && Number(sensorAbstract.energy) < 0.35);
+      var sensorWalking = !!(sensorFresh && Number(sensorAbstract.stepHz) > 0.8);
       var main = sensorCalm ? pick(['sway','breathe','weight-shift','twist'])
         : sensorWalking ? pick(['dance','march','step','bounce'])
         : pick(['dance','step','march','bounce','side-step','twist']);
@@ -5806,9 +5807,21 @@ scheduleAutoReturn();
       var sensorApi = window.__robottinoSensors;
       var sensorAbstract = null;
       try { sensorAbstract = sensorApi && typeof sensorApi.abstractForBehavior === 'function' ? sensorApi.abstractForBehavior() : null; } catch (e) {}
-      var sensorAdaptive = !!(sensorAbstract && sensorAbstract.enabled && sensorAbstract.adaptive);
+      var sensorAdaptive = !!(sensorAbstract && sensorAbstract.enabled && sensorAbstract.adaptive &&
+        Number(sensorAbstract.ageMs) <= 5000);
       var sensorAmplitudeScale = sensorAdaptive ? Number(sensorAbstract.amplitudeScale) || 1 : 1;
       var sensorRhythmScale = sensorAdaptive ? Number(sensorAbstract.rhythmScale) || 1 : 1;
+      var obstacleAbstract = null, sceneAbstract = null;
+      try { var obstacleApi = window.__robottinoObstacles;
+        obstacleAbstract = obstacleApi && typeof obstacleApi.abstractForBehavior === 'function' ?
+          obstacleApi.abstractForBehavior() : null; } catch (e) {}
+      try { var sceneApi = window.__robottinoScene;
+        sceneAbstract = sceneApi && typeof sceneApi.abstractForBehavior === 'function' ?
+          sceneApi.abstractForBehavior() : null; } catch (e) {}
+      var obstacleFactor = obstacleAbstract && obstacleAbstract.enabled &&
+        Number(obstacleAbstract.ageMs) <= 2500 ? Number(obstacleAbstract.factor) || 1 : 1;
+      var sceneFactor = sceneAbstract && sceneAbstract.enabled && sceneAbstract.adaptEnv &&
+        Number(sceneAbstract.ageMs) <= 5000 ? Number(sceneAbstract.factor) || 1 : 1;
       var phase = elapsed - spec.started;
       var total = spec.duration * spec.loopCount;
       if (phase > total + spec.transition) {
@@ -5838,7 +5851,7 @@ scheduleAutoReturn();
         var trackEnv = Math.max(0, Math.min(aEnv, rEnv)) * track.weight;
         if (track.type === 'pattern') {
           var before = Object.assign({}, p);
-          applyFreeBodyPattern(p, { amplitude:spec.amplitude*track.amplitude*sensorAmplitudeScale*((typeof obstacleState!=='undefined'&&obstacleState.enabled)?obstacleState.factor:1)*((typeof sceneState!=='undefined'&&sceneState.enabled&&sceneState.adaptEnv)?sceneState.factor:1), rhythmHz:track.rhythmHz*sensorRhythmScale },
+          applyFreeBodyPattern(p, { amplitude:spec.amplitude*track.amplitude*sensorAmplitudeScale*obstacleFactor*sceneFactor, rhythmHz:track.rhythmHz*sensorRhythmScale },
             { name:track.pattern, weight:1, phaseOffset:track.phaseOffset, rhythmMultiplier:1 }, tLocal);
           Object.keys(p).forEach(function(k){
             if (typeof p[k]==='number' && typeof before[k]==='number') {
@@ -6412,12 +6425,17 @@ scheduleAutoReturn();
       enableMock:function(){ return enableSensors(true); },
       disable:disableSensors, calibrate:calibrateSensors, inject:injectSensorSample,
       getState:function(){ return sensorState; },
-      abstractForBehavior:function(){ return sensorState.enabled ? { enabled:true, event:sensorState.event, eventAgeMs:sensorState.eventAt ? Math.max(0, Date.now()-sensorState.eventAt) : 999999, energy:sensorState.energy, stepHz:sensorState.stepHz, adaptive:!!sensorState.adaptive, amplitudeScale:sensorState.amplitudeScale, rhythmScale:sensorState.rhythmScale } : { enabled:false }; },
+      abstractForBehavior:function(){ return sensorState.enabled ? { enabled:true, ageMs:sensorState.updatedAt ? Math.max(0, Date.now()-sensorState.updatedAt) : 999999, event:sensorState.event, eventAgeMs:sensorState.eventAt ? Math.max(0, Date.now()-sensorState.eventAt) : 999999, energy:sensorState.energy, stepHz:sensorState.stepHz, adaptive:!!sensorState.adaptive, amplitudeScale:sensorState.amplitudeScale, rhythmScale:sensorState.rhythmScale } : { enabled:false, ageMs:999999, eventAgeMs:999999 }; },
       getAbstractEvents:function(){ return sensorAbstractEvents.slice(); },
       abstractForGemini:function(){
-        return sensorState.enabled ? { event:sensorState.event,
+        if (!sensorState.enabled || !sensorState.updatedAt ||
+            Date.now() - sensorState.updatedAt > 5000) return null;
+        var eventFresh = sensorState.eventAt &&
+          Date.now() - sensorState.eventAt <= 2500;
+        return { event:eventFresh ? sensorState.event : 'nessuno',
           energy:sensorEnergyBand(),
-          amplitudeScale:+sensorState.amplitudeScale.toFixed(2) } : null;
+          amplitudeScale:+sensorState.amplitudeScale.toFixed(2),
+          ageMs:Math.max(0, Date.now() - sensorState.updatedAt) };
       }
     };
     (function wireSensorUI(){
@@ -6657,7 +6675,7 @@ scheduleAutoReturn();
         return setObstacleZones(z, false); },
       analyzeImageData:analyzeObstacleImageData,
       getState:function(){ return obstacleState; },
-      abstractForBehavior:function(){ return obstacleState.enabled ? { enabled:true, action:obstacleState.action, center:obstacleState.zones.center } : { enabled:false }; }
+      abstractForBehavior:function(){ return obstacleState.enabled ? { enabled:true, action:obstacleState.action, center:obstacleState.zones.center, factor:obstacleState.factor, ageMs:obstacleState.lastFrameAt ? Math.max(0, Date.now()-obstacleState.lastFrameAt) : 999999 } : { enabled:false, action:'nessuna', center:0, factor:1, ageMs:999999 }; }
     };
     (function wireObstacleUI(){
       var toggle = document.getElementById('obstaclesEnabled');
@@ -6686,7 +6704,7 @@ scheduleAutoReturn();
       enabled:false, mock:false, adaptEnv:true, ownsCamera:false, timer:null,
       room:'incerta', roomConfidence:0, objects:[], light:'incerta',
       brightness:0, freeSpace:0.5, factor:1, virtualEnv:null,
-      frames:0, prevGray:null, lastEnvApplied:'', faceDetector:null
+      frames:0, prevGray:null, lastEnvApplied:'', faceDetector:null, lastFrameAt:0
     };
     var SCENE_VIRTUAL_ENV = { cucina:'caffetteria', soggiorno:'salotto-moderno',
       camera:'camera-letto', esterno:'giardino-parco', ufficio:'studio-moderno',
@@ -6749,6 +6767,7 @@ scheduleAutoReturn();
           : 1 - Math.max(obstacleState.zones.left, obstacleState.zones.center,
               obstacleState.zones.right), 0, 1);
       sceneState.frames++;
+      sceneState.lastFrameAt = Date.now();
       if (sceneState.roomConfidence >= 0.45)
         pushSensorEvent('stanza-' + sceneState.room);
       sceneState.objects.forEach(function(o){
@@ -6906,14 +6925,17 @@ scheduleAutoReturn();
         return setSceneResult(result); },
       analyzeImageData:analyzeSceneImageData,
       getState:function(){ return sceneState; },
-      abstractForBehavior:function(){ return sceneState.enabled ? { enabled:true, room:sceneState.room, roomConfidence:sceneState.roomConfidence, freeSpace:sceneState.freeSpace, objects:sceneState.objects.map(function(o){ return { label:o.label, confidence:o.confidence }; }) } : { enabled:false }; },
+      abstractForBehavior:function(){ return sceneState.enabled ? { enabled:true, ageMs:sceneState.lastFrameAt ? Math.max(0, Date.now()-sceneState.lastFrameAt) : 999999, room:sceneState.room, roomConfidence:sceneState.roomConfidence, freeSpace:sceneState.freeSpace, factor:sceneState.factor, adaptEnv:!!sceneState.adaptEnv, objects:sceneState.objects.map(function(o){ return { label:o.label, confidence:o.confidence }; }) } : { enabled:false, ageMs:999999, room:'incerta', roomConfidence:0, freeSpace:0.5, factor:1, adaptEnv:false, objects:[] }; },
       abstractForGemini:function(){
-        return sceneState.enabled ? { room:sceneState.room,
+        if (!sceneState.enabled || !sceneState.lastFrameAt ||
+            Date.now() - sceneState.lastFrameAt > 5000) return null;
+        return { room:sceneState.room,
           roomConfidence:+sceneState.roomConfidence.toFixed(2),
           objects:sceneState.objects.map(function(o){
             return { label:o.label, confidence:+o.confidence.toFixed(2) }; }),
           light:sceneState.light,
-          freeSpace:+sceneState.freeSpace.toFixed(2) } : null;
+          freeSpace:+sceneState.freeSpace.toFixed(2),
+          ageMs:Math.max(0, Date.now() - sceneState.lastFrameAt) };
       }
     };
     (function wireSceneUI(){
@@ -9925,6 +9947,7 @@ scheduleAutoReturn();
   var localCommandPriorityUntil = 0;
   var localCommandCount = 0;
   var silentCommandTurn = false;
+  var turnActive = false;
   var suppressedCommandAudioChunks = 0;
 
   function syncAlwaysToggle() {
@@ -9935,6 +9958,7 @@ scheduleAutoReturn();
 
   function beginSilentCommandTurn() {
     silentCommandTurn = true;
+    turnActive = true;
     responseInProgress = true;
     document.body.dataset.silentCommandTurn = '1';
     // Se Gemini ha già accodato una conferma, non deve sentirsi.
@@ -9944,6 +9968,7 @@ scheduleAutoReturn();
 
   function endSilentCommandTurn() {
     silentCommandTurn = false;
+    turnActive = false;
     document.body.dataset.silentCommandTurn = '0';
   }
 
@@ -10716,6 +10741,22 @@ scheduleAutoReturn();
     return false;
   }
 
+  function notifyBehaviorLease(owner, ttlMs, activity, reasonCode) {
+    try {
+      var engine = window.__robottinoBehaviorEngine;
+      if (engine && typeof engine.acquireExternalLease === 'function') {
+        return engine.acquireExternalLease(owner, ttlMs, activity, reasonCode);
+      }
+    } catch (e) {}
+    return null;
+  }
+  function releaseBehaviorLease(owner) {
+    try {
+      var engine = window.__robottinoBehaviorEngine;
+      if (engine && typeof engine.release === 'function') engine.release(owner);
+    } catch (e) {}
+  }
+
   function executeLocalCommand(rawText, source) {
     var actions = parseLocalCommand(rawText);
     if (!actions.length) return { ok: false, executed: false, actions: [], silent: true };
@@ -10734,6 +10775,8 @@ scheduleAutoReturn();
         source: source || 'locale'
       };
     }
+    var commandLeaseMs = Math.max(7000, actions.length * 2600 + 4500);
+    notifyBehaviorLease('user', commandLeaseMs, 'local-command', 'explicit-user-command');
     var motionCount = 0;
     var results = actions.map(function(action) {
       if (action.type === 'motion' && motionCount++ > 0) {
@@ -10743,6 +10786,10 @@ scheduleAutoReturn();
       return applyLocalCommandAction(action);
     });
     var ok = results.every(Boolean);
+    if (ok && actions.some(function(a) { return a.type === 'choreography'; })) {
+      notifyBehaviorLease('user', 21000, 'user-choreography', 'explicit-user-command');
+      localCommandPriorityUntil = Math.max(localCommandPriorityUntil, now + 21000);
+    }
     lastLocalCommand = {
       text: String(rawText || '').slice(0, 240),
       normalized: normalizeCommandText(rawText),
@@ -10758,7 +10805,7 @@ scheduleAutoReturn();
     };
     lastLocalCommandSignature = signature;
     lastLocalCommandAt = now;
-    localCommandPriorityUntil = now + 7000;
+    localCommandPriorityUntil = now + commandLeaseMs;
     localCommandCount++;
     beginSilentCommandTurn();
     document.body.dataset.lastLocalCommand = signature;
@@ -11166,9 +11213,18 @@ scheduleAutoReturn();
         var choreoArgs = call.args || {};
         var choreoInput = choreoArgs.autonomous && window.__robottinoGenerateChoreography
           ? window.__robottinoGenerateChoreography(Date.now()) : choreoArgs;
+        notifyBehaviorLease('gemini', 30000, 'gemini-choreography', 'gemini-tool');
         result = window.__robottinoSetChoreography
           ? window.__robottinoSetChoreography(choreoInput)
           : { ok:false, error:'Coreografia non disponibile' };
+        if (result && result.ok && result.choreography) {
+          notifyBehaviorLease('gemini',
+            Math.max(2500,
+              (Number(result.choreography.duration) || 10) *
+              (Number(result.choreography.loopCount) || 1) * 1000 +
+              (Number(result.choreography.transition) || 0) * 1000 + 1000),
+            'gemini-choreography', 'gemini-tool');
+        } else if (!result || !result.ok) releaseBehaviorLease('gemini');
         if (choreoArgs.silent !== false) {
           beginSilentCommandTurn();
           result = Object.assign({}, result, { silent:true,
@@ -11180,7 +11236,9 @@ scheduleAutoReturn();
             sceneAbstract: window.__robottinoScene ? window.__robottinoScene.abstractForGemini() : null });
         }
       } else if (call.name === 'express_emotion') {
+        notifyBehaviorLease('gemini', Math.min(30000, Math.max(2500, (Number((call.args || {}).durationSeconds) || 8) * 1000 + 2000)), 'gemini-expression', 'gemini-tool');
         result = validateAndApplyTool(call.args || {});
+        if (!result || !result.ok) releaseBehaviorLease('gemini');
       } else {
         result = { ok: false, error: 'Strumento non consentito' };
       }
@@ -11334,23 +11392,28 @@ scheduleAutoReturn();
     }
     var content = message.serverContent || {};
     if (content.inputTranscription && content.inputTranscription.text) {
+      turnActive = true;
       appendInputTranscript(content.inputTranscription.text,
         !!(content.inputTranscription.finished === false));
       if (content.inputTranscription.finished) finalizeInputTranscript('finale');
     }
     if (content.interimInputTranscription && content.interimInputTranscription.text) {
+      turnActive = true;
       appendInputTranscript(content.interimInputTranscription.text, true);
     }
     if (message.toolCall) {
+      turnActive = true;
       finalizeInputTranscript('prima-tool');
       handleToolCall(message.toolCall);
     }
     if (content.interrupted) {
+      turnActive = false;
       stopPlayback();
       if (!stopping) scheduleResumeMic(120);
     }
     var parts = (content.modelTurn && content.modelTurn.parts) || [];
     if (parts.some(function(part) { return part.inlineData && part.inlineData.data; })) {
+      turnActive = true;
       finalizeInputTranscript('prima-risposta');
     }
     parts.forEach(function (part) {
@@ -11366,6 +11429,7 @@ scheduleAutoReturn();
     });
     if (content.turnComplete) {
       finalizeInputTranscript('fine-turno');
+      turnActive = false;
       endSilentCommandTurn();
     }
     if (content.turnComplete && !playbackSources.length && !stopping && state !== 'idle') {
@@ -11516,6 +11580,7 @@ scheduleAutoReturn();
       continuousListening = false;
       listeningDesired = false;
       responseInProgress = false;
+      turnActive = false;
     }
     stopping = true;
     setupDone = false;
@@ -11630,6 +11695,7 @@ scheduleAutoReturn();
         if (socket !== currentSocket) return;
         socket = null;
         setupDone = false;
+        turnActive = false;
         if (!stopping && listeningDesired && continuousListening) {
           var code = event && event.code ? ' codice ' + event.code : '';
           scheduleReconnect('Collegamento chiuso', 'riprendo ascolto automaticamente',
@@ -12074,6 +12140,10 @@ scheduleAutoReturn();
     freeMockCases: FREE_MOCK_CASES,
     getBehaviorState: function () {
       return { state:state, micActive:micIsActive(), silentCommandTurn:silentCommandTurn,
+        turnActive:turnActive, responseInProgress:responseInProgress,
+        continuousListening:continuousListening,
+        explicitTurn:!!(listeningDesired && !continuousListening &&
+          (state === 'listening' || state === 'connecting' || state === 'waiting-key')),
         localCommandPriority:Date.now() < localCommandPriorityUntil };
     },
     getState: function () {
