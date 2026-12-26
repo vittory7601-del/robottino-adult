@@ -16,6 +16,7 @@
   var button = null;
   var status = null;
   var mounted = false;
+  var choreographyActive = false;
 
   var BEHAVIORS = {
     calmo: ['idle', 'think', 'look_left', 'look_right', 'head_tilt_left', 'head_tilt_right', 'stretch', 'sitting'],
@@ -65,11 +66,13 @@
     }
     return {
       sensorOn: sensorOn,
-      sensorEvent: sensorOn ? String(sensorState.event || 'nessuno').toLowerCase() : 'nessuno',
+      sensorEvent: sensorOn && Number(sensorState.eventAgeMs == null ? 999999 : sensorState.eventAgeMs) <= 2500
+        ? String(sensorState.event || 'nessuno').toLowerCase() : 'nessuno',
+      sensorEventAgeMs: sensorOn ? Number(sensorState.eventAgeMs == null ? 999999 : sensorState.eventAgeMs) : 999999,
       energy: sensorOn ? Math.max(0, Math.min(1, Number(sensorState.energy == null ? 0.65 : sensorState.energy))) : 0.65,
       obstacleOn: obstacleOn,
       obstacleAction: obstacleOn ? String(obstacleState.action || 'nessuna').toLowerCase() : 'nessuna',
-      obstacleCenter: obstacleOn && obstacleState.zones ? Number(obstacleState.zones.center || 0) : 0,
+      obstacleCenter: obstacleOn ? Number(obstacleState.center || 0) : 0,
       sceneOn: sceneOn,
       room: sceneOn ? String(sceneState.room || 'incerta').toLowerCase() : 'incerta',
       roomConfidence: sceneOn ? Math.max(0, Math.min(1, Number(sceneState.roomConfidence || 0))) : 0,
@@ -80,10 +83,8 @@
   function voiceHasPriority() {
     var voice = safeBehaviorState(getApi('__robottinoGeminiVoice'), 'getBehaviorState');
     if (!voice) return false;
-    return !!(voice.micActive || voice.silentCommandTurn ||
-      voice.state === 'listening' || voice.state === 'speaking' ||
-      voice.state === 'connecting' || voice.state === 'mock' ||
-      voice.state === 'waiting-key' || voice.state === 'needs-tap');
+    return !!(voice.silentCommandTurn || voice.localCommandPriority ||
+      voice.state === 'listening' || voice.state === 'speaking');
   }
   function setStatus(message) {
     if (status) status.textContent = message;
@@ -186,26 +187,33 @@
   function tick() {
     timer = null;
     if (!enabled || document.hidden) return;
-    if (voiceHasPriority()) {
-      setStatus('Aspetto la voce');
-      schedule(1800);
-      return;
-    }
     var world = readWorld();
     var decision = decide(world);
-    mood = decision.mood;
-    cycle++;
     if (decision.stop) {
       clearChoreography();
+      choreographyActive = false;
       setMotion('idle');
+      mood = decision.mood;
       setStatus(decision.reason);
       schedule(2600);
       return;
     }
+    if (voiceHasPriority()) {
+      if (choreographyActive) {
+        clearChoreography();
+        choreographyActive = false;
+      }
+      setStatus('Aspetto la voce');
+      schedule(900);
+      return;
+    }
+    mood = decision.mood;
+    cycle++;
     if (tryChoreography(world, decision)) {
+      choreographyActive = true;
       remember('coreografia');
       setStatus('Creo una coreografia');
-      schedule(10500);
+      schedule(21000);
       return;
     }
     setMotion(decision.action);
@@ -224,6 +232,7 @@
     if (timer) clearTimeout(timer);
     timer = null;
     clearChoreography();
+    choreographyActive = false;
     setMotion('idle');
     mood = 'calmo';
     setStatus('In pausa');
