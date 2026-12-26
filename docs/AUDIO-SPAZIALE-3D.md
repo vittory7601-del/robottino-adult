@@ -11,7 +11,7 @@ generato, filtri, inviluppi e riverbero a convoluzione generato sul
 dispositivo.
 
 Il modulo è `app/src/avatar/spatial-audio.js`, iniettato nell'app e
-nell'anteprima prima di memoria contestuale e Behavior Engine.
+nell'anteprima dopo ambienti 3D e prima di memoria contestuale e Behavior Engine.
 
 ## Consenso, volume e mute
 

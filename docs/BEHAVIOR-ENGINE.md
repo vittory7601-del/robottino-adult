@@ -6,7 +6,7 @@ Motore comportamentale locale, separato dalla scheda 3D, con FSM globale, Behavi
 ## Integrazione
 - Sorgente: `app/src/avatar/behavior-engine.js`.
 - `AvatarFrame.tsx` importa audio spaziale, memoria e motore come testo e li inietta nella vista Gemini insieme al bridge UI dell'app; l'iframe dichiara permessi `microphone; camera; autoplay; accelerometer; gyroscope; magnetometer; ambient-light-sensor`, ma i permessi reali restano richiesti solo da azioni esplicite nella scheda.
-- `anteprima-behavior-engine.html` è generata dalla scheda Gemini originale più gli stessi identici `spatial-audio.js`, `contextual-memory.js` e `behavior-engine.js`, con lo stesso bridge di iniezione dell'app. Non è un modello dimostrativo.
+- `anteprima-behavior-engine.html` è generata dalla scheda Gemini originale più gli stessi identici `environments-3d.js`, `spatial-audio.js`, `contextual-memory.js` e `behavior-engine.js`, con lo stesso bridge di iniezione dell'app. Non è un modello dimostrativo.
 - Animazione, maschera, corpo, banca movimenti e validazione restano nella scheda originale.
 - API: `start/stop/toggle/getState`, `request`, `propose`, `release`, `acquireExternalLease`, `canApplyOverlay`, `safetyBlock`, `setPersonality`; alias `window.__robottinoAutonomy`.
 
@@ -62,3 +62,7 @@ Gemini può proporre combinazioni libere tramite i tool esistenti. L'arbitro con
 - Modulo separato `app/src/avatar/spatial-audio.js`, OFF al primo avvio e solo dopo consenso esplicito.
 - Voce Gemini, UI, emozioni, movimenti/coreografie, ostacoli, sensori e ambiente sono sorgenti Web Audio sintetizzate localmente con `PannerNode` HRTF; nessun file audio protetto.
 - Volume effetti/ambiente e voce separati; mute effetti lascia la voce udibile. Dettagli in `docs/AUDIO-SPAZIALE-3D.md`.
+
+## Cinque ambienti 3D
+- Salotto, giardino, spiaggia, biblioteca e spazio sono ambienti procedurali completi selezionabili da UI o voce silenziosa, con mobili/oggetti toccabili, luci/ombre, animazioni e profili audio spaziale coerenti.
+- Robottino resta grande in primo piano; mobili principali dietro o ai lati, senza attraversarlo. Dettagli in `docs/AMBIENTI-3D.md`.
