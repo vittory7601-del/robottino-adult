@@ -5762,7 +5762,7 @@ scheduleAutoReturn();
       var sensorAbstract = null;
       try { sensorAbstract = sensorApi && typeof sensorApi.abstractForBehavior === 'function' ? sensorApi.abstractForBehavior() : null; } catch (e) {}
       var sensorCalm = !!(sensorAbstract && sensorAbstract.enabled && Number(sensorAbstract.energy) < 0.35);
-      var sensorWalking = false;
+      var sensorWalking = !!(sensorAbstract && sensorAbstract.enabled && Number(sensorAbstract.stepHz) > 0.8);
       var main = sensorCalm ? pick(['sway','breathe','weight-shift','twist'])
         : sensorWalking ? pick(['dance','march','step','bounce'])
         : pick(['dance','step','march','bounce','side-step','twist']);
@@ -5803,6 +5803,12 @@ scheduleAutoReturn();
     function computeChoreographyPose(base) {
       if (!choreography) return base;
       var spec = choreography;
+      var sensorApi = window.__robottinoSensors;
+      var sensorAbstract = null;
+      try { sensorAbstract = sensorApi && typeof sensorApi.abstractForBehavior === 'function' ? sensorApi.abstractForBehavior() : null; } catch (e) {}
+      var sensorAdaptive = !!(sensorAbstract && sensorAbstract.enabled && sensorAbstract.adaptive);
+      var sensorAmplitudeScale = sensorAdaptive ? Number(sensorAbstract.amplitudeScale) || 1 : 1;
+      var sensorRhythmScale = sensorAdaptive ? Number(sensorAbstract.rhythmScale) || 1 : 1;
       var phase = elapsed - spec.started;
       var total = spec.duration * spec.loopCount;
       if (phase > total + spec.transition) {
@@ -5832,7 +5838,7 @@ scheduleAutoReturn();
         var trackEnv = Math.max(0, Math.min(aEnv, rEnv)) * track.weight;
         if (track.type === 'pattern') {
           var before = Object.assign({}, p);
-          applyFreeBodyPattern(p, { amplitude:spec.amplitude*track.amplitude*((typeof sensorState!=='undefined'&&sensorState.enabled&&sensorState.adaptive)?sensorState.amplitudeScale:1)*((typeof obstacleState!=='undefined'&&obstacleState.enabled)?obstacleState.factor:1)*((typeof sceneState!=='undefined'&&sceneState.enabled&&sceneState.adaptEnv)?sceneState.factor:1), rhythmHz:track.rhythmHz*((typeof sensorState!=='undefined'&&sensorState.enabled&&sensorState.adaptive)?sensorState.rhythmScale:1) },
+          applyFreeBodyPattern(p, { amplitude:spec.amplitude*track.amplitude*sensorAmplitudeScale*((typeof obstacleState!=='undefined'&&obstacleState.enabled)?obstacleState.factor:1)*((typeof sceneState!=='undefined'&&sceneState.enabled&&sceneState.adaptEnv)?sceneState.factor:1), rhythmHz:track.rhythmHz*sensorRhythmScale },
             { name:track.pattern, weight:1, phaseOffset:track.phaseOffset, rhythmMultiplier:1 }, tLocal);
           Object.keys(p).forEach(function(k){
             if (typeof p[k]==='number' && typeof before[k]==='number') {
@@ -6406,7 +6412,7 @@ scheduleAutoReturn();
       enableMock:function(){ return enableSensors(true); },
       disable:disableSensors, calibrate:calibrateSensors, inject:injectSensorSample,
       getState:function(){ return sensorState; },
-      abstractForBehavior:function(){ return sensorState.enabled ? { enabled:true, event:sensorState.event, eventAgeMs:sensorState.eventAt ? Math.max(0, Date.now()-sensorState.eventAt) : 999999, energy:sensorState.energy } : { enabled:false }; },
+      abstractForBehavior:function(){ return sensorState.enabled ? { enabled:true, event:sensorState.event, eventAgeMs:sensorState.eventAt ? Math.max(0, Date.now()-sensorState.eventAt) : 999999, energy:sensorState.energy, stepHz:sensorState.stepHz, adaptive:!!sensorState.adaptive, amplitudeScale:sensorState.amplitudeScale, rhythmScale:sensorState.rhythmScale } : { enabled:false }; },
       getAbstractEvents:function(){ return sensorAbstractEvents.slice(); },
       abstractForGemini:function(){
         return sensorState.enabled ? { event:sensorState.event,
@@ -12148,6 +12154,7 @@ scheduleAutoReturn();
 })();
 </script>
 
+
 <script id="robottinoBehaviorEngineV1">
 /* Robottino Behavior Engine — decisioni locali, esplicite e reversibili.
  * Nessun permesso viene richiesto qui: sensori e camera sono solo letti
@@ -12235,8 +12242,7 @@ scheduleAutoReturn();
   function voiceHasPriority() {
     var voice = safeBehaviorState(getApi('__robottinoGeminiVoice'), 'getBehaviorState');
     if (!voice) return false;
-    return !!(voice.silentCommandTurn || voice.localCommandPriority ||
-      voice.state === 'listening' || voice.state === 'speaking');
+    return !!(voice.silentCommandTurn || voice.localCommandPriority || voice.state === 'speaking');
   }
   function setStatus(message) {
     if (status) status.textContent = message;
@@ -12320,7 +12326,7 @@ scheduleAutoReturn();
       reason: 'Mi invento qualcosa da fare' };
   }
   function tryChoreography(world, decision) {
-    if (cycle % 4 !== 0 || decision.mood !== 'giocoso' ||
+    if ((cycle - 1) % 4 !== 0 || decision.mood !== 'giocoso' ||
         world.freeSpace < 0.45 || world.obstacleOn) return false;
     var generate = getApi('__robottinoGenerateChoreography');
     var apply = getApi('__robottinoSetChoreography');
@@ -12333,7 +12339,11 @@ scheduleAutoReturn();
       });
       if (!plan.tracks.length) return false;
       var result = apply(plan);
-      return !!(result && result.ok);
+      if (!result || !result.ok) return false;
+      var durationMs = (Number(plan.durationSeconds) || 10) *
+        (Number(plan.loopCount) || 1) * 1000 +
+        (Number(plan.transitionSeconds) || 0) * 1000 + 250;
+      return Math.max(1000, durationMs);
     } catch (error) { return false; }
   }
   function tick() {
@@ -12369,9 +12379,10 @@ scheduleAutoReturn();
     choreographyUntil = 0;
     mood = decision.mood;
     cycle++;
-    if (tryChoreography(world, decision)) {
+    var choreographyDuration = tryChoreography(world, decision);
+    if (choreographyDuration) {
       choreographyActive = true;
-      choreographyUntil = Date.now() + 20500;
+      choreographyUntil = Date.now() + choreographyDuration;
       remember('coreografia');
       setStatus('Creo una coreografia');
       schedule(500);
@@ -12457,5 +12468,6 @@ scheduleAutoReturn();
   window.__robottinoAutonomy = window.__robottinoBehaviorEngine;
 })();
 
-</script></body>
+</script>
+</body>
 </html>
