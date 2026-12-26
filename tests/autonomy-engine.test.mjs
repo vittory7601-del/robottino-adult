@@ -16,10 +16,10 @@ const listeners = {};
 const timers = new Map();
 let timerId = 0;
 const calls = [];
-let sensorState = { enabled: false, event: 'nessuno', energy: 0.65 };
-let obstacleState = { enabled: false, action: 'nessuna', zones: { center: 0 } };
+let sensorState = { enabled: false, event: 'nessuno', eventAgeMs: 999999, energy: 0.65 };
+let obstacleState = { enabled: false, action: 'nessuna', center: 0 };
 let sceneState = { enabled: false, room: 'incerta', roomConfidence: 0, freeSpace: 0.5, objects: [] };
-let voiceState = { state: 'idle', micActive: false, silentCommandTurn: false };
+let voiceState = { state: 'idle', micActive: false, silentCommandTurn: false, localCommandPriority: false };
 let sensorEnableCalls = 0;
 let cameraEnableCalls = 0;
 
@@ -92,13 +92,17 @@ voiceState = { state: 'listening', micActive: true, silentCommandTurn: false };
 engine._test.tick();
 assert.equal(calls.length, 0, 'nessuna iniziativa mentre Gemini ascolta');
 voiceState = { state: 'idle', micActive: false, silentCommandTurn: false };
+voiceState = { state: 'idle', micActive: false, silentCommandTurn: false, localCommandPriority: true };
+assert.equal(engine._test.voiceHasPriority(), true, 'il lease del comando locale protegge il gesto');
+voiceState = { state: 'idle', micActive: false, silentCommandTurn: false, localCommandPriority: false };
+
 
 calls.length = 0;
-obstacleState = { enabled: true, action: 'stop', zones: { center: 0.95 } };
+obstacleState = { enabled: true, action: 'stop', center: 0.95 };
 engine._test.tick();
 assert.ok(calls.includes('clear-choreography'), 'ostacolo critico interrompe coreografia');
 assert.ok(calls.includes('idle'), 'ostacolo critico ferma il personaggio');
-obstacleState = { enabled: false, action: 'nessuna', zones: { center: 0 } };
+obstacleState = { enabled: false, action: 'nessuna', center: 0 };
 
 calls.length = 0;
 sensorState = { enabled: true, event: 'nessuno', energy: 0.2 };
