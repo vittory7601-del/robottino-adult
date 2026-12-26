@@ -8,6 +8,7 @@ const html = fs.readFileSync(new URL('../app/src/avatar/scheda-gemini-voce-liber
 
 assert.match(frame, /behavior-engine\.js\?raw/);
 assert.match(frame, /withBehaviorEngine\(html\)/);
+assert.doesNotMatch(source, /\.getState\(/, 'il motore non legge gli stati grezzi completi');
 assert.doesNotMatch(html, /robottinoAutonomyEngineV1/);
 assert.match(html, /geminiVoiceDock/);
 
@@ -46,17 +47,17 @@ const window = {
   __robottinoClearFreeBodyMotion() { calls.push('clear-free-body'); },
   __robottinoSensors: {
     enable() { sensorEnableCalls++; },
-    getState() { return sensorState; }
+    abstractForBehavior() { return sensorState; }
   },
   __robottinoObstacles: {
     enable() { cameraEnableCalls++; },
-    getState() { return obstacleState; }
+    abstractForBehavior() { return obstacleState; }
   },
   __robottinoScene: {
     enable() { cameraEnableCalls++; },
-    getState() { return sceneState; }
+    abstractForBehavior() { return sceneState; }
   },
-  __robottinoGeminiVoice: { getState() { return voiceState; } }
+  __robottinoGeminiVoice: { getBehaviorState() { return voiceState; } }
 };
 const context = {
   window, document, Math: Object.create(Math), Date,
