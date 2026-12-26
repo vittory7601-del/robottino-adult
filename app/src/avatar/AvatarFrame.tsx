@@ -6,9 +6,11 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 const loadSheet = (view: AvatarView): Promise<string> =>
   view === 'animazioni'
     ? import('./scheda-animazioni-v4.html?raw').then((m) => m.default)
-    : import('./scheda-personalizzazione-v23.html?raw').then((m) => m.default);
+    : view === 'gemini'
+      ? import('./scheda-gemini-voce-libera.html?raw').then((m) => m.default)
+      : import('./scheda-personalizzazione-v23.html?raw').then((m) => m.default);
 
-export type AvatarView = 'animazioni' | 'personalizzazione';
+export type AvatarView = 'animazioni' | 'personalizzazione' | 'gemini';
 export type Motion =
   | 'idle' | 'wave' | 'walking' | 'dance' | 'jump' | 'yes' | 'no'
   | 'bow' | 'sitting' | 'bravo' | 'hug';
@@ -760,7 +762,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     setLoadedView(null);
     loadSheet(view).then((html) => {
       if (!cancelled) {
-        setSrcDoc(withBridge(html));
+        setSrcDoc(view === 'gemini' ? html : withBridge(html));
         setSrcDocView(view);
       }
     });
@@ -836,7 +838,8 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     <iframe
       ref={iframeRef}
       className="avatar-frame"
-      title={view === 'animazioni' ? 'Robottino — animazioni' : 'Robottino — personalizzazione'}
+      title={view === 'gemini' ? 'Robottino — Gemini voce libera' : view === 'animazioni' ? 'Robottino — animazioni' : 'Robottino — personalizzazione'}
+      allow="microphone; autoplay"
       srcDoc={srcDoc}
       onLoad={() => {
         if (srcDoc && srcDocView === view) {
