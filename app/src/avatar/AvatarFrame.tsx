@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import behaviorEngine from './behavior-engine.js?raw';
 // Avatar code moved into app/src/ unchanged (brief: do not rewrite it).
 // The standalone sheets are imported as raw HTML modules and shown via srcDoc,
 // so their embedded 3D library keeps working offline with no CDN. Each sheet
@@ -724,6 +725,12 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
 })();
 </script>`;
 
+function withBehaviorEngine(html: string): string {
+  if (html.includes('robottinoBehaviorEngineV1')) return html;
+  const script = `<script id="robottinoBehaviorEngineV1">\n${behaviorEngine}\n</script>`;
+  return html.includes('</body>') ? html.replace('</body>', `${script}</body>`) : html + script;
+}
+
 function withBridge(html: string): string {
   return html.includes('</body>') ? html.replace('</body>', `${BRIDGE}</body>`) : html + BRIDGE;
 }
@@ -762,7 +769,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
     setLoadedView(null);
     loadSheet(view).then((html) => {
       if (!cancelled) {
-        setSrcDoc(view === 'gemini' ? html : withBridge(html));
+        setSrcDoc(view === 'gemini' ? withBehaviorEngine(html) : withBridge(html));
         setSrcDocView(view);
       }
     });
