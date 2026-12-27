@@ -561,6 +561,11 @@ input[type=range]{width:100%;height:32px}
       'giardino-stanze': 1, 'biblioteca-stanze': 1, 'officina-stanze': 1,
       'spiaggia-stanze': 1, 'spazio-stanze': 1
     };
+    // Nelle Stanze Robottino e' un piccolo amico in mezzo ai mobili: la
+    // scala piena (altezza ~2,3 unita') lo rendeva piu' grande di tavolo,
+    // lavandino e vasca. A 0,32 e' alto ~0,74 unita': poco piu' del tavolo
+    // (0,44) e del gabinetto (0,67), come un robot giocattolo.
+    var STANZA_SCALA_ROBOT = 0.32;
     var stanzaScala = 1;
     function studioBuildRoom(id, stanzaMode){
       studioRoomClear();
@@ -571,7 +576,7 @@ input[type=range]{width:100%;height:32px}
       stanzaOffset.x = 0; stanzaOffset.z = 0;
       document.body.classList.toggle('studio-scene-on', id !== 'off');
       var inStanze = Boolean(stanzaMode) && Boolean(STANZA_SCENE_IDS[id]);
-      stanzaScala = inStanze ? 0.5 : 1;
+      stanzaScala = inStanze ? STANZA_SCALA_ROBOT : 1;
       STANZA_RAGGIO_ROBOT = 0.22 * stanzaScala;
       for (var oi = 0; oi < STANZA_OSTACOLI.length; oi++) {
         STANZA_OSTACOLI[oi].r = STANZA_RAGGIO_ROBOT + 0.26;

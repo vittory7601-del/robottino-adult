@@ -178,14 +178,15 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
   assert.match(html, /baseId === 'camera'[\s\S]{0,120}studioAddTap\('letto'/);
 });
 
-check('scala 0.5 in Stanze, ripristino a 1.0 fuori e nessuna intersezione', () => {
+check('scala piccola in Stanze (0.32, proporzionata ai mobili), ripristino a 1.0 fuori e nessuna intersezione', () => {
   const html = readFileSync(join(process.cwd(), 'app/src/avatar/scheda-animazioni-v4.html'), 'utf8');
   const bridge = readFileSync(join(process.cwd(), 'app/src/avatar/AvatarFrame.tsx'), 'utf8');
   // Riconoscimento esplicito delle 9 scene Stanze, incluse 'gioco' e 'bagno'
   // senza suffisso, più passaggio del flag stanzaMode dal ponte.
   assert.match(html, /var STANZA_SCENE_IDS = \{[\s\S]*?'gioco': 1, 'bagno': 1/);
   assert.match(html, /var inStanze = Boolean\(stanzaMode\) && Boolean\(STANZA_SCENE_IDS\[id\]\)/);
-  assert.match(html, /stanzaScala = inStanze \? 0\.5 : 1;/);
+  assert.match(html, /var STANZA_SCALA_ROBOT = 0\.32;/);
+  assert.match(html, /stanzaScala = inStanze \? STANZA_SCALA_ROBOT : 1;/);
   assert.match(html, /stanzaScala \* \(1 \+ squash \* 0\.45\)/);
   assert.match(html, /STANZA_RAGGIO_ROBOT = 0\.22 \* stanzaScala/);
   assert.match(bridge, /stanzaMode\?: boolean/);

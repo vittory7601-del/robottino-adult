@@ -45,8 +45,9 @@ su HTTPS o su `localhost`). Per la prova offline vedere la sezione 7.
       gli oggetti della stanza e **Torna al centro** / **Ferma azione** si
       vedono senza dover scorrere il pannello.
 - [ ] La scena 3D mostra una stanza vera (non schermo vuoto o nero), con
-      Robottino in piedi sul pavimento, **a metà grandezza** rispetto a
-      fuori dalle Stanze (in Personalizza/Ambienti è più grande).
+      Robottino in piedi sul pavimento, **piccolo e proporzionato ai mobili**
+      (circa un terzo della scala piena: poco più alto del tavolo, più basso del
+      lavandino; in Personalizza/Ambienti è più grande).
 - [ ] Nel messaggio sotto le schede compare la frase della stanza scelta
       (es. «Siamo in cucina: tocca il piatto…»).
 
@@ -74,7 +75,7 @@ Nella stanza scelta compaiono gli oggetti toccabili sia nella scena 3D sia
 nell'elenco sotto. Toccare ad esempio **Piatto** in Cucina (o **Libro** in
 Biblioteca, **Letto** in Camera):
 
-- [ ] Robottino è a metà grandezza e mentre cammina verso l'oggetto (o verso
+- [ ] Robottino è piccolo rispetto ai mobili e mentre cammina verso l'oggetto (o verso
       un punto toccato) **non attraversa** gli altri oggetti: si ferma davanti.
 - [ ] Cammina fino all'oggetto, fa il gesto (es. legge, dorme, mangia) e torna
       al centro senza attraversare gli oggetti.

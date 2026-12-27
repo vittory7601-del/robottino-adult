@@ -11,8 +11,9 @@ Fonti: `app/src/assistant/stanze.ts`, `docs/STANZE-ROBOTTINO-ANALISI.md`
 - **9 stanze**: Cucina, Sala giochi, Bagno, Camera, Giardino, Biblioteca,
   Officina, Spiaggia, Spazio.
 - **17 oggetti toccabili e 17 azioni**, una alla volta.
-- **Robottino a metà scala** nelle Stanze (torna a grandezza piena fuori) e
-  **niente sovrapposizioni**: il tocco libero, l'andata verso l'oggetto e il
+- **Robottino in scala ridotta e proporzionato ai mobili** nelle Stanze
+  (0,32: alto circa 0,74 unità, poco più del tavolo 0,44 e del gabinetto
+  0,67; fuori torna a grandezza piena) e **niente sovrapposizioni**: il tocco libero, l'andata verso l'oggetto e il
   ritorno si fermano davanti agli ostacoli invece di attraversarli.
 - **Tocco libero**: toccando il pavimento o un punto vuoto della scena
   Robottino cammina fin lì; "Torna al centro" lo riporta al centro.
@@ -70,8 +71,10 @@ e nella scheda 3D; restano una proposta da confermare con Betty.
   `app/public/prototipi/`):
   - 9 stanze disegnate con geometrie native Three.js e relative palette;
   - ogni oggetto-azione ha un bersaglio di tocco invisibile;
-  - nelle 9 scene Stanze Robottino è ridotto a **metà scala** (`0.5`, poi
-    torna `1.0` fuori);
+  - nelle 9 scene Stanze Robottino è ridotto a **0,32** (`STANZA_SCALA_ROBOT`:
+    alto circa 0,74 unità contro i ~2,3 della scala piena), scelto prendendo
+    come riferimento i mobili (tavolo 0,44, gabinetto 0,67, vasca 0,57);
+    fuori torna a `1.0`;
   - ogni oggetto è anche un ostacolo circolare (`STANZA_OSTACOLI`): tocco
     libero, andata e ritorno usano `stanzaRespingi` / `stanzaPassoLibero` e
     non attraversano la geometria; l'azione si ferma davanti all'oggetto;
@@ -120,7 +123,7 @@ e nella scheda 3D; restano una proposta da confermare con Betty.
   silenzio e non arrivava alla scena 3D); i comandi Stanze rifiutati non
   restano più in coda; durata di `giocare` allineata a 1,8 s tra TS e scena;
   rete di sicurezza con `stanza-annulla` e reset su `visibilitychange`.
-- `0bed455`: Robottino a metà scala nelle Stanze e collisioni con gli oggetti;
+- `0bed455`: Robottino ridotto nelle Stanze (prima 0,5, poi 0,32) e collisioni con gli oggetti;
   nuovo gabinetto 3D in Bagno con azione «Fare il bagno»; frasi contestuali
   senza prefisso (`dormi nel letto`, `mangia in cucina`, `fai il bagno`,
   `vai nel gabinetto`) con precedenza sul registro vocale.
@@ -139,7 +142,7 @@ e nella scheda 3D; restano una proposta da confermare con Betty.
 
 - `npm test`: tutti i test superati (0 falliti), inclusi gli **11 test
   Stanze** (`tests/stanze.test.mjs`): 9 stanze e 17 azioni, macchina a stati,
-  comandi locali, scena 3D e ponte, scala 0.5 e collisioni, gabinetto e frasi
+  comandi locali, scena 3D e ponte, scala 0.32 e collisioni, gabinetto e frasi
   contestuali, Studio/Animazioni, pannello compatto, coerenza durate/movimenti
   ed espressioni tra TS e scena 3D, rete di sicurezza e `visibilitychange`,
   ponte senza retry sui comandi rifiutati e liste del ponte complete.
@@ -162,7 +165,7 @@ e nella scheda 3D; restano una proposta da confermare con Betty.
 ## Non ancora verificato
 
 - Prova visiva e di fluidità su telefono reale delle 9 stanze, del cammino
-  fino all'oggetto e ritorno, del tocco libero, della metà scala e delle
+  fino all'oggetto e ritorno, del tocco libero, della scala ridotta e delle
   collisioni, del pannello compatto e della regola «un tocco non interrompe
   l'azione».
 - WebGL e fluidità su Galaxy A15 reale (il pannello compatto e le collisioni sono

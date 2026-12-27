@@ -18,7 +18,7 @@ fotocamera e richieste IA in corso, e memoria/agenda/diario/impostazioni
 non sono raggiungibili; anche i comandi locali sensibili vengono rimandati.
 Le 9 stanze 3D con 17 oggetti/azioni toccabili sono nella scheda **Stanze**
 del pannello **Studio**, in versione compatta per lasciare spazio alla scena:
-Robottino è a metà scala, non attraversa gli oggetti (si ferma davanti),
+Robottino è in scala ridotta (0,32, proporzionato ai mobili), non attraversa gli oggetti (si ferma davanti),
 tocco libero per spostarlo, una sola azione alla volta (un tocco durante
 un'azione non la interrompe), comandi locali in Chat e voce (compresi «fai il
 bagno», «vai nel gabinetto», «dormi nel letto», «mangia in cucina»; «dormi» da
