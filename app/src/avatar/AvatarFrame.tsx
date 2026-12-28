@@ -1,5 +1,20 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import characterSystemSource from './character-system.js?raw';
+// Catalogo unico delle Stanze (sorgente: app/src/assistant/stanze.ts):
+// il ponte non tiene più liste scritte a mano, così un oggetto nuovo non
+// viene scartato in silenzio.
+import { AZIONI_STANZA, STANZE } from '../assistant/stanze';
+
+const STANZA_OBJECTS: Record<string, 1> = {};
+const STANZA_ACTIONS: Record<string, 1> = {};
+const STANZA_OGGETTI_AZIONE: Record<string, string> = {};
+for (const stanza of STANZE) {
+  for (const oggetto of stanza.oggetti) {
+    STANZA_OBJECTS[oggetto.id] = 1;
+    if (oggetto.azioneId) STANZA_OGGETTI_AZIONE[oggetto.id] = oggetto.azioneId;
+  }
+}
+for (const azione of AZIONI_STANZA) STANZA_ACTIONS[azione.id] = 1;
 // Avatar code moved into app/src/ unchanged (brief: do not rewrite it).
 // The standalone sheets are imported as raw HTML modules and shown via srcDoc,
 // so their embedded 3D library keeps working offline with no CDN. Each sheet
@@ -278,19 +293,10 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     'giardino-stanze': 1, 'biblioteca-stanze': 1, 'officina-stanze': 1,
     'spiaggia-stanze': 1, 'spazio-stanze': 1
   };
-  // Stanze Robottino: bersagli e azioni ammessi (tipi chiusi).
-  var STANZA_OBJECTS = {
-    piatto:1, bicchiere:1, palla:1, blocchi:1, lavandino:1, gabinetto:1, letto:1,
-    annaffiatoio:1, albero:1, libro:1, scaffale:1,
-    'robot-Officina':1, 'tavolo-pittura':1, 'sabbia-castello':1, barchetta:1,
-    pianeta:1, alieno:1
-  };
-  var STANZA_ACTIONS = {
-    mangiare:1, bere:1, giocare:1, costruire:1, lavarsi:1, dormire:1, usare_bagno:1,
-    annaffiare:1, raccogliere:1, leggere:1, ordinare:1,
-    riparare:1, dipingere:1, fare_castello:1, navigare:1,
-    esplorare:1, salutare_aliene:1
-  };
+  // Stanze Robottino: bersagli e azioni ammessi, derivati dal catalogo unico.
+  var STANZA_OBJECTS = ${JSON.stringify(STANZA_OBJECTS)};
+  var STANZA_ACTIONS = ${JSON.stringify(STANZA_ACTIONS)};
+  var STANZA_OGGETTI_AZIONE = ${JSON.stringify(STANZA_OGGETTI_AZIONE)};
   var pending = [];
   function clickSelector(selector) {
     var btn = document.querySelector(selector);
@@ -641,7 +647,8 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
   // rifiuto. Si aspetta solo che le funzioni della scena siano pronte.
   function runStanzaAction(objectId, azioneId) {
     var known = Object.prototype.hasOwnProperty.call(STANZA_OBJECTS, objectId) &&
-      Object.prototype.hasOwnProperty.call(STANZA_ACTIONS, azioneId);
+      Object.prototype.hasOwnProperty.call(STANZA_ACTIONS, azioneId) &&
+      STANZA_OGGETTI_AZIONE[objectId] === azioneId;
     if (!known) {
       reportFailed('rejected', { kind: 'stanza-azione', objectId: objectId, azioneId: azioneId });
       return true;

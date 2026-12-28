@@ -1,5 +1,6 @@
 // Stanze Robottino (22 dic 2026): nove stanze con oggetti 3D toccabili e
-// sedici azioni, una alla volta. Logica pura, nessuna rete e nessun dato
+// diciassette azioni, una alla volta. Questo file è il catalogo unico: da
+// qui vengono generati l'elenco per il ponte e quello iniettato nella scena 3D. Logica pura, nessuna rete e nessun dato
 // personale salvato. Il prototipo originale non era disponibile nel
 // repository: stanze, oggetti e frasi sono ricostruiti dal piano
 // docs/STANZE-ROBOTTINO-ANALISI.md e restano facili da cambiare qui.
@@ -34,7 +35,36 @@ export interface AzioneStanza {
 export interface OggettoStanza {
   id: string;
   label: string;
-  azioneId: AzioneStanzaId;
+  /** Assente = oggetto senza azione (si può guardare, non parte nulla). */
+  azioneId?: AzioneStanzaId;
+  /**
+   * Riquadro toccabile in 3D (centro x/y/z e dimensioni w/h/d): è il
+   * bersaglio del raycaster e, per i nuovi oggetti, anche il riquadro
+   * colorato disegnato dal catalogo. Per i 17 esistenti corrisponde al
+   * volume invisibile che avvolge la geometria scritta a mano nella stanza.
+   */
+  tocco: ToccoOggettoStanza;
+  /**
+   * Centro dell'ingombro (cerchio ostacolo) e riferimento per il punto di
+   * arrivo davanti all'oggetto. Se manca si usa il centro del tocco.
+   */
+  punto?: { x: number; z: number };
+  /** 'disegno' (default) = geometria scritta a mano nella stanza; 'box' = riquadro colorato generato dal catalogo. */
+  disegno?: 'disegno' | 'box';
+  colore?: string;
+  /** Se vero (default) è un ostacolo per il movimento: raggio 0.22*scala + 0.26. */
+  ostacolo?: boolean;
+  /** Se vero (default) Robottino lo guarda quando è nel suo campo visivo. */
+  sguardo?: boolean;
+}
+
+export interface ToccoOggettoStanza {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
 }
 
 export interface Stanza {
@@ -124,71 +154,88 @@ export const STANZE: Stanza[] = [
     id: 'cucina', label: 'Cucina', sceneId: 'cucina-stanze', background: 'caffetteria',
     intro: 'Siamo in cucina: tocca il piatto per mangiare o il bicchiere per bere.',
     oggetti: [
-      { id: 'piatto', label: 'Piatto', azioneId: 'mangiare' },
-      { id: 'bicchiere', label: 'Bicchiere', azioneId: 'bere' },
+      { id: 'piatto', label: 'Piatto', azioneId: 'mangiare',
+        tocco: { x: 0.0, y: -0.72, z: -1.72, w: 0.52, h: 0.34, d: 0.46 }, punto: { x: 0.0, z: -0.78 } },
+      { id: 'bicchiere', label: 'Bicchiere', azioneId: 'bere',
+        tocco: { x: 0.42, y: -0.64, z: -1.74, w: 0.30, h: 0.42, d: 0.34 }, punto: { x: 0.42, z: -0.78 } },
     ],
   },
   {
     id: 'gioco', label: 'Sala giochi', sceneId: 'gioco', background: 'salotto-moderno',
     intro: 'Siamo in sala giochi: tocca la palla per giocare o i blocchi per costruire.',
     oggetti: [
-      { id: 'palla', label: 'Palla', azioneId: 'giocare' },
-      { id: 'blocchi', label: 'Blocchi', azioneId: 'costruire' },
+      { id: 'palla', label: 'Palla', azioneId: 'giocare',
+        tocco: { x: -1.05, y: -0.93, z: -1.88, w: 0.70, h: 0.70, d: 0.70 }, punto: { x: -1.05, z: -0.72 } },
+      { id: 'blocchi', label: 'Blocchi', azioneId: 'costruire',
+        tocco: { x: 1.05, y: -0.75, z: -1.88, w: 0.95, h: 0.95, d: 0.65 }, punto: { x: 1.05, z: -0.72 } },
     ],
   },
   {
     id: 'bagno', label: 'Bagno', sceneId: 'bagno', background: 'studio-domestico',
     intro: 'Siamo in bagno: tocca il gabinetto per fare il bagno o il lavandino per lavarti le mani.',
     oggetti: [
-      { id: 'gabinetto', label: 'Gabinetto', azioneId: 'usare_bagno' },
-      { id: 'lavandino', label: 'Lavandino', azioneId: 'lavarsi' },
+      { id: 'gabinetto', label: 'Gabinetto', azioneId: 'usare_bagno',
+        tocco: { x: 0.15, y: -0.62, z: -2.05, w: 0.58, h: 0.86, d: 0.58 }, punto: { x: 0.15, z: -0.78 } },
+      { id: 'lavandino', label: 'Lavandino', azioneId: 'lavarsi',
+        tocco: { x: -1.15, y: -0.62, z: -2.05, w: 1.00, h: 0.80, d: 0.70 }, punto: { x: -1.15, z: -0.72 } },
     ],
   },
   {
     id: 'camera', label: 'Camera', sceneId: 'camera-stanze', background: 'camera-letto',
     intro: 'Siamo in camera: tocca il letto per dormire.',
     oggetti: [
-      { id: 'letto', label: 'Letto', azioneId: 'dormire' },
+      { id: 'letto', label: 'Letto', azioneId: 'dormire',
+        tocco: { x: 1.12, y: -0.82, z: -1.72, w: 1.50, h: 0.36, d: 0.42 }, punto: { x: 1.10, z: -0.72 } },
     ],
   },
   {
     id: 'giardino', label: 'Giardino', sceneId: 'giardino-stanze', background: 'giardino-parco',
     intro: 'Siamo in giardino: tocca l’annaffiatoio o l’albero di mele.',
     oggetti: [
-      { id: 'annaffiatoio', label: 'Annaffiatoio', azioneId: 'annaffiare' },
-      { id: 'albero', label: 'Albero di mele', azioneId: 'raccogliere' },
+      { id: 'annaffiatoio', label: 'Annaffiatoio', azioneId: 'annaffiare',
+        tocco: { x: 0.65, y: -0.82, z: -1.85, w: 0.60, h: 0.55, d: 0.55 }, punto: { x: 0.65, z: -0.78 } },
+      { id: 'albero', label: 'Albero di mele', azioneId: 'raccogliere',
+        tocco: { x: 1.35, y: -0.55, z: -1.85, w: 0.95, h: 1.10, d: 0.80 }, punto: { x: 1.35, z: -0.85 } },
     ],
   },
   {
     id: 'biblioteca', label: 'Biblioteca', sceneId: 'biblioteca-stanze', background: 'biblioteca-elegante',
     intro: 'Siamo in biblioteca: tocca il libro per leggere o lo scaffale per ordinare.',
     oggetti: [
-      { id: 'libro', label: 'Libro', azioneId: 'leggere' },
-      { id: 'scaffale', label: 'Scaffale', azioneId: 'ordinare' },
+      { id: 'libro', label: 'Libro', azioneId: 'leggere',
+        tocco: { x: 0.85, y: -0.64, z: -1.78, w: 0.65, h: 0.35, d: 0.55 }, punto: { x: 0.85, z: -0.75 } },
+      { id: 'scaffale', label: 'Scaffale', azioneId: 'ordinare',
+        tocco: { x: -1.05, y: -0.42, z: -2.00, w: 1.80, h: 1.20, d: 0.60 }, punto: { x: -1.05, z: -0.95 } },
     ],
   },
   {
     id: 'officina', label: 'Officina', sceneId: 'officina-stanze', background: 'studio-domestico',
     intro: 'Siamo in officina: tocca il piccolo robot per ripararlo o il tavolo per dipingere.',
     oggetti: [
-      { id: 'robot-Officina', label: 'Piccolo robot', azioneId: 'riparare' },
-      { id: 'tavolo-pittura', label: 'Tavolo da pittura', azioneId: 'dipingere' },
+      { id: 'robot-Officina', label: 'Piccolo robot', azioneId: 'riparare',
+        tocco: { x: -0.75, y: -0.52, z: -1.80, w: 0.70, h: 0.75, d: 0.60 }, punto: { x: -0.75, z: -0.78 } },
+      { id: 'tavolo-pittura', label: 'Tavolo da pittura', azioneId: 'dipingere',
+        tocco: { x: 0.85, y: -0.60, z: -1.80, w: 0.65, h: 0.55, d: 0.55 }, punto: { x: 0.85, z: -0.78 } },
     ],
   },
   {
     id: 'spiaggia', label: 'Spiaggia', sceneId: 'spiaggia-stanze', background: 'spiaggia-tropicale',
     intro: 'Siamo in spiaggia: tocca la sabbia per fare un castello o la barchetta per navigare.',
     oggetti: [
-      { id: 'sabbia-castello', label: 'Sabbia', azioneId: 'fare_castello' },
-      { id: 'barchetta', label: 'Barchetta', azioneId: 'navigare' },
+      { id: 'sabbia-castello', label: 'Sabbia', azioneId: 'fare_castello',
+        tocco: { x: -1.05, y: -0.92, z: -1.75, w: 0.85, h: 0.65, d: 0.80 }, punto: { x: -1.05, z: -0.72 } },
+      { id: 'barchetta', label: 'Barchetta', azioneId: 'navigare',
+        tocco: { x: 1.00, y: -0.82, z: -1.85, w: 0.95, h: 0.70, d: 0.70 }, punto: { x: 1.00, z: -0.78 } },
     ],
   },
   {
     id: 'spazio', label: 'Spazio', sceneId: 'spazio-stanze', background: 'ambiente-spaziale',
     intro: 'Siamo nello spazio: tocca il pianeta per esplorare o l’alieno per salutare.',
     oggetti: [
-      { id: 'pianeta', label: 'Pianeta', azioneId: 'esplorare' },
-      { id: 'alieno', label: 'Alieno', azioneId: 'salutare_aliene' },
+      { id: 'pianeta', label: 'Pianeta', azioneId: 'esplorare',
+        tocco: { x: -1.05, y: -0.38, z: -1.90, w: 1.00, h: 1.00, d: 0.90 }, punto: { x: -1.05, z: -0.85 } },
+      { id: 'alieno', label: 'Alieno', azioneId: 'salutare_aliene',
+        tocco: { x: 1.00, y: -0.45, z: -1.80, w: 0.80, h: 0.95, d: 0.70 }, punto: { x: 1.00, z: -0.78 } },
     ],
   },
 ];
@@ -312,7 +359,7 @@ export function normalizzaTesto(raw: string): string {
     .trim();
 }
 
-const PAROLE_AZIONE: Record<AzioneStanzaId, string[]> = {
+export const PAROLE_AZIONE: Record<AzioneStanzaId, string[]> = {
   mangiare: ['mangia', 'mangiare', 'mangiamo', 'mangio', 'piatto', 'a tavola', 'buon appetito', 'pranzo', 'cena'],
   bere: ['bevi', 'bere', 'beviamo', 'bevo', 'bicchiere', 'sete'],
   giocare: ['gioca', 'giocare', 'giochiamo', 'palla', 'divertiamoci', 'divertirci'],
@@ -334,7 +381,7 @@ const PAROLE_AZIONE: Record<AzioneStanzaId, string[]> = {
 
 const PAROLE_ANNILLA = ['ferma', 'fermati', 'stop', 'annulla', 'basta', 'lascia perdere', 'interrompi'];
 
-const PAROLE_STANZA: Record<StanzaId, string[]> = {
+export const PAROLE_STANZA: Record<StanzaId, string[]> = {
   cucina: ['cucina'],
   gioco: ['sala giochi', 'stanza giochi', 'stanza dei giochi', 'angolo giochi', 'giochi'],
   bagno: ['bagno', 'bagnetto'],

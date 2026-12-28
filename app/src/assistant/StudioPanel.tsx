@@ -295,7 +295,8 @@ export default function StudioPanel({
     if (!sceneObjectRequest) return;
     if (tab === 'stanze') {
       const stanzaObject = stanza.oggetti.find((item) => item.id === sceneObjectRequest.id);
-      if (stanzaObject) avviaAzioneStanza(stanzaObject.azioneId, true);
+      // Oggetto senza azione (N3): si guarda, non parte nulla e nessun messaggio.
+      if (stanzaObject?.azioneId) avviaAzioneStanza(stanzaObject.azioneId, true);
       onSceneObjectHandled();
       return;
     }
@@ -422,20 +423,22 @@ export default function StudioPanel({
           </p>
           <div className="studio-grid studio-objects" aria-label={`Oggetti in ${stanza.label}`}>
             {stanza.oggetti.map((object) => {
-              const azione = azioneStanzaById(object.azioneId);
+              const azione = object.azioneId ? azioneStanzaById(object.azioneId) : undefined;
               return (
                 <button
                   key={object.id}
                   type="button"
                   className="studio-object"
-                  disabled={Boolean(azioneStanzaCorrente)}
-                  aria-label={`Tocca ${object.label} per ${azione?.label.toLowerCase() ?? object.azioneId}`}
-                  onClick={() => avviaAzioneStanza(object.azioneId, true)}
+                  disabled={Boolean(azioneStanzaCorrente) || !azione}
+                  aria-label={azione
+                    ? `Tocca ${object.label} per ${azione.label.toLowerCase()}`
+                    : `Tocca ${object.label}`}
+                  onClick={() => { if (object.azioneId) avviaAzioneStanza(object.azioneId, true); }}
                 >
                   <span className="studio-object-icon" aria-hidden="true">
                     {OBJECT_ICONS[object.id] ?? '✨'}
                   </span>
-                  <span>{object.label} · {azione?.label}</span>
+                  <span>{azione ? `${object.label} · ${azione.label}` : object.label}</span>
                 </button>
               );
             })}

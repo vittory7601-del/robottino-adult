@@ -124,19 +124,31 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
     assert.match(html, new RegExp(`baseId === ["']${id}["']`), `stanza 3D ${id}`);
     assert.match(html, new RegExp(`\\b${id}:\\s*\\{ wall:`), `palette ${id}`);
   }
+  // I 17 bersagli toccabili non sono più scritti a mano nella scena: li monta
+  // il catalogo unico (stanzaMontaOggetti) con i dati di tocco di stanze.ts.
+  const catalogo = readFileSync(join(process.cwd(), 'app/src/avatar/catalogo-stanze.generato.js'), 'utf8');
+  assert.match(html, /globalThis\.__ROBOTTINO_CATALOGO_STANZE__/, 'la scena legge il catalogo iniettato');
+  assert.match(html, /studioAddTap\(o\.id, o\.tocco\.x, o\.tocco\.y, o\.tocco\.z, o\.tocco\.w, o\.tocco\.h, o\.tocco\.d\)/);
+  assert.match(html, /if \(inStanze\) stanzaMontaOggetti\(\);/);
   for (const oggetto of [
     'piatto', 'bicchiere', 'palla', 'blocchi', 'lavandino', 'gabinetto', 'letto',
     'annaffiatoio', 'albero', 'libro', 'scaffale', 'robot-Officina', 'tavolo-pittura',
     'sabbia-castello', 'barchetta', 'pianeta', 'alieno',
   ]) {
-    assert.match(html, new RegExp(`studioAddTap\\(["']${oggetto}["']`), `tap 3D ${oggetto}`);
+    assert.ok(catalogo.includes(`"id":"${oggetto}"`), `oggetto ${oggetto} nel catalogo`);
+    // 5 id sono anche oggetti decorativi delle stanze base condivise
+    // (es. lavandino in Bagno): restano lì per gli ambienti normali, mentre
+    // in modalità Stanze il bersaglio dell'azione arriva dal catalogo.
+    if (!['lavandino', 'albero', 'libro', 'pianeta', 'barchetta'].includes(oggetto)) {
+      assert.doesNotMatch(html, new RegExp(`studioAddTap\\(["']${oggetto}["']`), `tap ${oggetto} solo dal catalogo`);
+    }
   }
   assert.match(html, /window\.__robottinoStanzaAction\s*=/);
   assert.match(html, /window\.__robottinoAnnullaStanza\s*=/);
   assert.match(html, /window\.__robottinoVaiA\s*=/);
   assert.match(html, /window\.__robottinoCentro\s*=/);
   assert.match(html, /type\s*:\s*['"]stanza-sposta['"]/);
-  assert.match(html, /if \(stanzaAzione\) return false;/, 'azione in corso: il tocco non la interrompe');
+  assert.match(html, /stanzaStato\.fase !== 'fermo'\) return false;/, 'azione in corso: il tocco non la interrompe');
   assert.match(html, /stanzaStep\(dt\)/);
   // Movimento nella stanza: il tocco sullo sfondo non chiude il pannello
   // (altrimenti la stanza sparirebbe al primo tocco), le coordinate sono
@@ -151,11 +163,15 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
   assert.match(html, /var followX = stanzaOffset\.x \*/, 'telecamera segue Robottino');
   assert.match(html, /camera\.position\.x = followX/);
   assert.match(html, /stanzaGiro/, 'Robottino guarda dove cammina');
-  assert.match(html, /stanzaFerma\(true\);[\s\S]{0,80}stanzaOffset\.x = 0/, 'cambio stanza riporta al centro');
+  assert.match(html, /stanzaFerma\(true, \{ cambiaStanza: true \}\);\s*stanzaReset\(\);/, 'cambio stanza annulla e riporta al centro');
+  assert.match(html, /function stanzaReset\(\)\{[\s\S]{0,220}stanzaOffset\.x = 0; stanzaOffset\.z = 0;/, 'reset al centro');
   assert.match(html, /pose\.rootX \+ stanzaOffset\.x/);
   assert.match(html, /type\s*:\s*['"]stanza-finita['"]/);
-  assert.match(bridge, /STANZA_OBJECTS/);
-  assert.match(bridge, /STANZA_ACTIONS/);
+  assert.match(bridge, /import \{ AZIONI_STANZA, STANZE \} from '\.\.\/assistant\/stanze'/);
+  assert.match(bridge, /const STANZA_OBJECTS: Record<string, 1> = \{\};/);
+  assert.match(bridge, /for \(const stanza of STANZE\)/);
+  assert.match(bridge, /var STANZA_OBJECTS = \$\{JSON\.stringify\(STANZA_OBJECTS\)\}/);
+  assert.match(bridge, /var STANZA_ACTIONS = \$\{JSON\.stringify\(STANZA_ACTIONS\)\}/);
   assert.match(bridge, /stanza-azione/);
   assert.match(bridge, /stanza-vai-a/);
   assert.match(bridge, /stanza-centro/);
@@ -167,15 +183,18 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
     ['cucina-stanze', 'gioco', 'bagno', 'camera-stanze',
       'giardino-stanze', 'biblioteca-stanze', 'officina-stanze', 'spiaggia-stanze', 'spazio-stanze'],
   );
-  // La scena usa l'id base (senza "-stanze") per il colore e il letto in
-  // Camera deve avere il suo bersaglio toccabile anche nella variante.
+  // La scena usa l'id base (senza "-stanze") per il colore; il letto in
+  // Camera ha il suo bersaglio toccabile perché tutti gli oggetti della
+  // stanza attiva arrivano dal catalogo (anche nelle varianti "-stanze").
   assert.match(html, /var p = palettes\[baseId\];/);
   assert.doesNotMatch(html, /palettes\[id\]/);
   for (const stanza of mod.STANZE) {
     const base = stanza.sceneId.replace(/-stanze$/, '');
     assert.match(html, new RegExp(`\\b${base}:\\s*\\{ wall:`), `palette base ${base}`);
   }
-  assert.match(html, /baseId === 'camera'[\s\S]{0,120}studioAddTap\('letto'/);
+  const camera = mod.STANZE.find((s) => s.id === 'camera');
+  assert.ok(camera.oggetti.some((o) => o.id === 'letto' && o.tocco), 'letto in Camera con dati di tocco');
+  assert.match(html, /CATALOGO_STANZE\.oggetti\.forEach\(function\(o\)\{[\s\S]{0,320}studioAddTap\(o\.id/);
 });
 
 check('scala piccola in Stanze (0.32, proporzionata ai mobili), ripristino a 1.0 fuori e nessuna intersezione', () => {
@@ -192,15 +211,21 @@ check('scala piccola in Stanze (0.32, proporzionata ai mobili), ripristino a 1.0
   assert.match(bridge, /stanzaMode\?: boolean/);
   assert.match(bridge, /renderStudioScene\(command\.value, command\.stanzaMode\)/);
   assert.match(bridge, /stanzaMode: data\.stanzaMode === true/);
-  // Ostacoli derivati da STANZA_TAP, usati in tocco libero, andata e ritorno.
-  assert.match(html, /STANZA_OSTACOLI = Object\.keys\(STANZA_TAP\)\.map/);
-  assert.match(html, /function stanzaLibera\(x, z, ignoraId\)/);
-  assert.match(html, /function stanzaRespingi\(x, z, ignoraId\)/);
-  assert.match(html, /function stanzaPuntoDavanti\(objectId\)/);
-  assert.match(html, /function stanzaPassoLibero\(from, to, ignoraId, frazione\)/);
-  assert.match(html, /var dest = stanzaRespingi\(x, z, null\);/);
-  assert.match(html, /to:\s*stanzaPuntoDavanti\(objectId\)/);
-  assert.equal((html.match(/stanzaPassoLibero\(/g) || []).length >= 4, true, 'cammino libero, andata e ritorno protetti');
+  // Ostacoli e movimento: un solo punto di verità nel motore booleano
+  // (RobottinoMotoreStanza.riduci con calcolaPasso), filtro per stanza attiva.
+  assert.match(html, /if \(o\.stanza !== stanza\.id\) return;/);
+  assert.match(html, /if \(o\.ostacolo\) \{\s*STANZA_OSTACOLI\.push\(/);
+  assert.match(html, /var Motore = \(typeof globalThis !== 'undefined' && globalThis\.RobottinoMotoreStanza\) \|\| null;/);
+  assert.match(html, /Motore\.riduci\(stanzaStato, evento\)/);
+  assert.match(html, /cambiaPosizione: true, passo: candidato, ostacoli: ostacoli/);
+  assert.match(html, /toccoPavimento: true, puntoTocco: \{ x: x, z: z \}/);
+  assert.match(html, /obiettivoRaggiunto: true/);
+  assert.match(html, /destinazioneNonRaggiungibile: true/);
+  assert.equal((html.match(/stanzaRiduci\(/g) || []).length >= 8, true, 'tutti i comandi passano dal motore');
+  // Nessuna regola o geometria duplicata nella scena.
+  for (const nome of ['stanzaLibera', 'stanzaRespingi', 'stanzaPuntoDavanti', 'stanzaPassoLibero']) {
+    assert.doesNotMatch(html, new RegExp(`function ${nome}\\(`), `${nome} vive solo nel motore`);
+  }
 });
 
 check('gabinetto in Bagno e frasi contestuali senza prefisso', () => {
@@ -257,18 +282,28 @@ check('pannello Studio compatto nella scheda Stanze', () => {
 
 check('durate, movimenti ed espressioni coincidono tra TS e scena 3D', () => {
   const html = readFileSync(join(process.cwd(), 'app/src/avatar/scheda-animazioni-v4.html'), 'utf8');
+  // La scena non tiene più una tabella sua: azioni, pose, espressioni e
+  // durate arrivano dal catalogo generato da stanze.ts.
+  const catalogo = readFileSync(join(process.cwd(), 'app/src/avatar/catalogo-stanze.generato.js'), 'utf8');
+  const dati = JSON.parse(catalogo.slice(catalogo.indexOf('= ') + 2).replace(/;\s*$/, ''));
   const mappaHtml = new Map();
-  for (const m of html.matchAll(/^\s*([a-z_]+):\s*\{\s*motion:'([a-z_]+)',\s*expression:'([a-z_]+)',\s*duration:([\d.]+)/gm)) {
-    mappaHtml.set(m[1], { movimento: m[2], espressione: m[3], durataMs: Math.round(Number(m[4]) * 1000) });
+  for (const o of dati.oggetti) {
+    if (!o.azione) continue;
+    assert.equal(mappaHtml.has(o.azione.id), false, `azione doppia ${o.azione.id}`);
+    mappaHtml.set(o.azione.id, o.azione);
   }
   assert.equal(mappaHtml.size, mod.AZIONI_STANZA.length);
   for (const azione of mod.AZIONI_STANZA) {
     const scena = mappaHtml.get(azione.id);
-    assert.ok(scena, `azione ${azione.id} presente nella scena 3D`);
-    assert.equal(scena.movimento, azione.movimento, `movimento ${azione.id}`);
+    assert.ok(scena, `azione ${azione.id} presente nel catalogo della scena`);
+    assert.equal(scena.posa, azione.movimento, `movimento ${azione.id}`);
     assert.equal(scena.espressione, azione.espressione, `espressione ${azione.id}`);
     assert.equal(scena.durataMs, azione.durataMs, `durata ${azione.id}`);
+    assert.equal(scena.etichetta, azione.label, `etichetta ${azione.id}`);
+    assert.equal(scena.frase, azione.frase, `frase ${azione.id}`);
   }
+  assert.match(html, /var def = STANZA_AZIONI\[o\.azione\.id\]/);
+  assert.match(html, /motion: o\.azione\.posa, expression: o\.azione\.espressione/);
   assert.equal(mod.azioneStanzaById('giocare')?.durataMs, 1800);
 });
 
@@ -292,22 +327,23 @@ check('ponte Stanze: i comandi rifiutati non restano in coda', () => {
   assert.doesNotMatch(bridge, /return !!window\.__robottinoCentro/);
   // Le liste ammesse del ponte devono contenere TUTTI gli oggetti e le azioni
   // dichiarati in stanze.ts (altrimenti il comando viene scartato in silenzio).
-  const blocco = (nome) => {
-    const m = bridge.match(new RegExp(`var ${nome} = \\{([\\s\\S]*?)\\};`));
-    assert.ok(m, `${nome} presente nel ponte`);
-    const chiavi = new Set();
-    for (const k of m[1].matchAll(/(?:'([^']+)'|([a-zA-Z_][\w]*))\s*:\s*1/g)) chiavi.add(k[1] ?? k[2]);
-    return chiavi;
-  };
-  const oggetti = blocco('STANZA_OBJECTS');
-  const azioni = blocco('STANZA_ACTIONS');
+  // Le liste ammesse del ponte sono derivate da stanze.ts (catalogo unico),
+  // non più scritte a mano: tutti gli oggetti e le azioni dichiarati passano.
+  const catalogo = readFileSync(join(process.cwd(), 'app/src/avatar/catalogo-stanze.generato.js'), 'utf8');
+  assert.doesNotMatch(bridge, /var STANZA_OBJECTS = \{\s*piatto:1/, 'nessuna lista letterale nel ponte');
+  assert.match(bridge, /for \(const stanza of STANZE\) \{\s*for \(const oggetto of stanza\.oggetti\) \{\s*STANZA_OBJECTS\[oggetto\.id\] = 1;\s*if \(oggetto\.azioneId\) STANZA_OGGETTI_AZIONE\[oggetto\.id\] = oggetto\.azioneId;/);
+  assert.match(bridge, /for \(const azione of AZIONI_STANZA\) STANZA_ACTIONS\[azione\.id\] = 1;/);
+  assert.match(bridge, /STANZA_OGGETTI_AZIONE\[objectId\] === azioneId/);
+  let oggetti = 0;
+  const azioni = new Set();
   for (const stanza of mod.STANZE) {
     for (const oggetto of stanza.oggetti) {
-      assert.ok(oggetti.has(oggetto.id), `oggetto ${oggetto.id} ammesso dal ponte`);
-      assert.ok(azioni.has(oggetto.azioneId), `azione ${oggetto.azioneId} ammessa dal ponte`);
+      assert.ok(catalogo.includes(`"id":"${oggetto.id}"`), `oggetto ${oggetto.id} nel catalogo`);
+      if (oggetto.azioneId) azioni.add(oggetto.azioneId);
+      oggetti += 1;
     }
   }
-  assert.equal(oggetti.size, 17);
+  assert.equal(oggetti, 17);
   assert.equal(azioni.size, 17);
 });
 

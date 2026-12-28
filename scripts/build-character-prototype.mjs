@@ -14,6 +14,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generaCatalogoStanze } from './genera-catalogo-stanze.mjs';
+import { generaMotoreStanza } from './genera-motore-stanze.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sheetPath = path.join(root, 'app/src/avatar/scheda-animazioni-v4.html');
@@ -23,10 +25,17 @@ const outPath = path.join(root, 'app/public/prototipi/personaggi-3d.html');
 // dall'app: stanze 3D e movimenti extra non devono restare in un file morto.
 const appSheetPath = path.join(root, 'app/src/avatar/prototipo-personaggi-3d.html');
 
+// Ordine di generazione: prima il catalogo (che il motore legge per le
+// azioni), poi il motore booleano del personaggio, poi il prototipo.
+const catalogo = await generaCatalogoStanze();
+const motore = await generaMotoreStanza();
 const [sheet, system] = await Promise.all([
   readFile(sheetPath, 'utf8'),
   readFile(systemPath, 'utf8')
 ]);
+const catalogoJs = catalogo.js;
+if (motore.includes('</script')) throw new Error('motore-stanze.js contiene </script');
+if (catalogoJs.includes('</script')) throw new Error('catalogo Stanze generato contiene </script');
 
 const marker = [
   '    applyAllToUI();',
@@ -39,6 +48,12 @@ if (occurrences !== 1) {
   throw new Error(`Marker iniezione personaggi atteso 1 volta, trovato ${occurrences}`);
 }
 if (system.includes('</script')) throw new Error('character-system.js contiene </script');
+// Catalogo unico e motore booleano del personaggio: script classici inseriti
+// prima dello script principale della scena (stesso schema di character-system).
+const sceneScriptMarker = '<script>\n(function(){\n  "use strict";';
+if (sheet.split(sceneScriptMarker).length - 1 !== 1) {
+  throw new Error('Punto di iniezione catalogo/motore nella scheda non trovato una sola volta');
+}
 
 /*
  * Bootstrap read-only del prototipo (correzione collaudo 18 dic):
@@ -541,12 +556,17 @@ ${system}
     window.dispatchEvent(new CustomEvent('robottino-characters-ready'));
 `;
 
-const generated = readOnlySheet
+let generated = readOnlySheet
   .replace(marker, marker + '\n' + bootstrap)
   .replace(
     '<title>Robottino Adult — scheda animazioni v4 — gambe personalizzabili</title>',
     '<title>Robottino Adult — Prototipo personaggi 3D</title>'
   );
+// Prima dello script principale: catalogo Stanze e motore del personaggio.
+generated = generated.replace(
+  sceneScriptMarker,
+  `<script>\n${catalogoJs}</script>\n<script>\n${motore}</script>\n${sceneScriptMarker}`
+);
 
 if (!generated.includes('RobottinoCharacterSystem.createCharacterManager')) {
   throw new Error('Iniezione character system non riuscita');
@@ -558,4 +578,4 @@ if (/<script[^>]+src=/i.test(generated) || /<link[^>]+href=["']https?:/i.test(ge
 await mkdir(path.dirname(outPath), { recursive: true });
 await writeFile(outPath, generated);
 await writeFile(appSheetPath, generated);
-console.log(`Prototipo personaggi generato: ${path.relative(root, outPath)} (${Buffer.byteLength(generated)} byte)`);
+console.log(`Prototipo personaggi generato: ${path.relative(root, outPath)} (${Buffer.byteLength(generated)} byte) · catalogo ${catalogo.catalogo.stanze.length} stanze/${catalogo.catalogo.oggetti.length} oggetti`);
