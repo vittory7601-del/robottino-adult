@@ -214,7 +214,7 @@ check('scala piccola in Stanze (0.32, proporzionata ai mobili), ripristino a 1.0
   // Ostacoli e movimento: un solo punto di verità nel motore booleano
   // (RobottinoMotoreStanza.riduci con calcolaPasso), filtro per stanza attiva.
   assert.match(html, /if \(o\.stanza !== stanza\.id\) return;/);
-  assert.match(html, /if \(o\.ostacolo\) \{\s*STANZA_OSTACOLI\.push\(/);
+  assert.match(html, /if \(o\.ostacolo\) \{[\s\S]{0,260}STANZA_OSTACOLI\.push\(/);
   assert.match(html, /var Motore = \(typeof globalThis !== 'undefined' && globalThis\.RobottinoMotoreStanza\) \|\| null;/);
   assert.match(html, /Motore\.riduci\(stanzaStato, evento\)/);
   assert.match(html, /cambiaPosizione: true, passo: candidato, ostacoli: ostacoli/);
@@ -222,6 +222,17 @@ check('scala piccola in Stanze (0.32, proporzionata ai mobili), ripristino a 1.0
   assert.match(html, /obiettivoRaggiunto: true/);
   assert.match(html, /destinazioneNonRaggiungibile: true/);
   assert.equal((html.match(/stanzaRiduci\(/g) || []).length >= 8, true, 'tutti i comandi passano dal motore');
+  // Raggio degli ostacoli calcolato dal motore: niente 0.26 duplicato nella scena.
+  assert.match(html, /Motore\.raggioOstacolo\(stanzaScala\)/);
+  assert.doesNotMatch(html, /STANZA_RAGGIO_ROBOT \+ 0\.26\)/);
+  // P3: durante un'azione il tocco sulla scena non manda comandi al ponte.
+  assert.match(html, /if \(stanzaInAzione\(\)\) return;\s*var rect = el\.getBoundingClientRect\(\);/);
+  // P4 background: listener visibilitychange nella scena, cosi' l'annullo
+  // parte anche se il ciclo di disegno e' fermo.
+  assert.match(html, /document\.addEventListener\('visibilitychange', function\(\)\{[\s\S]{0,400}appVisibile: false, percezioneAttiva: false, ostacoli: stanzaOstacoliMotore\(\)/);
+  // P1: la scena 'off' e' fuori scena per il motore.
+  assert.match(html, /stanzaInScena = id !== 'off';/);
+  assert.match(html, /inScena: stanzaInScena, inStanza: Boolean\(stanzaAttiva\)/);
   // Nessuna regola o geometria duplicata nella scena.
   for (const nome of ['stanzaLibera', 'stanzaRespingi', 'stanzaPuntoDavanti', 'stanzaPassoLibero']) {
     assert.doesNotMatch(html, new RegExp(`function ${nome}\\(`), `${nome} vive solo nel motore`);

@@ -1190,6 +1190,8 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
     var stanzaScala = 1;
     function studioBuildRoom(id, stanzaMode){
       studioRoomClear();
+      // P1: con la scena spenta ('off') il motore sa di essere fuori scena.
+      stanzaInScena = id !== 'off';
       // Cambiare stanza mentre Robottino cammina o fa un'azione riporta
       // tutto al centro: posizione, movimento e azione non restano appesi.
       stanzaFerma(true, { cambiaStanza: true });
@@ -1552,7 +1554,9 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
         if (o.stanza !== stanza.id) return;
         STANZA_TAP[o.id] = { x: o.punto.x, z: o.punto.z };
         if (o.ostacolo) {
-          STANZA_OSTACOLI.push({ id: o.id, x: o.punto.x, z: o.punto.z, r: STANZA_RAGGIO_ROBOT + 0.26 });
+          // Raggio dell'ostacolo calcolato solo dal motore (ingombro + margine).
+          var raggioOstacolo = Motore ? Motore.raggioOstacolo(stanzaScala) : STANZA_RAGGIO_ROBOT;
+          STANZA_OSTACOLI.push({ id: o.id, x: o.punto.x, z: o.punto.z, r: raggioOstacolo });
         }
         if (o.azione) {
           var def = STANZA_AZIONI[o.azione.id] || {
@@ -1588,6 +1592,7 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
     var stanzaGiro = 0;
     var stanzaGiroTarget = 0;
     var stanzaStato = null;
+    var stanzaInScena = false;
     var stanzaTratto = null;
     var stanzaGesto = 0;
     var stanzaEspressioneCorrente = 'felice';
@@ -1647,7 +1652,7 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
       stanzaGiro = 0; stanzaGiroTarget = 0;
       stanzaStato = Motore ? Motore.STATO_INIZIALE : null;
       if (stanzaStato) {
-        stanzaRiduci({ inScena: true, inStanza: Boolean(stanzaAttiva), appVisibile: stanzaAppVisibile(), percezioneAttiva: false });
+        stanzaRiduci({ inScena: stanzaInScena, inStanza: Boolean(stanzaAttiva), appVisibile: stanzaAppVisibile(), percezioneAttiva: false });
       }
       if (stanzaAttiva) {
         stanzaEspressioneCorrente = 'felice';
@@ -1842,6 +1847,26 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
       // Rotazione morbida verso la direzione voluta dal motore (P16 sguardo).
       var giroDelta = Math.atan2(Math.sin(stanzaGiroTarget - stanzaGiro), Math.cos(stanzaGiroTarget - stanzaGiro));
       stanzaGiro += giroDelta * Math.min(1, dt * 9);
+    }
+
+    // P4 background: la scheda va in secondo piano mentre un'azione o un
+    // cammino sono in corso. Il ciclo di disegno si ferma, quindi l'evento
+    // arriva qui: il motore annulla e riporta al centro, e il pannello
+    // riceve lo stesso avviso del timer di sicurezza.
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', function(){
+        if (document.visibilityState === 'visible') return;
+        if (!stanzaProntaScena()) return;
+        var occupato = stanzaInAzione() || (stanzaStato && stanzaStato.fase === 'cammino');
+        if (!occupato) return;
+        var esito = stanzaRiduci({
+          appVisibile: false, percezioneAttiva: false, ostacoli: stanzaOstacoliMotore()
+        });
+        if (!esito || esito.uscite.regola !== 'P4') return;
+        stanzaTratto = null; stanzaGesto = 0;
+        stanzaDopoEsito(esito);
+        try { window.parent.postMessage({ source:'robottino-avatar', type:'stanza-annullata' }, '*'); } catch (e) {}
+      });
     }
 
     var motion = 'idle';
@@ -4216,6 +4241,9 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
       var dx = e.clientX - tapStartX, dy = e.clientY - tapStartY;
       if (dx * dx + dy * dy > 144) return; // trascinamento, non tocco
       if (!studioRoomGroup.visible || !studioTapTargets.length) return;
+      // P3: durante un'azione della stanza il tocco viene ignorato qui,
+      // senza inviare messaggi inutili al ponte.
+      if (stanzaInAzione()) return;
       var rect = el.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       studioPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
