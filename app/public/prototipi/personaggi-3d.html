@@ -1618,7 +1618,9 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
     // Posa ed espressione volute dal motore: si applicano solo quando cambiano,
     // altrimenti il ciclo del gesto ripartirebbe da capo a ogni frame.
     function stanzaApplicaPosa(){
-      if (!stanzaStato) return;
+      // La posa del motore vale solo nelle Stanze: fuori Robottino resta libero
+      // di salutare, ballare o saltare con i pulsanti e la voce.
+      if (!stanzaStato || !stanzaAttiva) return;
       if (stanzaStato.posa && motion !== stanzaStato.posa) setMotion(stanzaStato.posa);
       if (stanzaStato.espressione && stanzaStato.espressione !== stanzaEspressioneCorrente) {
         stanzaEspressioneCorrente = stanzaStato.espressione;
@@ -1777,7 +1779,9 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
       try { window.parent.postMessage({ source:'robottino-avatar', type:'stanza-finita', value:oggettoId }, '*'); } catch (e) {}
     }
     function stanzaStep(dt){
-      if (!stanzaMotorePronto()) return;
+      // Solo nelle Stanze con motore pronto: fuori da questo caso il ciclo non
+      // deve toccare movimento, posa o espressione scelti a mano.
+      if (!stanzaProntaScena()) return;
       var appVisibile = stanzaAppVisibile();
       var ostacoli = stanzaOstacoliMotore();
       var fase = stanzaStato.fase;
@@ -1860,8 +1864,12 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
           }
         }
       } else {
+        // Fase fermo: si tiene solo lo stato del motore aggiornato. Non si
+        // impone la posa idle a ogni frame, altrimenti un movimento manuale
+        // (Saluta, Balla, Salta, voce) verrebbe azzerato subito. La posa idle
+        // si applica quando il motore conclude un'azione o un cammino (P4/P5/P12/P13).
         esito = stanzaRiduci({ appVisibile: appVisibile, percezioneAttiva: false });
-        stanzaDopoEsito(esito);
+        if (esito) stanzaSincronizza(esito);
       }
       // Rotazione morbida verso la direzione voluta dal motore (P16 sguardo).
       var giroDelta = Math.atan2(Math.sin(stanzaGiroTarget - stanzaGiro), Math.cos(stanzaGiroTarget - stanzaGiro));

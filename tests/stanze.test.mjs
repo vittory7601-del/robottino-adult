@@ -233,6 +233,10 @@ check('scala piccola in Stanze (0.32, proporzionata ai mobili), ripristino a 1.0
   // P1: la scena 'off' e' fuori scena per il motore.
   assert.match(html, /stanzaInScena = id !== 'off';/);
   assert.match(html, /inScena: stanzaInScena, inStanza: Boolean\(stanzaAttiva\)/);
+  // Fuori dalle Stanze (o a fase fermo) il motore non tocca il movimento manuale.
+  assert.match(html, /function stanzaStep\(dt\)\{\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(!stanzaProntaScena\(\)\) return;/);
+  assert.match(html, /function stanzaApplicaPosa\(\)\{[\s\S]{0,300}if \(!stanzaStato \|\| !stanzaAttiva\) return;/);
+  assert.match(html, /if \(esito\) stanzaSincronizza\(esito\);/, 'a fase fermo non si impone la posa idle a ogni frame');
   // P5: il timer del pannello arriva alla scena con tempoScaduto, non come P4.
   assert.match(html, /window\.__robottinoTempoScaduto = function\(\)\{/);
   assert.match(html, /tempoScaduto: true, ostacoli: stanzaOstacoliMotore\(\)/);
