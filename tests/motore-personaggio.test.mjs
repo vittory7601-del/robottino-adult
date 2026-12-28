@@ -188,6 +188,29 @@ check('P5 FINE_SICUREZZA: allo scadere del timer l\'azione si annulla e il panne
   assert.deepEqual(esito.uscite.posizione, { x: 0, z: 0 });
   assert.ok(esito.uscite.avvisi.includes('tempo-scaduto'));
   assert.ok(esito.uscite.avvisi.includes('azione-annullata'));
+
+  // P5 viene prima di P3: se il timer scade nella stessa chiamata di un
+  // secondo tocco o comando, l'azione si annulla lo stesso (progetto §5.1).
+  const misto = mod.riduci(azione, {
+    tempoScaduto: true, toccoOggetto: true, toccoPavimento: true, comandoValido: true,
+  });
+  assert.equal(misto.uscite.regola, 'P5', 'timer e tocco insieme: vince P5');
+  assert.equal(misto.uscite.annulla, true);
+  assert.equal(misto.uscite.motivoAnnullo, 'tempo-scaduto');
+  assert.ok(misto.uscite.avvisi.includes('azione-annullata'));
+  assert.equal(misto.stato.fase, 'fermo');
+  assert.equal(misto.stato.azioneId, null);
+  assert.deepEqual(misto.uscite.posizione, { x: 0, z: 0 });
+  // Anche durante l'andata (P6 in corso) il timer vince sul secondo tocco.
+  const inAndata = avvia().stato;
+  assert.equal(inAndata.fase, 'andata');
+  const mistoAndata = mod.riduci(inAndata, { tempoScaduto: true, toccoOggetto: true });
+  assert.equal(mistoAndata.uscite.regola, 'P5');
+  assert.equal(mistoAndata.stato.fase, 'fermo');
+  // Se c'è anche un annullo esplicito, resta P4 prima di P5.
+  const esplicito = mod.riduci(azione, { tempoScaduto: true, annullaRichiesto: true });
+  assert.equal(esplicito.uscite.regola, 'P4');
+  assert.equal(esplicito.uscite.motivoAnnullo, 'annulla-richiesto');
 });
 
 check('P6-P13: per tutte le 9 stanze e i 17 oggetti andata, gesto, ritorno e fine senza due azioni insieme', () => {

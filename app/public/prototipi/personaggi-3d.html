@@ -775,11 +775,6 @@ var RobottinoMotoreStanza = (() => {
     const trascina = evento.trascinamento === true || evento.spostamentoPx !== void 0 && oltreSogliaTrascinamento(evento.spostamentoPx);
     const vaInBackground = stato.contesto.appVisibile && !contesto.appVisibile;
     const motivo = evento.cambiaStanza ? "cambia-stanza" : evento.schedaChiusa ? "scheda-chiusa" : evento.annullaRichiesto ? "annulla-richiesto" : vaInBackground && interruttori.annullaSuBackground ? "background" : trascina ? "trascinamento" : null;
-    if (azioneInCorso && (evento.toccoOggetto || evento.toccoPavimento || evento.comandoValido)) {
-      if (!motivo) {
-        return creaEsito("P3", { ignorato: true, avvisi: ["azione-in-corso"] });
-      }
-    }
     if (azioneInCorso && motivo) {
       azzeraAzione(true);
       return creaEsito("P4", {
@@ -806,6 +801,11 @@ var RobottinoMotoreStanza = (() => {
         avvisi: ["tempo-scaduto", "azione-annullata"],
         oggettiAttivi: true
       });
+    }
+    if (azioneInCorso && (evento.toccoOggetto || evento.toccoPavimento || evento.comandoValido)) {
+      if (!motivo) {
+        return creaEsito("P3", { ignorato: true, avvisi: ["azione-in-corso"] });
+      }
     }
     const ostacoli = (_f = evento.ostacoli) != null ? _f : [];
     const ignoraId = (_g = evento.ignoraOstacoloId) != null ? _g : null;

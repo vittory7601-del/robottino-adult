@@ -721,14 +721,6 @@ export function riduci(stato: Readonly<StatoMotore>, evento: EventoMotore = {}):
             ? 'trascinamento'
             : null;
 
-  // P3 IGNORA_SECONDO_TOCCO: durante un'azione un tocco non la interrompe.
-  // Regola di sicurezza sempre attiva: P4 (se presente) viene prima.
-  if (azioneInCorso && (evento.toccoOggetto || evento.toccoPavimento || evento.comandoValido)) {
-    if (!motivo) {
-      return creaEsito('P3', { ignorato: true, avvisi: ['azione-in-corso'] });
-    }
-  }
-
   if (azioneInCorso && motivo) {
     azzeraAzione(true);
     return creaEsito('P4', {
@@ -759,6 +751,16 @@ export function riduci(stato: Readonly<StatoMotore>, evento: EventoMotore = {}):
       avvisi: ['tempo-scaduto', 'azione-annullata'],
       oggettiAttivi: true,
     });
+  }
+
+  // P3 IGNORA_SECONDO_TOCCO: durante un'azione un tocco non la interrompe.
+  // P4 (annullo esplicito) e P5 (timer di sicurezza) vengono prima: un
+  // secondo tocco non deve impedire l'annullo, nemmeno se arriva insieme
+  // alla scadenza del timer (vedi progetto §5.1).
+  if (azioneInCorso && (evento.toccoOggetto || evento.toccoPavimento || evento.comandoValido)) {
+    if (!motivo) {
+      return creaEsito('P3', { ignorato: true, avvisi: ['azione-in-corso'] });
+    }
   }
 
   // --- Percezione S1-S8 -----------------------------------------------------
