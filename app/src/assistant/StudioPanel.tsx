@@ -34,6 +34,7 @@ interface Props {
   onStanzaEventHandled: () => void;
   onStanzaAction: (oggettoId: string, azioneId: AzioneStanzaId) => void;
   onStanzaCancel: () => void;
+  onStanzaTimeout: () => void;
   onStanzaCenter: () => void;
 }
 
@@ -65,7 +66,7 @@ export default function StudioPanel({
   voiceEnabled, onSpeak, onStopSpeech, onAvatarCue, onEnvironment, onLampada,
   sceneObjectRequest, onSceneObjectHandled,
   stanzaRequest, onStanzaRequestHandled, stanzaEvent, onStanzaEventHandled,
-  onStanzaAction, onStanzaCancel, onStanzaCenter,
+  onStanzaAction, onStanzaCancel, onStanzaTimeout, onStanzaCenter,
 }: Props) {
   const [environment, setEnvironment] = useState<StudioEnvironment>(STUDIO_ENVIRONMENTS[0]);
   const [evening, setEvening] = useState(false);
@@ -99,9 +100,9 @@ export default function StudioPanel({
   stanzaIdRef.current = stanzaId;
   // I callback del genitore possono cambiare a ogni render: teniamo sempre
   // quelli più recenti in un ref, così gli effetti non si riavviano.
-  const stanzaCbRef = useRef({ onEnvironment, onSpeak, onStanzaAction, onStanzaCancel, onStanzaCenter,
+  const stanzaCbRef = useRef({ onEnvironment, onSpeak, onStanzaAction, onStanzaCancel, onStanzaTimeout, onStanzaCenter,
     onStanzaRequestHandled, onStanzaEventHandled, voiceEnabled });
-  stanzaCbRef.current = { onEnvironment, onSpeak, onStanzaAction, onStanzaCancel, onStanzaCenter,
+  stanzaCbRef.current = { onEnvironment, onSpeak, onStanzaAction, onStanzaCancel, onStanzaTimeout, onStanzaCenter,
     onStanzaRequestHandled, onStanzaEventHandled, voiceEnabled };
 
   const fermaTimerStanza = () => {
@@ -153,8 +154,9 @@ export default function StudioPanel({
     // Rete di sicurezza se la scena 3D non risponde (WebGL assente, scheda nascosta).
     stanzaTimerRef.current = window.setTimeout(() => {
       stanzaTimerRef.current = null;
-      // Ferma anche l'eventuale azione rimasta nella scena 3D, poi torna fermo qui.
-      stanzaCbRef.current.onStanzaCancel();
+      // Rete di sicurezza: il motore della scena applica P5 (tempo scaduto) e
+      // riporta Robottino fermo al centro; qui il pannello conclude l'azione.
+      stanzaCbRef.current.onStanzaTimeout();
       statoStanzaRef.current = STATO_INIZIALE;
       setStatoStanza((corrente) => concludiAzione(corrente, azioneId));
       setMessage('Robottino ha finito e torna al centro.');

@@ -148,7 +148,7 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
   assert.match(html, /window\.__robottinoVaiA\s*=/);
   assert.match(html, /window\.__robottinoCentro\s*=/);
   assert.match(html, /type\s*:\s*['"]stanza-sposta['"]/);
-  assert.match(html, /stanzaStato\.fase !== 'fermo'\) return false;/, 'azione in corso: il tocco non la interrompe');
+  assert.match(html, /if \(!stanzaProntaScena\(\) \|\| stanzaInAzione\(\)\) return false;/, 'azione in corso: il tocco non la interrompe');
   assert.match(html, /stanzaStep\(dt\)/);
   // Movimento nella stanza: il tocco sullo sfondo non chiude il pannello
   // (altrimenti la stanza sparirebbe al primo tocco), le coordinate sono
@@ -233,6 +233,14 @@ check('scala piccola in Stanze (0.32, proporzionata ai mobili), ripristino a 1.0
   // P1: la scena 'off' e' fuori scena per il motore.
   assert.match(html, /stanzaInScena = id !== 'off';/);
   assert.match(html, /inScena: stanzaInScena, inStanza: Boolean\(stanzaAttiva\)/);
+  // P5: il timer del pannello arriva alla scena con tempoScaduto, non come P4.
+  assert.match(html, /window\.__robottinoTempoScaduto = function\(\)\{/);
+  assert.match(html, /tempoScaduto: true, ostacoli: stanzaOstacoliMotore\(\)/);
+  // stanzaFerma manda un solo motivo specifico (non sempre annullaRichiesto).
+  assert.match(html, /if \(extra\.cambiaStanza\) annullaEvento\.cambiaStanza = true;\s*else if \(extra\.schedaChiusa\) annullaEvento\.schedaChiusa = true;\s*else if \(extra\.trascinamento\) annullaEvento\.trascinamento = true;\s*else annullaEvento\.annullaRichiesto = true;/);
+  assert.equal((html.match(/stanzaPostaAnnullata\(\)/g) || []).length >= 4, true, 'avviso di annullo in tutte le vie');
+  // P7/P8 ammessi anche mentre cammina: basta non essere dentro un'azione.
+  assert.equal((html.match(/if \(!stanzaProntaScena\(\) \|\| stanzaInAzione\(\)\) return false;/g) || []).length >= 2, true, 'VaiA e Centro consentiti durante il cammino');
   // Nessuna regola o geometria duplicata nella scena.
   for (const nome of ['stanzaLibera', 'stanzaRespingi', 'stanzaPuntoDavanti', 'stanzaPassoLibero']) {
     assert.doesNotMatch(html, new RegExp(`function ${nome}\\(`), `${nome} vive solo nel motore`);
@@ -321,7 +329,8 @@ check('durate, movimenti ed espressioni coincidono tra TS e scena 3D', () => {
 check('rete di sicurezza: annulla nella scena e reset in background', () => {
   const panel = readFileSync(join(process.cwd(), 'app/src/assistant/StudioPanel.tsx'), 'utf8');
   // Timer di sicurezza: ferma anche la scena 3D e torna allo stato iniziale.
-  assert.match(panel, /stanzaTimerRef\.current = window\.setTimeout\(\(\) => \{[\s\S]{0,400}stanzaCbRef\.current\.onStanzaCancel\(\);[\s\S]{0,400}statoStanzaRef\.current = STATO_INIZIALE;[\s\S]{0,200}concludiAzione\(corrente, azioneId\)/);
+  // Il timer di sicurezza passa dal motore con P5 (tempo scaduto), non con P4.
+  assert.match(panel, /stanzaTimerRef\.current = window\.setTimeout\(\(\) => \{[\s\S]{0,400}stanzaCbRef\.current\.onStanzaTimeout\(\);[\s\S]{0,400}statoStanzaRef\.current = STATO_INIZIALE;[\s\S]{0,200}concludiAzione\(corrente, azioneId\)/);
   // Uscita dall'app / schermo spento: l'azione in corso si annulla.
   assert.match(panel, /document\.visibilityState === 'visible'\) return;[\s\S]{0,400}annullaAzione\(corrente\)/);
   assert.match(panel, /document\.addEventListener\('visibilitychange', onVisibility\)/);

@@ -4394,6 +4394,7 @@ export default function App() {
                 avatarRef.current?.sendAssistantCommand({ type: 'stanza-azione', objectId, azioneId });
               }}
               onStanzaCancel={() => avatarRef.current?.sendAssistantCommand({ type: 'stanza-annulla' })}
+              onStanzaTimeout={() => avatarRef.current?.sendAssistantCommand({ type: 'stanza-tempo-scaduto' })}
               onStanzaCenter={() => avatarRef.current?.sendAssistantCommand({ type: 'stanza-centro' })}
               onLampada={(evening) => {
                 snapshotVoiceUndo('lampada Biblioteca');

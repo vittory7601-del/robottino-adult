@@ -1038,29 +1038,48 @@ input[type=range]{width:100%;height:32px}
         applyExpression('felice');
       }
     }
+    function stanzaPostaAnnullata(){
+      try { window.parent.postMessage({ source:'robottino-avatar', type:'stanza-annullata' }, '*'); } catch (e) {}
+    }
     function stanzaFerma(silenzio, evento){
       if (!stanzaMotorePronto() || stanzaStato.fase === 'fermo') return false;
       var extra = evento || {};
+      // Un solo motivo specifico per chiamata: il motore sceglie la priorita'
+      // (cambio stanza, scheda chiusa, trascinamento, annullo esplicito) e
+      // riporta il motivo giusto al pannello. Solo il Ferma azione generico
+      // diventa annullaRichiesto.
       var annullaEvento = {
         appVisibile: stanzaAppVisibile(), percezioneAttiva: false,
-        annullaRichiesto: true, ostacoli: stanzaOstacoliMotore()
+        ostacoli: stanzaOstacoliMotore()
       };
       if (extra.cambiaStanza) annullaEvento.cambiaStanza = true;
-      if (extra.trascinamento) annullaEvento.trascinamento = true;
-      if (extra.schedaChiusa) annullaEvento.schedaChiusa = true;
+      else if (extra.schedaChiusa) annullaEvento.schedaChiusa = true;
+      else if (extra.trascinamento) annullaEvento.trascinamento = true;
+      else annullaEvento.annullaRichiesto = true;
       var esito = stanzaRiduci(annullaEvento);
       stanzaTratto = null; stanzaGesto = 0;
       stanzaDopoEsito(esito);
-      if (!silenzio) {
-        try { window.parent.postMessage({ source:'robottino-avatar', type:'stanza-annullata' }, '*'); } catch (e) {}
-      }
+      if (!silenzio) stanzaPostaAnnullata();
       return true;
     }
     window.__robottinoAnnullaStanza = function(){ return stanzaFerma(false); };
+    // Rete di sicurezza del pannello (timer scaduto): il motore applica P5 e
+    // riporta Robottino fermo al centro. Il pannello ha gia' concluso l'azione.
+    window.__robottinoTempoScaduto = function(){
+      if (!stanzaProntaScena() || !stanzaInAzione()) return false;
+      var esito = stanzaRiduci({
+        appVisibile: stanzaAppVisibile(), percezioneAttiva: false,
+        tempoScaduto: true, ostacoli: stanzaOstacoliMotore()
+      });
+      if (!esito || esito.uscite.regola !== 'P5') return false;
+      stanzaTratto = null; stanzaGesto = 0;
+      stanzaDopoEsito(esito);
+      return true;
+    };
     // Tocco libero sul pavimento / sullo sfondo: Cammina fino al punto toccato.
     // Se un'azione e in corso il tocco viene ignorato: l'azione deve finire.
     window.__robottinoVaiA = function(x, z){
-      if (!stanzaProntaScena() || stanzaStato.fase !== 'fermo') return false;
+      if (!stanzaProntaScena() || stanzaInAzione()) return false;
       if (typeof x !== 'number' || typeof z !== 'number' || !isFinite(x) || !isFinite(z)) return false;
       var esito = stanzaRiduci({
         appVisibile: stanzaAppVisibile(), percezioneAttiva: false,
@@ -1079,7 +1098,7 @@ input[type=range]{width:100%;height:32px}
       return true;
     };
     window.__robottinoCentro = function(){
-      if (!stanzaProntaScena() || stanzaStato.fase !== 'fermo') return false;
+      if (!stanzaProntaScena() || stanzaInAzione()) return false;
       var esito = stanzaRiduci({
         appVisibile: stanzaAppVisibile(), percezioneAttiva: false,
         richiestaCentro: true, ostacoli: stanzaOstacoliMotore()
@@ -1163,7 +1182,7 @@ input[type=range]{width:100%;height:32px}
           ignoraOstacoloId: fase === 'andata' ? stanzaStato.oggettoId : null
         });
         stanzaDopoEsito(esito);
-        if (esito.uscite.annulla) { stanzaTratto = null; stanzaGesto = 0; return; }
+        if (esito.uscite.annulla) { stanzaTratto = null; stanzaGesto = 0; stanzaPostaAnnullata(); return; }
         if (k >= 1 && stanzaStato.fase === fase) {
           stanzaTratto = null;
           if (fase === 'andata') {
@@ -1201,7 +1220,7 @@ input[type=range]{width:100%;height:32px}
         stanzaGesto += dt;
         esito = stanzaRiduci({ appVisibile: appVisibile, percezioneAttiva: false, gestoInCorso: true });
         stanzaDopoEsito(esito);
-        if (esito.uscite.annulla) { stanzaGesto = 0; return; }
+        if (esito.uscite.annulla) { stanzaTratto = null; stanzaGesto = 0; stanzaPostaAnnullata(); return; }
         var def = STANZA_AZIONI[stanzaStato.azioneId];
         if (def && stanzaGesto >= def.duration) {
           var oggettoFinito = stanzaStato.oggettoId;
@@ -1244,7 +1263,7 @@ input[type=range]{width:100%;height:32px}
         if (!esito || esito.uscite.regola !== 'P4') return;
         stanzaTratto = null; stanzaGesto = 0;
         stanzaDopoEsito(esito);
-        try { window.parent.postMessage({ source:'robottino-avatar', type:'stanza-annullata' }, '*'); } catch (e) {}
+        stanzaPostaAnnullata();
       });
     }
 

@@ -46,6 +46,7 @@ export type AssistantCommand =
   | { type: 'studio-scene'; value: string; stanzaMode?: boolean }
   | { type: 'stanza-azione'; objectId: string; azioneId: string }
   | { type: 'stanza-annulla' }
+  | { type: 'stanza-tempo-scaduto' }
   | { type: 'stanza-vai-a'; x: number; z: number }
   | { type: 'stanza-centro' }
   | { type: 'character'; value: CharacterId };
@@ -663,6 +664,12 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     window.__robottinoAnnullaStanza();
     return true;
   }
+  // Rete di sicurezza del timer: il motore applica P5 (tempo scaduto), non P4.
+  function timeOutStanzaAction() {
+    if (typeof window.__robottinoTempoScaduto !== 'function') return true;
+    window.__robottinoTempoScaduto();
+    return true;
+  }
   function runStanzaMove(x, z) {
     if (typeof x !== 'number' || typeof z !== 'number' ||
         !isFinite(x) || !isFinite(z) || Math.abs(x) > 3 || Math.abs(z) > 3) return true;
@@ -714,6 +721,7 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     if (command.kind === 'studio-scene') return renderStudioScene(command.value, command.stanzaMode);
     if (command.kind === 'stanza-azione') return runStanzaAction(command.objectId, command.azioneId);
     if (command.kind === 'stanza-annulla') return cancelStanzaAction();
+    if (command.kind === 'stanza-tempo-scaduto') return timeOutStanzaAction();
     if (command.kind === 'stanza-vai-a') return runStanzaMove(command.x, command.z);
     if (command.kind === 'stanza-centro') return runStanzaCenter();
     return true;
@@ -780,6 +788,9 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
       return;
     } else if (data.type === 'stanza-annulla') {
       queue({ kind: 'stanza-annulla' });
+      return;
+    } else if (data.type === 'stanza-tempo-scaduto') {
+      queue({ kind: 'stanza-tempo-scaduto' });
       return;
     } else if (data.type === 'stanza-vai-a' && typeof data.x === 'number' && typeof data.z === 'number' &&
         isFinite(data.x) && isFinite(data.z) && Math.abs(data.x) <= 3 && Math.abs(data.z) <= 3) {

@@ -36,10 +36,13 @@ check('catalogo unico: 9 stanze, 17 oggetti, 17 azioni con id unici', () => {
   assert.equal(catalogo.stanze.length, 9);
   assert.equal(catalogo.oggetti.length, 17);
   const stanze = new Set(catalogo.stanze.map((s) => s.id));
+  const sceneId = new Set();
   const oggetti = new Set();
   const azioni = new Set();
   for (const s of catalogo.stanze) {
     assert.ok(s.label && s.sceneId && Array.isArray(s.parole) && s.parole.length > 0, `stanza ${s.id}`);
+    assert.equal(sceneId.has(s.sceneId), false, `sceneId univoco per ${s.id} (la scena cerca per sceneId)`);
+    sceneId.add(s.sceneId);
     assert.ok(s.oggetti.length > 0, `stanza ${s.id} con oggetti`);
   }
   for (const o of catalogo.oggetti) {
@@ -58,7 +61,7 @@ check('catalogo unico: 9 stanze, 17 oggetti, 17 azioni con id unici', () => {
     assert.equal(azioni.has(o.azione.id), false, `azione duplicata ${o.azione.id}`);
     azioni.add(o.azione.id);
     assert.ok(o.azione.etichetta && o.azione.frase.length > 10, `testi di ${o.azione.id}`);
-    assert.ok(o.azione.durataMs >= 1500 && o.azione.durataMs <= 6000, `durata di ${o.azione.id}`);
+    assert.ok(o.azione.durataMs >= 1800 && o.azione.durataMs <= 3000, `durata di ${o.azione.id} (1,8-3,0 s)`);
     assert.ok(o.azione.parole.length > 0, `parole di ${o.azione.id}`);
   }
   assert.equal(azioni.size, 17);
