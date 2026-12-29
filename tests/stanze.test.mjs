@@ -371,4 +371,24 @@ check('ponte Stanze: i comandi rifiutati non restano in coda', () => {
   assert.equal(azioni.size, 17);
 });
 
+check('finestra unica Stanze: scena 3D ed elenco oggetti agganciati', () => {
+  const app = readFileSync(join(process.cwd(), 'app/src/App.tsx'), 'utf8');
+  const panel = readFileSync(join(process.cwd(), 'app/src/assistant/StudioPanel.tsx'), 'utf8');
+  const css = readFileSync(join(process.cwd(), 'app/src/styles.css'), 'utf8');
+  // La scheda Stanze avvisa il genitore; l'app apre la finestra unica con cornice.
+  assert.match(panel, /onStanzeWindowChange\?: \(open: boolean\) => void;/);
+  assert.match(panel, /onStanzeWindowChangeRef\.current\?\.\(tab === 'stanze'\)/);
+  assert.match(app, /panel === 'studio' && studioStanzeWindow \? ' stanze-aperte' : ''/);
+  assert.match(app, /panel === 'studio' && studioStanzeWindow && \(\s*<div className="stanze-frame"/);
+  // La scena viene ritagliata fino alla cima misurata del pannello (bordi combacianti).
+  assert.match(panel, /--stanze-clip-bottom/);
+  assert.match(css, /\.app\.stanze-aperte \.avatar-stage\{[\s\S]{0,600}clip-path:inset\([^;]*var\(--stanze-clip-bottom,45dvh\)/);
+  assert.match(css, /\.app\.stanze-aperte \.stanze-frame\{[\s\S]{0,500}bottom:var\(--stanze-giunzione\)/);
+  assert.match(css, /\.app\.stanze-aperte \.studio-panel-stanze\{[\s\S]{0,200}border-radius:0 0 19px 19px/);
+  // L'elenco resta dentro il pannello, la scena resta l'iframe del palcoscenico.
+  assert.match(panel, /tab === 'stanze' && \(/);
+  assert.match(panel, /className="studio-grid studio-rooms"/);
+  assert.match(panel, /className="studio-grid studio-objects"/);
+});
+
 console.log(`\n${passed} test Stanze superati.`);

@@ -36,6 +36,8 @@ interface Props {
   onStanzaCancel: () => void;
   onStanzaTimeout: () => void;
   onStanzaCenter: () => void;
+  /** true quando è aperta la scheda Stanze: scena 3D ed elenco in un'unica finestra. */
+  onStanzeWindowChange?: (open: boolean) => void;
 }
 
 const OBJECT_ICONS: Record<string, string> = {
@@ -66,7 +68,7 @@ export default function StudioPanel({
   voiceEnabled, onSpeak, onStopSpeech, onAvatarCue, onEnvironment, onLampada,
   sceneObjectRequest, onSceneObjectHandled,
   stanzaRequest, onStanzaRequestHandled, stanzaEvent, onStanzaEventHandled,
-  onStanzaAction, onStanzaCancel, onStanzaTimeout, onStanzaCenter,
+  onStanzaAction, onStanzaCancel, onStanzaTimeout, onStanzaCenter, onStanzeWindowChange,
 }: Props) {
   const [environment, setEnvironment] = useState<StudioEnvironment>(STUDIO_ENVIRONMENTS[0]);
   const [evening, setEvening] = useState(false);
@@ -193,6 +195,46 @@ export default function StudioPanel({
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
+
+  // Stanze 29 dic: scena 3D ed elenco oggetti in un'unica finestra.
+  // Si segnala al genitore quando la scheda Stanze è aperta; l'altezza del
+  // pannello serve al CSS per ritagliare la scena 3D esattamente sopra.
+  const panelSectionRef = useRef<HTMLElement | null>(null);
+  const onStanzeWindowChangeRef = useRef(onStanzeWindowChange);
+  onStanzeWindowChangeRef.current = onStanzeWindowChange;
+  useEffect(() => {
+    onStanzeWindowChangeRef.current?.(tab === 'stanze');
+    return () => { onStanzeWindowChangeRef.current?.(false); };
+  }, [tab]);
+  useEffect(() => {
+    if (tab !== 'stanze' || typeof ResizeObserver === 'undefined') return undefined;
+    const el = panelSectionRef.current;
+    if (!el) return undefined;
+    const root = document.documentElement;
+    const stage = document.querySelector('.avatar-stage');
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      // Nascosto (pannello chiuso) il pannello misura zero: si tiene l'ultimo valore.
+      if (r.height <= 1 || !stage) return;
+      root.style.setProperty('--stanze-panel-h', `${Math.round(r.height)}px`);
+      // Quanto ritagliare la scena dal basso del palcoscenico (che finisce
+      // sopra la barra in basso) fino alla cima del pannello: così i due
+      // bordi combaciano al pixel su qualsiasi barra e orientamento.
+      const sr = stage.getBoundingClientRect();
+      root.style.setProperty('--stanze-clip-bottom', `${Math.max(0, Math.round(sr.bottom - r.top))}px`);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (stage) ro.observe(stage);
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, [tab]);
 
   // Aprendo la scheda Stanze si entra nella stanza scelta (scena 3D + sfondo).
   useEffect(() => {
@@ -335,8 +377,9 @@ export default function StudioPanel({
 
   return (
     <section
+      ref={panelSectionRef}
       className={`panel studio-panel${tab === 'stanze' ? ' studio-panel-stanze' : ''}`}
-      aria-label="Studio: storie, aiuto per studiare e quiz"
+      aria-label={tab === 'stanze' ? 'Stanze: scena 3D ed elenco oggetti' : 'Studio: storie, aiuto per studiare e quiz'}
     >
       <div className="studio-tabs" role="tablist" aria-label="Sezioni Studio">
         {([

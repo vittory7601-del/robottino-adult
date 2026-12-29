@@ -216,6 +216,7 @@ export default function App() {
   const [studioSceneObjectRequest, setStudioSceneObjectRequest] = useState<{ id: string; nonce: number } | null>(null);
   const [studioSceneEnvironment, setStudioSceneEnvironment] = useState<string | null>('biblioteca');
   const [studioSceneStanzaMode, setStudioSceneStanzaMode] = useState(false);
+  const [studioStanzeWindow, setStudioStanzeWindow] = useState(false);
   const [stanzeRequest, setStanzeRequest] = useState<RichiestaStanza | null>(null);
   const [stanzeEvent, setStanzeEvent] = useState<{ tipo: 'finita' | 'annullata'; nonce: number } | null>(null);
   const studioPanelRef = useRef(false);
@@ -3593,7 +3594,7 @@ export default function App() {
   return (
     <main
       ref={appRef}
-      className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}${dockVisible ? '' : ' dock-hidden'}${!pwaOnline || pwaUpdateReady ? ' pwa-alert' : ''}`}
+      className={`app${panel ? ' panel-open' : ''}${speaking ? ' speaking' : ''}${dockVisible ? '' : ' dock-hidden'}${!pwaOnline || pwaUpdateReady ? ' pwa-alert' : ''}${panel === 'studio' && studioStanzeWindow ? ' stanze-aperte' : ''}`}
       onPointerDown={handleOutsidePointer}
       onKeyDown={markActivity}
       onFocusCapture={markActivity}
@@ -3736,6 +3737,10 @@ export default function App() {
             <button type="button" onClick={() => setAdultGateOpen(false)}>Resta in Insieme</button>
           </div>
         </section>
+      )}
+
+      {panel === 'studio' && studioStanzeWindow && (
+        <div className="stanze-frame" aria-hidden="true" />
       )}
 
       {panel === null && (
@@ -4396,6 +4401,7 @@ export default function App() {
               onStanzaCancel={() => avatarRef.current?.sendAssistantCommand({ type: 'stanza-annulla' })}
               onStanzaTimeout={() => avatarRef.current?.sendAssistantCommand({ type: 'stanza-tempo-scaduto' })}
               onStanzaCenter={() => avatarRef.current?.sendAssistantCommand({ type: 'stanza-centro' })}
+              onStanzeWindowChange={setStudioStanzeWindow}
               onLampada={(evening) => {
                 snapshotVoiceUndo('lampada Biblioteca');
                 applyPersonalizationPatch(evening
