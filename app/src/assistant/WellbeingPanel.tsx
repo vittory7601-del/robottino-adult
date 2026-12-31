@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import PanelHeader from './PanelHeader';
 import {
   BREATHING_PHASES, JOKE_LABELS, MAX_ROUTINE_ITEMS, MOOD_LABELS, QUIZ,
   STRETCH_STEPS, TONE_LABELS, WELLBEING_DISCLAIMER, addMood, allRoutineItems,
@@ -26,12 +27,13 @@ interface Props {
   onImport: (file: File) => Promise<string>;
   onClearMood: () => void;
   onClearAll: () => void;
+  onClose: () => void;
 }
 
 export default function WellbeingPanel({
   state, game, gameMessage, voiceEnabled, onStateChange, onStartGame,
   onGameAnswer, onStopGame, onAvatarCue, onSpeak, onStopSpeech,
-  onHabitToggle, onExport, onImport, onClearMood, onClearAll,
+  onHabitToggle, onExport, onImport, onClearMood, onClearAll, onClose,
 }: Props) {
   const [tab, setTab] = useState<Tab>('personalita');
   const [newMorning, setNewMorning] = useState('');
@@ -211,10 +213,11 @@ export default function WellbeingPanel({
 
   return (
     <section className="panel wellbeing-panel" aria-label="Personalità, benessere e giochi">
-      <div className="organizer-head">
-        <strong>Benessere e giochi</strong>
-        <span>{state.backend === 'indexeddb' ? 'IndexedDB locale' : 'Archivio locale del browser'}</span>
-      </div>
+      <PanelHeader
+        title="Benessere e giochi"
+        extra={<span>{state.backend === 'indexeddb' ? 'IndexedDB locale' : 'Archivio locale del browser'}</span>}
+        onClose={onClose}
+      />
       <p className="organizer-privacy">
         Tutto resta su questo dispositivo, anche offline. Niente account, API o
         costi. Promemoria acqua/movimento solo se li attivi tu.

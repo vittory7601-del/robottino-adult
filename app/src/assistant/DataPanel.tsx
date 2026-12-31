@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import PanelHeader from './PanelHeader';
 import {
   formatBytes, readPersonalization,
   type BackupPreview, type PersonalizationSnapshot,
@@ -25,6 +26,7 @@ interface Props {
     { ok: true; preview: BackupPreview } | { ok: false; error: string }>;
   onApplyImport: (preview: BackupPreview) => Promise<string>;
   onDelete: (category: DataCategory) => Promise<string>;
+  onClose: () => void;
 }
 const DELETE_ITEMS: { id: DataCategory; label: string; detail: string }[] = [
   { id: 'memoria', label: 'Cancella ricordi', detail: 'Solo i ricordi confermati; cronologia e personalizzazione restano.' },
@@ -38,7 +40,7 @@ const DELETE_ITEMS: { id: DataCategory; label: string; detail: string }[] = [
 ];
 
 export default function DataPanel({
-  inventory, refreshKey, onExport, onPreviewImport, onApplyImport, onDelete,
+  inventory, refreshKey, onExport, onPreviewImport, onApplyImport, onDelete, onClose,
 }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [personal, setPersonal] = useState<PersonalizationSnapshot | null>(null);
@@ -83,13 +85,20 @@ export default function DataPanel({
 
   return (
     <section className="panel data-panel" aria-label="Dati e privacy">
-      <h2 ref={headingRef} tabIndex={-1}>Dati e privacy</h2>
+      <PanelHeader title="Dati e privacy" titleRef={headingRef} onClose={onClose} />
       <p className="data-intro">
         Inventario locale, backup unico e cancellazioni per categoria.
         Nessun account, analytics o invio in rete dall’app.
       </p>
 
-      <div className="data-grid" aria-label="Inventario dati locali">
+      <nav className="data-jump" aria-label="Vai alle sezioni di Dati e privacy">
+        <a href="#data-inventario">Inventario</a>
+        <a href="#data-backup">Backup</a>
+        <a href="#data-permessi">Permessi</a>
+        <a href="#data-cancella">Cancellazioni</a>
+      </nav>
+
+      <div className="data-grid" id="data-inventario" aria-label="Inventario dati locali">
         <div><strong>Memoria</strong><span>{inventory.memories} ricordi · {inventory.history} messaggi cronologia · circa {formatBytes(inventory.memoryBytes)} · {inventory.memoryBackend}</span></div>
         <div><strong>Organizza</strong><span>{inventory.organizer} elementi · circa {formatBytes(inventory.organizerBytes)} · {inventory.organizerBackend}</span></div>
         <div><strong>Benessere</strong><span>{inventory.routine} voci routine · {inventory.mood} registrazioni umore · circa {formatBytes(inventory.wellbeingBytes)} · {inventory.wellbeingBackend}</span></div>
@@ -100,7 +109,7 @@ export default function DataPanel({
         <div><strong>Totale stimato</strong><span>Circa {formatBytes(totalBytes)} di dati strutturati, esclusa l’immagine personale. La cache offline dell’app è separata.</span></div>
       </div>
 
-      <div className="data-card">
+      <div className="data-card" id="data-backup">
         <h3>Backup unico locale</h3>
         <p>
           Include memoria e impostazioni, Organizza, personalità/routine/
@@ -162,7 +171,7 @@ export default function DataPanel({
         )}
       </div>
 
-      <details className="data-card">
+      <details className="data-card" id="data-permessi">
         <summary>Permessi e offline</summary>
         <ul className="data-list">
           <li><strong>Fotocamera:</strong> solo dopo il tocco su Attiva fotocamera; scatto singolo e spegnimento automatico. Foto solo in sessione.</li>
@@ -173,7 +182,7 @@ export default function DataPanel({
         </ul>
       </details>
 
-      <div className="data-card">
+      <div className="data-card" id="data-cancella">
         <h3>Cancella per categoria</h3>
         <p>Ogni cancellazione chiede conferma e riguarda solo la categoria scelta.</p>
         <div className="data-delete-list">

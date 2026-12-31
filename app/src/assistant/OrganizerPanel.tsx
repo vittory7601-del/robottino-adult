@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import PanelHeader from './PanelHeader';
 import {
   formatDueAt, formatDuration, itemLabel, kindLabel, validateOrganizerText,
   type OrganizerItem, type OrganizerKind, type OrganizerSettings,
@@ -21,6 +22,7 @@ interface Props {
   onImport: (file: File) => Promise<string>;
   onRequestNotifications: () => Promise<string>;
   onDisableNotifications: () => void;
+  onClose: () => void;
 }
 
 function localDateTimeValue(timestamp: number): string {
@@ -33,7 +35,7 @@ function localDateTimeValue(timestamp: number): string {
 export default function OrganizerPanel({
   items, backend, settings, notificationPermission,
   onAdd, onUpdate, onDelete, onToggleDone, onPauseTimer, onResumeTimer,
-  onExport, onImport, onRequestNotifications, onDisableNotifications,
+  onExport, onImport, onRequestNotifications, onDisableNotifications, onClose,
 }: Props) {
   const [filter, setFilter] = useState<Filter>('oggi');
   const [kind, setKind] = useState<OrganizerKind>('promemoria');
@@ -154,10 +156,11 @@ export default function OrganizerPanel({
 
   return (
     <section className="panel organizer-panel" aria-label="Organizzatore locale">
-      <div className="organizer-head">
-        <strong>Organizza</strong>
-        <span>{items.filter((i) => !i.done).length} aperti · {backend === 'indexeddb' ? 'IndexedDB' : 'archivio locale'}</span>
-      </div>
+      <PanelHeader
+        title="Organizza"
+        extra={<span>{items.filter((i) => !i.done).length} aperti · {backend === 'indexeddb' ? 'IndexedDB' : 'archivio locale'}</span>}
+        onClose={onClose}
+      />
       <p className="organizer-privacy">
         Solo su questo dispositivo, separato da memoria e personalizzazione.
         Non inserire password, codici o dati sensibili.

@@ -165,7 +165,8 @@ check('scena 3D e ponte: oggetti toccabili e azioni ammesse', () => {
   assert.match(html, /stanzaGiro/, 'Robottino guarda dove cammina');
   assert.match(html, /stanzaFerma\(true, \{ cambiaStanza: true \}\);\s*stanzaReset\(\);/, 'cambio stanza annulla e riporta al centro');
   assert.match(html, /function stanzaReset\(\)\{[\s\S]{0,220}stanzaOffset\.x = 0; stanzaOffset\.z = 0;/, 'reset al centro');
-  assert.match(html, /pose\.rootX \+ stanzaOffset\.x/);
+  assert.match(html, /pose\.rootX \* stanzaScala \+ stanzaOffset\.x/, 'posa orizzontale scalata e somma allo spostamento nella stanza');
+  assert.match(html, /STUDIO_FLOOR_Y \+\s*stanzaScala \* \(ROBOT_FOOT_DEPTH \+ legGroundOffset\)/, 'piedi appoggiati al pavimento a qualunque scala');
   assert.match(html, /type\s*:\s*['"]stanza-finita['"]/);
   assert.match(bridge, /import \{ AZIONI_STANZA, STANZE \} from '\.\.\/assistant\/stanze'/);
   assert.match(bridge, /const STANZA_OBJECTS: Record<string, 1> = \{\};/);
@@ -298,7 +299,7 @@ check('pannello Studio compatto nella scheda Stanze', () => {
   assert.match(css, /\.studio-panel-stanze \.studio-rooms\{[^}]*overflow-x:auto/);
   assert.match(css, /\.studio-panel-stanze \.studio-tabs\{[^}]*overflow-x:auto/);
   assert.match(css, /\.studio-panel-stanze \.studio-note-help\{display:none\}/);
-  assert.match(css, /@media \(max-width:699px\)\{[\s\S]{0,500}\.studio-panel-stanze\{max-height:42dvh/);
+  assert.match(css, /@media \(max-width:699px\)\{[\s\S]{0,500}\.studio-panel-stanze\{max-height:46dvh/);
   // Il tocco sulla scheda Stanze aggiorna il messaggio con l'intro della stanza.
   assert.match(panel, /const apriScheda = \(id: Tab\) => \{/);
 });
@@ -382,7 +383,9 @@ check('finestra unica Stanze: scena 3D ed elenco oggetti agganciati', () => {
   assert.match(app, /panel === 'studio' && studioStanzeWindow && \(\s*<div className="stanze-frame"/);
   // La scena viene ritagliata fino alla cima misurata del pannello (bordi combacianti).
   assert.match(panel, /--stanze-clip-bottom/);
-  assert.match(css, /\.app\.stanze-aperte \.avatar-stage\{[\s\S]{0,600}clip-path:inset\([^;]*var\(--stanze-clip-bottom,45dvh\)/);
+  assert.match(panel, /bar\.getBoundingClientRect\(\)\.top/);
+  assert.match(css, /\.app\.stanze-aperte \.avatar-stage\{[\s\S]{0,200}height:calc\(100% - var\(--stanze-clip-bottom,45dvh\)\)/);
+  assert.match(css, /\.app\.stanze-aperte \.avatar-stage\{[\s\S]{0,600}clip-path:inset\([^;]*round 20px 20px 0 0\)/);
   assert.match(css, /\.app\.stanze-aperte \.stanze-frame\{[\s\S]{0,500}bottom:var\(--stanze-giunzione\)/);
   assert.match(css, /\.app\.stanze-aperte \.studio-panel-stanze\{[\s\S]{0,200}border-radius:0 0 19px 19px/);
   // L'elenco resta dentro il pannello, la scena resta l'iframe del palcoscenico.

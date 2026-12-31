@@ -1187,6 +1187,11 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
     // lavandino e vasca. A 0,32 e' alto ~0,74 unita': poco piu' del tavolo
     // (0,44) e del gabinetto (0,67), come un robot giocattolo.
     var STANZA_SCALA_ROBOT = 0.32;
+    // Quota del pavimento delle scene Studio/Stanze e profondita' dei piedi
+    // rispetto all'origine del rig a taglia piena: servono ad appoggiare i
+    // piedi a terra a qualunque scala (Stanze 0,32, scene normali 1).
+    var STUDIO_FLOOR_Y = -1.19;
+    var ROBOT_FOOT_DEPTH = 1.1608;
     var stanzaScala = 1;
     function studioBuildRoom(id, stanzaMode){
       studioRoomClear();
@@ -1231,7 +1236,7 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
       studioPlane(side,3.7,3.55,-2.62,0.55,-0.75,0,Math.PI/2);
       studioPlane(side,3.7,3.55,2.62,0.55,-0.75,0,-Math.PI/2);
       studioBox(trim,5.25,0.12,0.10,0,-1.13,-2.65);
-      studioPlane(floor,5.25,3.7,0,-1.19,-0.72,-Math.PI/2);
+      studioPlane(floor,5.25,3.7,0,STUDIO_FLOOR_Y,-0.72,-Math.PI/2);
       var rugMesh = new THREE.Mesh(new THREE.CircleGeometry(1,40),rug);
       rugMesh.rotation.x=-Math.PI/2; rugMesh.position.set(0,-1.17,-0.55);
       rugMesh.scale.set(1.35,0.55,1); studioRoomGroup.add(rugMesh);
@@ -4292,7 +4297,7 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
       // verticale) usa il muro di fondo: toccare a destra/sinistra/in alto
       // porta comunque Robottino verso quel lato. Se il dito è su di lui,
       // il tocco non lo fa camminare.
-      var floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1.19);
+      var floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -STUDIO_FLOOR_Y);
       var wallPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 2.25);
       var point = new THREE.Vector3();
       var origin = studioRaycaster.ray.origin;
@@ -4559,10 +4564,12 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
         p.torsoRoll = mix(p.torsoRoll, sway * 0.020, sit);
         p.headPitch = mix(p.headPitch, -0.03 + Math.sin(elapsed * 0.68) * 0.020, sit);
         p.headRoll = mix(p.headRoll, sway * 0.030, sit);
-        p.leftLegX = -1.22 * sit;
-        p.rightLegX = -1.22 * sit;
-        p.leftKneeX = (0.16 + Math.max(0, Math.sin(elapsed * 1.80)) * 0.07) * sit;
-        p.rightKneeX = (0.16 + Math.max(0, Math.sin(elapsed * 1.80 + Math.PI)) * 0.07) * sit;
+        // Gambe quasi orizzontali: il fondo schiena resta a terra e i
+        // piedi, ruotati in avanti, arrivano sullo stesso piano del corpo.
+        p.leftLegX = -1.70 * sit;
+        p.rightLegX = -1.70 * sit;
+        p.leftKneeX = (0.16 + Math.max(0, Math.sin(elapsed * 1.80)) * 0.03) * sit;
+        p.rightKneeX = (0.16 + Math.max(0, Math.sin(elapsed * 1.80 + Math.PI)) * 0.03) * sit;
         p.leftArmX = mix(p.leftArmX, -0.38, sit);
         p.rightArmX = mix(p.rightArmX, -0.38, sit);
         p.leftArmZ = mix(p.leftArmZ, -0.34, sit);
@@ -4777,12 +4784,16 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
         stanzaScala * (1 - squash),
         stanzaScala * (1 + squash * 0.45)
       );
-      var sitBlend = smoothstep(blendAge / blendTime);
-      var sitFactor = motion === 'sitting'
-        ? (previousMotion === 'sitting' ? 1 : sitBlend)
-        : (previousMotion === 'sitting' ? 1 - sitBlend : 0);
-      rig.root.position.set(pose.rootX + stanzaOffset.x,
-        pose.rootY - squash * 1.16 + legGroundOffset * (1 - sitFactor), stanzaOffset.z);
+      // Tutte le traslazioni locali della posa (respiro, salto, seduta,
+      // dimensioni gambe/piedi) seguono la scala della scena; solo lo
+      // spostamento nella stanza resta in coordinate mondo.
+      var groundBase = STUDIO_FLOOR_Y +
+        stanzaScala * (ROBOT_FOOT_DEPTH + legGroundOffset);
+      rig.root.position.set(
+        pose.rootX * stanzaScala + stanzaOffset.x,
+        groundBase + stanzaScala * (pose.rootY - squash * 1.16),
+        stanzaOffset.z
+      );
       rig.root.rotation.y = pose.rootYaw + yaw + stanzaGiro;
       rig.torso.scale.set(custom.bodyScale * (1 + pose.torsoBreath),
         0.72 * custom.bodyScale * (1 + pose.torsoBreath * 0.35),
@@ -4799,6 +4810,26 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
       rig.rightElbow.rotation.set(pose.rightElbowX, pose.rightElbowY, pose.rightElbowZ);
       rig.leftKnee.rotation.x = pose.leftKneeX;
       rig.rightKnee.rotation.x = pose.rightKneeX;
+
+      // Contatto col pavimento: dopo scale, squash e rotazioni si misura il
+      // punto piu' basso dei due piedi. Se un piede e' sotto terra o e' a
+      // meno di 2 cm (in unita' del rig) dal suolo, la radice viene alzata
+      // o abbassata quanto basta; salti e balzi restano liberi di staccare.
+      rig.root.updateMatrixWorld(true);
+      var footMinY = Infinity;
+      [rig.leftFoot, rig.rightFoot].forEach(function(foot){
+        var pos = foot.geometry.attributes.position;
+        var e = foot.matrixWorld.elements;
+        for (var vi = 0; vi < pos.count; vi++) {
+          var vy = e[1] * pos.getX(vi) + e[5] * pos.getY(vi) +
+            e[9] * pos.getZ(vi) + e[13];
+          if (vy < footMinY) footMinY = vy;
+        }
+      });
+      var floorGap = footMinY - STUDIO_FLOOR_Y;
+      if (floorGap < 0 || floorGap <= stanzaScala * 0.02) {
+        rig.root.position.y -= floorGap;
+      }
 
       // Battito di ciglia occasionale, morbido, in ogni movimento.
       timeToBlink -= dt;
@@ -4819,9 +4850,15 @@ if (typeof globalThis !== "undefined") globalThis.RobottinoMotoreStanza = Robott
       // La telecamera segue Robottino: in verticale lo stesso spostamento
       // (altrimenti esce dallo schermo), in orizzontale il 40%.
       var followX = stanzaOffset.x * (camera.aspect < 0.7 ? 1 : 0.4);
+      // Nelle Stanze l'avvicinamento al pavimento e' molto maggiore che
+      // nelle scene normali: il bersaglio della camera accompagna meta'
+      // dell'abbassamento, cosi' Robottino resta inquadrato mentre cammina
+      // e la stanza resta piena fino in basso. Fuori dalle Stanze resta 0,14.
+      var cameraTargetY = 0.14 + 0.5 * (stanzaScala - 1) *
+        (ROBOT_FOOT_DEPTH + legGroundOffset);
       camera.position.x = followX;
       camera.position.y = 0.35 + pitch * 3;
-      camera.lookAt(followX, 0.14, stanzaOffset.z * 0.2);
+      camera.lookAt(followX, cameraTargetY, stanzaOffset.z * 0.2);
       renderer.render(scene, camera);
     }
     animate();

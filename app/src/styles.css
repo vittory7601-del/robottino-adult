@@ -842,8 +842,9 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 
 /* Studio 19 dic: pannello basso, pulsanti grandi, personaggio in primo piano. */
 .studio-panel{max-height:52dvh;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
-.studio-tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
-.studio-tabs button{min-height:44px;padding:7px 2px;font-size:.86rem}
+.studio-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 0 2px;scroll-snap-type:x proximity}
+.studio-tabs::-webkit-scrollbar{display:none}
+.studio-tabs button{flex:0 0 auto;min-height:44px;padding:7px 14px;font-size:.88rem;white-space:nowrap;scroll-snap-align:start}
 .studio-message{margin:0;font-size:.95rem;line-height:1.4}
 .studio-note{margin:0;font-size:.86rem;line-height:1.4;opacity:.88}
 .studio-question{margin:0;font-size:1.05rem;font-weight:650;line-height:1.35}
@@ -854,7 +855,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 .studio-actions button{min-height:48px;flex:1 1 auto}
 .studio-field{display:grid;gap:5px;font-size:.9rem}
 .studio-field select,.studio-field textarea{min-height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(7,24,46,.92);color:inherit;padding:9px 11px;font:inherit;width:100%}
-@media (orientation:landscape) and (max-height:540px){.studio-panel{max-height:64dvh}.studio-tabs button{min-height:40px}}
+@media (orientation:landscape) and (max-height:540px){.studio-panel{max-height:64dvh}.studio-tabs button{min-height:44px}}
 .character-picker-label{display:block;margin:2px 0 5px;font-size:.88rem;font-weight:700;color:var(--text,#eef2f7)}
 .character-picker{width:100%;min-height:46px;margin:0 0 10px;padding:9px 12px;border:1px solid var(--line,rgba(255,255,255,.2));border-radius:12px;background:rgba(7,24,46,.94);color:inherit;font:inherit;font-weight:600}
 .character-picker:focus-visible{outline:2px solid #7cc4ff;outline-offset:2px}
@@ -903,10 +904,12 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 /* Studio, scheda Stanze: pannello compatto per lasciare più spazio tattile
    alla scena 3D in verticale. Stanze in una sola riga scorrevole, oggetti
    compatti, testi di aiuto lunghi solo su schermi larghi. */
-.studio-panel-stanze{max-height:44dvh;gap:6px}
+.studio-panel{overflow-y:auto}
+.studio-panel>*{flex:0 0 auto}
+.studio-panel-stanze{max-height:46dvh;gap:6px}
 .studio-panel-stanze .studio-tabs{display:flex;overflow-x:auto;scrollbar-width:none;gap:4px}
 .studio-panel-stanze .studio-tabs::-webkit-scrollbar{display:none}
-.studio-panel-stanze .studio-tabs button{flex:0 0 auto;min-height:40px;padding:6px 12px;white-space:nowrap}
+.studio-panel-stanze .studio-tabs button{flex:0 0 auto;min-height:44px;padding:6px 12px;white-space:nowrap}
 .studio-panel-stanze .studio-block-stanze{gap:6px}
 .studio-panel-stanze .studio-rooms{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;padding-bottom:2px;scroll-snap-type:x proximity}
 .studio-panel-stanze .studio-rooms::-webkit-scrollbar{display:none}
@@ -919,7 +922,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 .studio-panel-stanze .studio-note{font-size:.82rem;line-height:1.32}
 .studio-panel-stanze .hint-short{display:none}
 @media (max-width:699px){
-  .studio-panel-stanze{max-height:42dvh;padding:8px 10px;border-radius:18px}
+  .studio-panel-stanze{max-height:46dvh;padding:8px 10px;border-radius:18px}
   .studio-panel-stanze .studio-message{font-size:.88rem;line-height:1.32;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .studio-panel-stanze .studio-note-hint .hint-long{display:none}
   .studio-panel-stanze .studio-note-hint .hint-short{display:inline}
@@ -1336,8 +1339,10 @@ input::placeholder,textarea::placeholder{color:#7a8aa0}
 @media (max-width:699px) and (orientation:portrait), (orientation:landscape) and (max-height:540px){
   .app.stanze-aperte{--stanze-giunzione:calc(76px + env(safe-area-inset-bottom,0px))}
   .app.stanze-aperte .avatar-stage{
-    -webkit-clip-path:inset(calc(8px + env(safe-area-inset-top,0px)) max(10px,calc((100vw - 640px)/2)) var(--stanze-clip-bottom,45dvh) max(10px,calc((100vw - 640px)/2)) round 20px 20px 0 0);
-    clip-path:inset(calc(8px + env(safe-area-inset-top,0px)) max(10px,calc((100vw - 640px)/2)) var(--stanze-clip-bottom,45dvh) max(10px,calc((100vw - 640px)/2)) round 20px 20px 0 0);
+    align-self:start;
+    height:calc(100% - var(--stanze-clip-bottom,45dvh));
+    -webkit-clip-path:inset(calc(8px + env(safe-area-inset-top,0px)) max(10px,calc((100vw - 640px)/2)) 0 max(10px,calc((100vw - 640px)/2)) round 20px 20px 0 0);
+    clip-path:inset(calc(8px + env(safe-area-inset-top,0px)) max(10px,calc((100vw - 640px)/2)) 0 max(10px,calc((100vw - 640px)/2)) round 20px 20px 0 0);
   }
   .app.stanze-aperte .stanze-frame{
     display:block;position:absolute;z-index:4;pointer-events:none;
@@ -1345,15 +1350,146 @@ input::placeholder,textarea::placeholder{color:#7a8aa0}
     bottom:var(--stanze-giunzione);
     left:max(10px,calc((100vw - 640px)/2));
     right:max(10px,calc((100vw - 640px)/2));
-    border:1px solid rgba(124,196,255,.30);border-radius:20px;
-    box-shadow:0 18px 44px rgba(0,0,0,.28);
+    border:1px solid rgba(255,255,255,.85);border-radius:20px;
+    box-shadow:0 14px 36px rgba(31,64,110,.16);
   }
   .app.stanze-aperte .studio-panel-stanze{
     border-radius:0 0 19px 19px;
-    border-top:1px solid rgba(124,196,255,.22);
+    border-top:1px solid rgba(31,64,110,.10);
     box-shadow:none;
   }
 }
+/* Telefono in orizzontale: sopra il pannello resterebbe troppo poco spazio.
+   La finestra unica si divide in due ante affiancate: la stanza 3D a sinistra,
+   l'elenco oggetti a destra, dentro la stessa cornice. */
 @media (orientation:landscape) and (max-height:540px){
   .app.stanze-aperte{--stanze-giunzione:calc(62px + env(safe-area-inset-bottom,0px))}
+  .app.stanze-aperte .avatar-stage{
+    height:100%;
+    width:calc(50% - 4px);
+    -webkit-clip-path:inset(calc(8px + env(safe-area-inset-top,0px)) 0 0 10px round 20px 0 0 20px);
+    clip-path:inset(calc(8px + env(safe-area-inset-top,0px)) 0 0 10px round 20px 0 0 20px);
+  }
+  .app.stanze-aperte .stanze-frame{left:10px;right:10px}
+  .app.stanze-aperte .studio-panel-stanze{
+    top:calc(8px + env(safe-area-inset-top,0px));
+    bottom:calc(62px + env(safe-area-inset-bottom,0px));
+    left:calc(50% + 4px);
+    right:10px;
+    max-height:none;
+    border-radius:0 19px 19px 0;
+    border-top:1px solid rgba(31,64,110,.10);
+    border-left:1px solid rgba(31,64,110,.10);
+  }
+  .studio-panel-stanze .studio-note-voce,
+  .studio-panel-stanze .studio-note-hint{display:none}
+}
+
+/* Barra in basso: etichette brevi e leggibili senza puntini di sospensione
+   ("Aspetto" al posto di "Personalizza", testo che si adatta alla larghezza). */
+@media (max-width:699px){
+  .bottom-bar button{font-size:clamp(.62rem,2.95vw,.82rem);letter-spacing:-.02em;padding:8px 2px;white-space:nowrap}
+}
+
+/* Finestre coerenti 29 dic: ogni finestra ha la stessa intestazione
+   (titolo, eventuale stato, pulsante Chiudi da 44px) e lo stesso modo di
+   chiudersi. Vale per Chat, Personaggi, Movimenti, Studio, Altro,
+   Organizza, Benessere, Fotocamera e Dati. */
+.panel-head{display:flex;align-items:center;gap:8px;flex:0 0 auto;min-height:44px;margin:0}
+.panel-head-text{flex:1 1 auto;min-width:0}
+.panel-title{margin:0;font-size:1.02rem;font-weight:750;line-height:1.2;color:var(--ink,#17233b);letter-spacing:0}
+.panel-title:focus{outline:none}
+.panel-subtitle{margin:2px 0 0;font-size:.8rem;line-height:1.3;color:var(--muted,#5b6b82)}
+.panel-head-extra{flex:0 0 auto;display:flex;align-items:center;max-width:46%;font-size:.8rem;color:var(--muted,#5b6b82)}
+.panel-head-extra>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel-close{flex:0 0 auto;min-height:44px;min-width:44px;padding:8px 14px;border-radius:999px;font-size:.86rem;font-weight:650;background:var(--light-card-soft,#eef4fb);border:1px solid var(--line,rgba(226,235,245,.16));color:var(--ink,#17233b)}
+.panel-close:active{transform:scale(.97)}
+/* Nella scheda Stanze l'intestazione resta bassa: lo spazio serve a scena e elenco. */
+.studio-panel-stanze .panel-head{min-height:34px}
+.studio-panel-stanze .panel-close{min-height:36px;padding:6px 12px}
+@media (max-width:699px){
+  .panel-head{gap:6px}
+  .panel-subtitle{display:none}
+}
+@media (max-width:340px){
+  .bottom-bar button{font-size:.58rem;letter-spacing:-.03em}
+}
+
+/* Rifiniture UX 1 gennaio: indicazioni di scorrimento, chat e finestre. */
+.altro-note{margin:0;font-size:.82rem;line-height:1.35;color:var(--muted,#5b6b82)}
+.data-jump{display:flex;flex-wrap:wrap;gap:6px;flex:0 0 auto}
+.data-jump a{
+  display:inline-flex;align-items:center;min-height:44px;padding:7px 14px;
+  border-radius:999px;border:1px solid var(--line,rgba(31,64,110,.14));
+  background:var(--light-card-soft,#eef4fb);color:var(--ink,#17233b);
+  font-size:.84rem;font-weight:650;text-decoration:none;
+}
+.data-grid[id],.data-card[id]{scroll-margin-top:8px}
+.chat-panel .chat-quick button{min-height:44px}
+.chat-panel .voice-bar .connection-dot{flex:0 0 44px!important;width:44px;height:44px;min-height:44px!important}
+@media (max-width:699px){
+  .studio-tabs,.studio-rooms,.organizer-filters{
+    -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 18px),transparent);
+    mask-image:linear-gradient(to right,#000 calc(100% - 18px),transparent);
+  }
+  .chat-panel .chat-quick{
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+    overflow:visible;padding:0;
+  }
+  .chat-panel .chat-quick button{
+    min-height:44px;padding:8px 10px;font-size:.82rem;text-align:center;
+    white-space:normal;line-height:1.2;
+  }
+}
+/* In orizzontale le altre finestre diventano un pannello laterale destro:
+   Robottino resta visibile a sinistra, come nella finestra unica delle Stanze. */
+@media (orientation:landscape) and (max-height:540px){
+  .app.panel-open .panel:not(.studio-panel-stanze){
+    left:auto;right:10px;
+    top:calc(8px + env(safe-area-inset-top,0px));
+    bottom:calc(62px + env(safe-area-inset-bottom,0px));
+    width:min(430px,44vw);
+    max-height:none;
+    border-radius:20px;
+  }
+}
+
+/* Aree di tocco da 44px anche nelle schede Studio e nei riquadri della Chat. */
+.studio-panel .studio-tabs button{min-height:44px!important}
+.studio-panel-stanze .studio-rooms button{min-height:44px}
+.studio-panel-stanze .panel-head{min-height:44px}
+.studio-panel-stanze .panel-close{min-height:44px;min-width:44px;padding:8px 14px}
+.chat-panel .local-ai-panel summary,
+.chat-panel .memory-panel summary,
+.chat-panel .local-ai-settings summary,
+.chat-panel .voice-settings summary{min-height:44px!important;display:flex;align-items:center}
+.chat-panel .voice-settings summary{width:auto!important;height:auto!important;padding:6px 12px!important}
+@media (max-width:699px){
+  .studio-panel-stanze .studio-note-voce{display:none}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .panel-head .panel-subtitle{display:none}
+  .camera-peek{
+    left:10px;right:auto;top:auto;
+    bottom:calc(70px + env(safe-area-inset-bottom,0px));
+  }
+}
+
+/* Ambienti: riga scorrevole di ambienti, così gli oggetti restano subito visibili. */
+.studio-panel .studio-grid button{min-height:44px}
+@media (max-width:699px){
+  .studio-environments{
+    display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 0 2px;
+    -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 18px),transparent);
+    mask-image:linear-gradient(to right,#000 calc(100% - 18px),transparent);
+  }
+  .studio-environments::-webkit-scrollbar{display:none}
+  .studio-environments button{flex:0 0 auto;padding:7px 14px;white-space:nowrap}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .chat-panel .chat-quick{
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+    overflow:visible;padding:0;
+  }
+  .chat-panel .chat-quick button{min-height:44px;padding:8px 10px;font-size:.78rem;text-align:center;white-space:normal;line-height:1.2}
 }

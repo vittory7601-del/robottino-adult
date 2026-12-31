@@ -15,6 +15,7 @@ import {
   type ImageAnalysis,
 } from './vision';
 import { askGeminiVision, geminiOnlineAllowed, loadGeminiSettings } from './geminiAi';
+import PanelHeader from './PanelHeader';
 
 export type CameraAvatarCue = 'look' | 'happy' | 'calm' | 'surprise' | 'ready' | 'denied';
 
@@ -35,6 +36,7 @@ interface Props {
   requestedFacingNonce: number;
   onPhotoPresence: (present: boolean) => void;
   onAvatarCue: (cue: CameraAvatarCue, comic?: string) => void;
+  onClose: () => void;
 }
 
 function loadFacingPreference(): CameraFacing {
@@ -66,7 +68,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 export default function CameraPanel({
   active, deleteNonce, analyzeNonce = 0, requestedFacing, requestedFacingNonce,
-  onPhotoPresence, onAvatarCue,
+  onPhotoPresence, onAvatarCue, onClose,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -665,12 +667,15 @@ export default function CameraPanel({
       aria-label="Fotocamera e visione locale"
       hidden={!active}
     >
-      <div className="organizer-head">
-        <strong>Fotocamera</strong>
-        <span className={cameraOn ? 'camera-live on' : 'camera-live'}>
-          {cameraOn ? '● Fotocamera attiva' : '○ Fotocamera spenta'}
-        </span>
-      </div>
+      <PanelHeader
+        title="Fotocamera"
+        extra={(
+          <span className={cameraOn ? 'camera-live on' : 'camera-live'}>
+            {cameraOn ? '● Fotocamera attiva' : '○ Fotocamera spenta'}
+          </span>
+        )}
+        onClose={onClose}
+      />
       <p className="organizer-privacy">
         Il Robottino resta protagonista: si accende solo con il tuo tocco e la foto
         resta solo in memoria di sessione. “Cosa vedi? (locale)” non invia nulla; solo “Descrivi con Gemini” invia la foto a Google, su tuo tocco esplicito.

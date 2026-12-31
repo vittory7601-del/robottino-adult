@@ -20,6 +20,7 @@ const AssistantPanel = lazy(() => {
   return assistantPanelPrefetch as Promise<AssistantPanelModule>;
 });
 import PwaStatus from './pwa/PwaStatus';
+import PanelHeader from './assistant/PanelHeader';
 import { interpret, normalize } from './assistant/intents';
 import {
   RecognitionController,
@@ -1079,6 +1080,15 @@ export default function App() {
     if (panel === 'studio' && next !== 'studio') speechRef.current?.stop();
     setSheetUi(null);
     setPanel((current) => (current === next ? null : next));
+  };
+
+  // Pulsante Chiudi delle finestre: stesso effetto del tocco sul pulsante
+  // attivo della barra in basso (ferma voce/ascolto e torna alla scena).
+  const closePanel = () => {
+    if (panel === 'chat') stopVoiceAndListening();
+    if (panel === 'benessere' || panel === 'studio') speechRef.current?.stop();
+    setSheetUi(null);
+    setPanel(null);
   };
 
   // Fase 3.1 default: ONLY Robottino, large and centred. Sheet tabs appear
@@ -3865,13 +3875,12 @@ export default function App() {
 
       {panel === 'personaggi' && (
         <section className="panel characters-panel" aria-label="Selezione personaggi">
-          <div className="characters-heading">
-            <div>
-              <strong>Personaggi</strong>
-              <p>Scegli chi vuoi vedere nella scena 3D.</p>
-            </div>
-            <span className="characters-count">10 disponibili</span>
-          </div>
+          <PanelHeader
+            title="Personaggi"
+            subtitle="Scegli chi vuoi vedere nella scena 3D."
+            extra={<span className="characters-count">10 disponibili</span>}
+            onClose={closePanel}
+          />
           <div className="character-grid">
             {([
               ['robottino', 'Robottino', '🤖'],
@@ -3920,6 +3929,11 @@ export default function App() {
 
       {panel === 'movimenti' && (
         <section className="panel micro-panel" aria-label="Movimenti, espressioni e micro-interazioni">
+          <PanelHeader
+            title="Movimenti"
+            subtitle="Gesti, espressioni e micro-interazioni di Robottino."
+            onClose={closePanel}
+          />
           <div className="motion-grid" aria-label="Movimenti base">
             {MOTION_BUTTONS.map(({ motion, label }) => (
               <button key={motion} type="button"
@@ -4075,6 +4089,7 @@ export default function App() {
         <div className="panel-shell" hidden={panel !== 'chat'}>
           <Suspense fallback={<section className="panel" aria-label="Chat con Robottino"><p role="status">Carico…</p></section>}>
         <AssistantPanel
+          onClose={closePanel}
           messages={messages}
           thinking={thinking}
           draft={draft}
@@ -4172,6 +4187,7 @@ export default function App() {
         <div className="panel-shell" hidden={panel !== 'organizza'}>
           <Suspense fallback={<section className="panel" aria-label="Organizza"><p role="status">Carico…</p></section>}>
         <OrganizerPanel
+          onClose={closePanel}
           items={organizerItems}
           backend={organizerBackend}
           settings={organizerSettings}
@@ -4254,6 +4270,7 @@ export default function App() {
         <div className="panel-shell" hidden={panel !== 'benessere'}>
           <Suspense fallback={<section className="panel" aria-label="Benessere"><p role="status">Carico…</p></section>}>
         <WellbeingPanel
+          onClose={closePanel}
           state={wellbeing}
           game={game}
           gameMessage={gameMessage}
@@ -4320,6 +4337,7 @@ export default function App() {
         <div className="panel-shell" hidden={panel !== 'fotocamera'}>
           <Suspense fallback={<section className="panel" aria-label="Fotocamera"><p role="status">Carico…</p></section>}>
       <CameraPanel
+        onClose={closePanel}
         active={panel === 'fotocamera'}
         deleteNonce={cameraDeleteNonce}
         analyzeNonce={cameraAnalyzeNonce}
@@ -4336,6 +4354,7 @@ export default function App() {
         <div className="panel-shell" hidden={panel !== 'dati'}>
         <Suspense fallback={<section className="panel data-panel" aria-label="Dati e privacy"><p role="status">Carico Dati e privacy…</p></section>}>
           <DataPanel
+            onClose={closePanel}
             refreshKey={dataRefreshKey}
             inventory={{
               memories: memories.length,
@@ -4366,6 +4385,7 @@ export default function App() {
         <div className="panel-shell" hidden={panel !== 'studio'}>
           <Suspense fallback={<section className="panel" aria-label="Studio"><p role="status">Carico Studio…</p></section>}>
             <StudioPanel
+              onClose={closePanel}
               voiceEnabled={voiceSettings.enabled}
               onSpeak={(text) => {
                 finalExpressionRef.current = 'calmo';
@@ -4415,6 +4435,7 @@ export default function App() {
 
       {panel === 'altro' && (
         <section className="panel altro-panel" aria-label="Altre funzioni">
+          <PanelHeader title="Altro" onClose={closePanel} />
           <div className="altro-grid">
             <button type="button" onClick={() => togglePanel('studio')}>Studio: storie e aiuto</button>
             <button type="button" className={sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={sheetUi === 'animazioni'} onClick={() => toggleSheet('animazioni')}>Animazioni</button>
@@ -4429,6 +4450,11 @@ export default function App() {
               </>
             )}
           </div>
+          {appMode !== 'adulti' && (
+            <p className="altro-note">
+              Organizza, Benessere, Fotocamera e Dati si aprono in modalità Adulti.
+            </p>
+          )}
           <PwaStatus mode="full" />
         </section>
       )}
@@ -4443,7 +4469,7 @@ export default function App() {
         <button type="button" className={panel === 'chat' ? 'on' : ''} aria-pressed={panel === 'chat'} onClick={() => togglePanel('chat')}>Chat</button>
         <button type="button" className={panel === 'personaggi' ? 'on' : ''} aria-pressed={panel === 'personaggi'} onClick={() => togglePanel('personaggi')}>Personaggi</button>
         <button type="button" className={panel === 'movimenti' ? 'on' : ''} aria-pressed={panel === 'movimenti'} onClick={() => togglePanel('movimenti')}>Movimenti</button>
-        <button type="button" className={sheetUi === 'personalizzazione' ? 'on' : ''} aria-pressed={sheetUi === 'personalizzazione'} onClick={() => toggleSheet('personalizzazione')}>Personalizza</button>
+        <button type="button" className={sheetUi === 'personalizzazione' ? 'on' : ''} aria-pressed={sheetUi === 'personalizzazione'} onClick={() => toggleSheet('personalizzazione')}>Aspetto</button>
         <button type="button" className={panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' || sheetUi === 'animazioni' ? 'on' : ''} aria-pressed={panel === 'altro'} onClick={() => togglePanel('altro')}>Altro</button>
       </footer>
     </main>

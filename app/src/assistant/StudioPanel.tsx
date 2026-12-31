@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PanelHeader from './PanelHeader';
 import {
   argomentiStudio, domandeQuiz, storie, vocaboli,
   type MovimentoSuggerito,
@@ -38,6 +39,8 @@ interface Props {
   onStanzaCenter: () => void;
   /** true quando è aperta la scheda Stanze: scena 3D ed elenco in un'unica finestra. */
   onStanzeWindowChange?: (open: boolean) => void;
+  /** Chiude la finestra Studio e torna alla scena. */
+  onClose: () => void;
 }
 
 const OBJECT_ICONS: Record<string, string> = {
@@ -68,7 +71,7 @@ export default function StudioPanel({
   voiceEnabled, onSpeak, onStopSpeech, onAvatarCue, onEnvironment, onLampada,
   sceneObjectRequest, onSceneObjectHandled,
   stanzaRequest, onStanzaRequestHandled, stanzaEvent, onStanzaEventHandled,
-  onStanzaAction, onStanzaCancel, onStanzaTimeout, onStanzaCenter, onStanzeWindowChange,
+  onStanzaAction, onStanzaCancel, onStanzaTimeout, onStanzaCenter, onStanzeWindowChange, onClose,
 }: Props) {
   const [environment, setEnvironment] = useState<StudioEnvironment>(STUDIO_ENVIRONMENTS[0]);
   const [evening, setEvening] = useState(false);
@@ -211,22 +214,24 @@ export default function StudioPanel({
     const el = panelSectionRef.current;
     if (!el) return undefined;
     const root = document.documentElement;
-    const stage = document.querySelector('.avatar-stage');
+    const bar = document.querySelector<HTMLElement>('.bottom-bar');
+    if (!bar) return undefined;
     const update = () => {
       const r = el.getBoundingClientRect();
       // Nascosto (pannello chiuso) il pannello misura zero: si tiene l'ultimo valore.
-      if (r.height <= 1 || !stage) return;
+      if (r.height <= 1) return;
       root.style.setProperty('--stanze-panel-h', `${Math.round(r.height)}px`);
-      // Quanto ritagliare la scena dal basso del palcoscenico (che finisce
-      // sopra la barra in basso) fino alla cima del pannello: così i due
-      // bordi combaciano al pixel su qualsiasi barra e orientamento.
-      const sr = stage.getBoundingClientRect();
-      root.style.setProperty('--stanze-clip-bottom', `${Math.max(0, Math.round(sr.bottom - r.top))}px`);
+      // Quanto abbassare il bordo inferiore della scena: dalla cima del
+      // pannello fino al fondo del palcoscenico (dove inizia la barra in
+      // basso). La scena si accorcia davvero, così la telecamera rifà
+      // l'inquadratura e Robottino resta tutto sopra l'elenco.
+      const barTop = bar.getBoundingClientRect().top;
+      root.style.setProperty('--stanze-clip-bottom', `${Math.max(0, Math.round(barTop - r.top))}px`);
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    if (stage) ro.observe(stage);
+    ro.observe(bar);
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
     return () => {
@@ -381,6 +386,11 @@ export default function StudioPanel({
       className={`panel studio-panel${tab === 'stanze' ? ' studio-panel-stanze' : ''}`}
       aria-label={tab === 'stanze' ? 'Stanze: scena 3D ed elenco oggetti' : 'Studio: storie, aiuto per studiare e quiz'}
     >
+      <PanelHeader
+        title="Studio"
+        subtitle={tab === 'stanze' ? undefined : 'Storie, aiuto per studiare, quiz e parole.'}
+        onClose={onClose}
+      />
       <div className="studio-tabs" role="tablist" aria-label="Sezioni Studio">
         {([
           ['ambienti', 'Ambienti'], ['stanze', 'Stanze'], ['storie', 'Storie'],
@@ -411,7 +421,7 @@ export default function StudioPanel({
 
       {tab === 'ambienti' && (
         <div className="studio-block">
-          <div className="studio-grid" aria-label="Scegli ambiente">
+          <div className="studio-grid studio-environments" aria-label="Scegli ambiente">
             {STUDIO_ENVIRONMENTS.map((env) => (
               <button
                 key={env.id} type="button" aria-pressed={environment.id === env.id}

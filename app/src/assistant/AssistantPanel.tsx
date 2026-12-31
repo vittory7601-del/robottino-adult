@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from './types';
 import type { VoiceLike, VoiceSettings } from './speech';
 import MemoryPanel, { type PendingProposal } from './MemoryPanel';
+import PanelHeader from './PanelHeader';
 import type { MemoryRecord, MemorySettings } from './memory';
 import type { LocalAiSettings } from './localAi';
 import {
@@ -55,6 +56,7 @@ interface Props {
   onStopLocalAiCheck?: () => void;
   onStopLocalAi: () => void;
   sensitiveSettingsAllowed: boolean;
+  onClose: () => void;
 }
 
 export default function AssistantPanel({
@@ -81,7 +83,7 @@ export default function AssistantPanel({
   onDeleteMemory, onClearHistory, onClearAllMemory, onExportMemory, onImportMemory,
   localAiSettings, localAiStatus, localAiChecking, localAiBusy,
   onLocalAiSettingsChange, onCheckLocalAi, onStopLocalAi, onStopLocalAiCheck,
-  sensitiveSettingsAllowed,
+  sensitiveSettingsAllowed, onClose,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const [localAiUrlDraft, setLocalAiUrlDraft] = useState(localAiSettings.baseUrl);
@@ -113,13 +115,12 @@ export default function AssistantPanel({
 
   return (
     <section className="panel chat-panel" aria-label="Chat con Robottino">
-      <header className="chat-heading">
-        <div>
-          <strong>Parla con Robottino</strong>
-          <p>Scrivi qui sotto oppure scegli una frase pronta.</p>
-        </div>
-        <span className="chat-heading-mark" aria-hidden="true">✦</span>
-      </header>
+      <PanelHeader
+        title="Parla con Robottino"
+        subtitle="Scrivi qui sotto oppure scegli una frase pronta."
+        extra={<span className="chat-heading-mark" aria-hidden="true">✦</span>}
+        onClose={onClose}
+      />
       <div className="chat-suggestions">
         <span>Prova a chiedere</span>
         <div className="chat-quick" aria-label="Esempi di messaggi">
@@ -187,7 +188,7 @@ export default function AssistantPanel({
           {speaking && <button type="button" className="connection-dot voice-action is-speaking"
             aria-label="Ferma voce" title="Ferma voce" onClick={onStopVoice}><span className="voice-action-icon" aria-hidden="true">■</span><span className="voice-action-label">Ferma</span></button>}
           <button type="button" className={`connection-dot voice-action local-ai-quick ${localAiChecking ? 'is-checking' : localAiBusy ? 'is-speaking' : localAiStatus.toLowerCase().includes('connessa') ? 'is-on' : localAiStatus.toLowerCase().includes('non raggiungibile') ? 'is-error' : ''}`}
-            aria-label="Controlla connessione IA locale" title="Controlla connessione IA locale"
+            aria-label="Riprova connessione IA locale" title="Riprova connessione IA locale"
             disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}><span className="voice-action-icon" aria-hidden="true">◎</span><span className="voice-action-label">IA locale</span></button>
         </div>
       </div>
@@ -301,7 +302,7 @@ export default function AssistantPanel({
               Salva indirizzo
             </button>
             <button type="button" className={`connection-dot local-ai-quick ${localAiChecking ? 'is-checking' : localAiStatus.toLowerCase().includes('connessa') ? 'is-on' : localAiStatus.toLowerCase().includes('non raggiungibile') ? 'is-error' : ''}`}
-              aria-label="Controlla connessione IA locale" title="Controlla connessione IA locale"
+              aria-label="Verifica connessione IA locale" title="Verifica connessione IA locale"
               disabled={localAiChecking || localAiBusy} onClick={onCheckLocalAi}><span aria-hidden="true" /></button>
             {localAiChecking && onStopLocalAiCheck && (
               <button type="button" onClick={onStopLocalAiCheck}>Ferma controllo</button>
