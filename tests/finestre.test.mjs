@@ -59,6 +59,7 @@ test('schede e pulsanti principali almeno 44px, righe scorrevoli con sfumatura',
   assert.match(css, /\.studio-panel \.studio-grid button\{min-height:44px\}/);
   assert.match(css, /@media \(max-width:699px\)\{[\s\S]{0,400}\.studio-tabs,\.studio-rooms,\.organizer-filters\{[\s\S]{0,300}mask-image:linear-gradient\(to right/);
   assert.match(css, /\.chat-panel \.chat-quick button\{min-height:44px\}/);
+  assert.match(css, /\.chat-panel \.memory-actions \.connection-dot\{[^}]*width:44px!important;height:44px!important;min-height:44px!important\}/);
   assert.match(css, /@media \(max-width:699px\)\{[\s\S]{0,400}\.chat-panel \.chat-quick\{[\s\S]{0,200}grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
 
@@ -78,6 +79,8 @@ test('Chat: etichette IA locale distinte e nota in Altro per la modalità Adulti
   const chat = read('app/src/assistant/AssistantPanel.tsx');
   assert.match(chat, /aria-label="Riprova connessione IA locale"/);
   assert.match(chat, /aria-label="Verifica connessione IA locale"/);
+  const studio = read('app/src/assistant/StudioPanel.tsx');
+  assert.match(studio, /Incolla prima un testo qui sopra: Leggi, Parte successiva e Riassumi si attivano\./);
   assert.doesNotMatch(chat, /aria-label="Controlla connessione IA locale"/);
   assert.match(app, /Organizza, Benessere, Fotocamera e Dati si aprono in modalità Adulti\./);
 });

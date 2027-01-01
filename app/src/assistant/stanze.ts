@@ -112,7 +112,7 @@ export const AZIONI_STANZA: AzioneStanza[] = [
     espressione: 'felice', movimento: 'pick_object', durataMs: 2600,
   },
   {
-    id: 'raccogliere', label: 'Raccogliere', frase: 'Raccolgo una mela matta dal albero, con calma.',
+    id: 'raccogliere', label: 'Raccogliere', frase: 'Raccolgo una mela dall’albero, con calma.',
     espressione: 'sorpreso', movimento: 'pick_object', durataMs: 2400,
   },
   {
@@ -128,7 +128,7 @@ export const AZIONI_STANZA: AzioneStanza[] = [
     espressione: 'sorpreso', movimento: 'pick_object', durataMs: 2800,
   },
   {
-    id: 'dipingere', label: 'Dipingere', frase: 'Dipinggo un colore chiaro sul legno, piano piano.',
+    id: 'dipingere', label: 'Dipingere', frase: 'Dipingo un colore chiaro sul legno, piano piano.',
     espressione: 'felice', movimento: 'bravo', durataMs: 2600,
   },
   {
@@ -140,7 +140,7 @@ export const AZIONI_STANZA: AzioneStanza[] = [
     espressione: 'felice', movimento: 'dance', durataMs: 2600,
   },
   {
-    id: 'esplorare', label: 'Esplorare', frase: 'Guardo le stelle e esploro il pianeta con curiosità.',
+    id: 'esplorare', label: 'Esplorare', frase: 'Guardo le stelle ed esploro il pianeta con curiosità.',
     espressione: 'sorpreso', movimento: 'wave', durataMs: 2800,
   },
   {

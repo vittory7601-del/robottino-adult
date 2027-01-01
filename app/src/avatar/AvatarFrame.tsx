@@ -91,6 +91,17 @@ body.app-ui section.panel{max-height:24dvh}
 body.app-ui.panel-open #app{bottom:0!important;transform:translateY(-40px)}
 body.app-panel-open #app{bottom:0!important;transform:translateY(-44px)}
 body.app-chat-open #app{bottom:0!important;transform:translateY(-48px)}
+/* Stanze nella finestra unica: la scena e' gia' stata accorciata fino al
+   pannello, quindi il rialzo non serve e lascerebbe una fascia vuota sotto
+   la stanza. Solo dove la finestra unica e' attiva (telefono e telefono
+   in orizzontale); su schermi grandi resta il rialzo normale. */
+@media (max-width:699px) and (orientation:portrait), (orientation:landscape) and (max-height:540px){
+  body.app-stanze-open #app{bottom:0!important;transform:none!important}
+  /* La scheda personaggi rimpicciolisce il disegno all'84% per lasciare posto
+     ai suoi pulsanti. Nella finestra unica delle Stanze quel posto non serve:
+     la scena riempie tutta l'area sopra il pannello, senza bordi vuoti. */
+  body.app-stanze-open #app canvas{transform:none!important;transform-origin:50% 50%!important}
+}
 @media (orientation:landscape) and (max-height:540px){
   body.app-ui section.panel{max-height:26dvh}
   body.app-ui.panel-open #app{bottom:calc(64px + 26dvh)!important;transform:none}
@@ -844,6 +855,7 @@ body.micro-pose-airplane-preview #app canvas{transform:translateX(18px) translat
     if (data.type === 'panel') {
       document.body.classList.toggle('app-panel-open', data.value === 'open');
       document.body.classList.toggle('app-chat-open', data.value === 'chat');
+      document.body.classList.toggle('app-stanze-open', data.value === 'stanze');
       return;
     }
     if (data.type === 'speaking') {
@@ -978,7 +990,7 @@ interface Props {
   /** Show the sheet's own tabs/panels (only after Betty taps a control). */
   showSheetControls: boolean;
   /** App Movimenti/Chat panel: raise character without shrinking it. */
-  panelOpen: boolean | 'chat';
+  panelOpen: boolean | 'chat' | 'stanze';
   /** While speaking, sheet windows hide temporarily without losing state. */
   speaking: boolean;
   onOutsideTap?: () => void;
@@ -1076,7 +1088,7 @@ const AvatarFrame = forwardRef<AvatarHandle, Props>(function AvatarFrame(
       '*',
     );
     iframeRef.current?.contentWindow?.postMessage(
-      { source: 'robottino-app', type: 'panel', value: panelOpen === 'chat' ? 'chat' : panelOpen ? 'open' : 'closed' },
+      { source: 'robottino-app', type: 'panel', value: panelOpen === true ? 'open' : panelOpen || 'closed' },
       '*',
     );
     iframeRef.current?.contentWindow?.postMessage(

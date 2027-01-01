@@ -394,4 +394,24 @@ check('finestra unica Stanze: scena 3D ed elenco oggetti agganciati', () => {
   assert.match(panel, /className="studio-grid studio-objects"/);
 });
 
+check('finestra unica Stanze: la scena riempie lo spazio e vive solo nella scheda Stanze', () => {
+  const bridge = readFileSync(join(process.cwd(), 'app/src/avatar/AvatarFrame.tsx'), 'utf8');
+  const app = readFileSync(join(process.cwd(), 'app/src/App.tsx'), 'utf8');
+  const panel = readFileSync(join(process.cwd(), 'app/src/assistant/StudioPanel.tsx'), 'utf8');
+  const css = readFileSync(join(process.cwd(), 'app/src/styles.css'), 'utf8');
+  // Niente rialzo ne' rimpicciolimento nella finestra unica: la scena riempie
+  // tutta l'area sopra il pannello, senza fasce vuote sotto la stanza.
+  assert.match(bridge, /body\.app-stanze-open #app\{bottom:0!important;transform:none!important\}/);
+  assert.match(bridge, /body\.app-stanze-open #app canvas\{transform:none!important;transform-origin:50% 50%!important\}/);
+  assert.match(bridge, /classList\.toggle\('app-stanze-open', data\.value === 'stanze'\)/);
+  assert.match(app, /studioStanzeWindow \? 'stanze' :/);
+  // Fuori dalla scheda Stanze la stanza 3D lascia il posto allo sfondo
+  // personale: altrimenti Robottino piccolo resterebbe dietro al pannello.
+  assert.match(app, /const stanzaSoloInScheda = studioSceneStanzaMode && !studioStanzeWindow;/);
+  assert.match(app, /else if \(panel !== 'studio' \|\| stanzaSoloInScheda\)/);
+  assert.match(panel, /tab === 'stanze' && id !== 'stanze' && azioneInCorso\(statoStanzaRef\.current\)/);
+  // Su schermi bassi e in orizzontale l'avviso ridondante non taglia i comandi.
+  assert.match(css, /@media \(max-width:699px\) and \(max-height:760px\), \(orientation:landscape\) and \(max-height:540px\)\{\s*\.studio-panel-stanze \.studio-note-fermo\{display:none\}/);
+});
+
 console.log(`\n${passed} test Stanze superati.`);

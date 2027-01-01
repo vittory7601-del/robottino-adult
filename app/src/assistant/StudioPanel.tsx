@@ -251,6 +251,11 @@ export default function StudioPanel({
   // Tocco sulla scheda Stanze: se non c'è un'azione in corso, il messaggio
   // diventa quello della stanza (non resta quello dell'ambiente precedente).
   const apriScheda = (id: Tab) => {
+    // Uscendo dalla scheda Stanze la stanza 3D lascia il posto allo sfondo
+    // personale: un'azione ancora in corso si ferma e Robottino torna al centro.
+    if (tab === 'stanze' && id !== 'stanze' && azioneInCorso(statoStanzaRef.current)) {
+      fermaAzioneStanza();
+    }
     if (id === 'stanze' && tab !== 'stanze' && !azioneInCorso(statoStanzaRef.current)) {
       const target = stanzaById(stanzaIdRef.current) ?? STANZE[0];
       setMessage(target.intro);
@@ -657,6 +662,11 @@ export default function StudioPanel({
               }}
             />
           </label>
+          {!readText.trim() && (
+            <p className="studio-note">
+              Incolla prima un testo qui sopra: Leggi, Parte successiva e Riassumi si attivano.
+            </p>
+          )}
           <div className="studio-actions">
             <button
               type="button" className="on" disabled={!chunks.length}

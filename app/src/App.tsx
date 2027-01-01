@@ -270,13 +270,18 @@ export default function App() {
       setView('animazioni');
       return;
     }
-    if (panel === 'studio' && studioSceneEnvironment) {
+    // Le stanze 3D con Robottino piccolo (modalita' Stanze) restano solo nella
+    // scheda Stanze, dove la finestra unica gli fa spazio sopra l'elenco. Nelle
+    // altre schede di Studio tornerebbe nascosto dietro il pannello: li' si
+    // ripristina lo sfondo scelto dall'utente.
+    const stanzaSoloInScheda = studioSceneStanzaMode && !studioStanzeWindow;
+    if (panel === 'studio' && studioSceneEnvironment && !stanzaSoloInScheda) {
       avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: studioSceneEnvironment, stanzaMode: studioSceneStanzaMode });
-    } else if (panel !== 'studio') {
+    } else if (panel !== 'studio' || stanzaSoloInScheda) {
       setStudioSceneObjectRequest(null);
       avatarRef.current?.sendAssistantCommand({ type: 'studio-scene', value: 'off', stanzaMode: false });
     }
-  }, [panel, studioSceneEnvironment, studioSceneStanzaMode, view]);
+  }, [panel, studioSceneEnvironment, studioSceneStanzaMode, studioStanzeWindow, view]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [thinking, setThinking] = useState(false);
   const [draft, setDraft] = useState('');
@@ -3649,7 +3654,7 @@ export default function App() {
           onStanzaMove={(x, z) => {
             avatarRef.current?.sendAssistantCommand({ type: 'stanza-vai-a', x, z });
           }}
-          panelOpen={speaking ? false : panel === 'chat' || panel === 'personaggi' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
+          panelOpen={speaking ? false : panel === 'studio' && studioStanzeWindow ? 'stanze' : panel === 'chat' || panel === 'personaggi' || panel === 'altro' || panel === 'organizza' || panel === 'benessere' || panel === 'fotocamera' || panel === 'dati' || panel === 'studio' ? 'chat' : panel !== null}
         />
       </section>
 
