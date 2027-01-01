@@ -386,7 +386,7 @@ check('finestra unica Stanze: scena 3D ed elenco oggetti agganciati', () => {
   assert.match(panel, /bar\.getBoundingClientRect\(\)\.top/);
   assert.match(css, /\.app\.stanze-aperte \.avatar-stage\{[\s\S]{0,200}height:calc\(100% - var\(--stanze-clip-bottom,45dvh\)\)/);
   assert.match(css, /\.app\.stanze-aperte \.avatar-stage\{[\s\S]{0,600}clip-path:inset\([^;]*round 20px 20px 0 0\)/);
-  assert.match(css, /\.app\.stanze-aperte \.stanze-frame\{[\s\S]{0,500}bottom:var\(--stanze-giunzione\)/);
+  assert.match(css, /\.app\.stanze-aperte \.stanze-frame\{[\s\S]{0,500}bottom:var\(--stanze-clip-bottom,45dvh\)/);
   assert.match(css, /\.app\.stanze-aperte \.studio-panel-stanze\{[\s\S]{0,200}border-radius:0 0 19px 19px/);
   // L'elenco resta dentro il pannello, la scena resta l'iframe del palcoscenico.
   assert.match(panel, /tab === 'stanze' && \(/);

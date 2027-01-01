@@ -712,7 +712,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 }
 @media (orientation:landscape) and (max-height:540px){
   .bottom-bar{width:min(520px,calc(100vw - 16px));margin-bottom:calc(6px + env(safe-area-inset-bottom))}
-  .bottom-bar button{min-height:42px}
+  .bottom-bar button{min-height:44px}
   .panel{bottom:calc(62px + env(safe-area-inset-bottom))}
 }
 @media (prefers-reduced-motion:reduce){
@@ -1347,10 +1347,10 @@ input::placeholder,textarea::placeholder{color:#7a8aa0}
   .app.stanze-aperte .stanze-frame{
     display:block;position:absolute;z-index:4;pointer-events:none;
     top:calc(8px + env(safe-area-inset-top,0px));
-    bottom:var(--stanze-giunzione);
+    bottom:var(--stanze-clip-bottom,45dvh);
     left:max(10px,calc((100vw - 640px)/2));
     right:max(10px,calc((100vw - 640px)/2));
-    border:1px solid rgba(255,255,255,.85);border-radius:20px;
+    border:1px solid rgba(255,255,255,.85);border-bottom:none;border-radius:20px 20px 0 0;
     box-shadow:0 14px 36px rgba(31,64,110,.16);
   }
   .app.stanze-aperte .studio-panel-stanze{
@@ -1509,3 +1509,11 @@ input::placeholder,textarea::placeholder{color:#7a8aa0}
 /* Il pallino di verifica IA locale dentro le impostazioni Chat e' un comando
    a se': 44px come gli altri, non 34. */
 .chat-panel .memory-actions .connection-dot{flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important}
+
+/* Pulsanti fuori dai pannelli (home): area di tocco almeno 44x44px. */
+.app-mode-toggle{min-height:44px;min-width:44px}
+.connection-dot{min-width:44px!important;min-height:44px!important}
+
+/* Impostazioni voce aperte in Chat: scorrono dentro il riquadro senza
+   nascondere campo messaggio e pulsante Invia. */
+.voice-settings[open] .voice-settings-body{max-height:22dvh;overflow-y:auto}
